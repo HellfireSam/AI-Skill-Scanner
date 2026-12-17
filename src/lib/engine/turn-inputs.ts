@@ -50,15 +50,41 @@ export function imageDataUrl(mimeType: string, bytes: Uint8Array): string {
  * The user-message content for a Turn: a plain string when it carries only text,
  * or provider content parts when it also carries images.
  */
-export function turnUserMessageContent(text: string, plan: TurnInputPlan | null): string | ProviderContentPart[] {
+export function turnUserMessageContent(
+  text: string,
+  plan: TurnInputPlan | Pick<TurnInputPlan, "textBlocks" | "imageParts"> | null,
+): string | ProviderContentPart[] {
   const blocks = [text.trim(), ...(plan?.textBlocks ?? [])].filter((block) => block.trim() !== "");
   if (!plan || plan.imageParts.length === 0) return blocks.join("\n\n");
   const textPart: ProviderContentPart[] = blocks.length > 0 ? [{ type: "text", text: blocks.join("\n\n") }] : [];
   return [...textPart, ...plan.imageParts];
 }
 
-/** Fixed capability checks shared by upload, request build and the tests. */
+/**
+ * The Agent Under Test's user-message content for a Single prompt run (#409,
+ * #410): forwarded/reference attachments ride alongside the Question's existing
+ * agent input; no attachments leave the base input byte-identical so committed
+ * provider fixtures replay unchanged.
+ */
+export function singlePromptAgentInput(
+  base: string,
+  plan: TurnInputPlan | Pick<TurnInputPlan, "textBlocks" | "imageParts"> | null | undefined,
+): string | ProviderContentPart[] {
+  if (!plan || (plan.textBlocks.length === 0 && plan.imageParts.length === 0)) return base;
+  return turnUserMessageContent(base, plan);
+}
+
+/**
+ * Fixed capability checks shared by upload, request build and the tests.
+ *
+ * Conversation Turns require Files In (and Images In for images). A Single
+ * prompt does not author those capabilities: its forwarding eligibility is
+ * Forwardable plus the shown/clean/deployment gates (and vision for an image),
+ * modelled deliberately because the examinee can only forward authored Materials,
+ * never upload a new file (#409).
+ */
 export function assertTurnInputCapability(question: QuestionRecord, mimeType: string): void {
+  if (question.type === "open_ended") return;
   if (!question.capabilities.filesIn) {
     throw new SessionEngineError(
       "CAPABILITY_DISABLED",
@@ -100,6 +126,19 @@ export async function planTurnInputs(args: {
       `A Turn can carry at most ${args.maxFilesPerTurn} file${args.maxFilesPerTurn === 1 ? "" : "s"}.`,
       { limit: args.maxFilesPerTurn },
     );
+  }
+
+  // Only a Conversation accepts uploaded file Artifacts; a Single prompt can
+  // only forward authored Materials by reference (#409).
+  if (attachmentIds.length > 0 && args.question.type !== "conversation") {
+    throw new SessionEngineError("INVALID_INPUT", "Only Conversation Turns accept uploaded file inputs.");
+  }
+  if (
+    forwardedMaterialIds.length > 0 &&
+    args.question.type !== "conversation" &&
+    args.question.type !== "open_ended"
+  ) {
+    throw new SessionEngineError("INVALID_INPUT", "This Question type does not accept forwarded Materials.");
   }
 
   const byId = new Map(args.artifacts.map((artifact) => [artifact.id, artifact]));

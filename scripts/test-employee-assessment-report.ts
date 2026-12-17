@@ -15,7 +15,7 @@
  * And covers the settled behaviours: pending judge → `scoring`, in-progress →
  * `incomplete`, comparison thresholds (average and percentile from ≥1 peer
  * Attempt, honest no-peers-yet fallback, self excluded, strict-lower percentile), learner label only with a
- * weighted Question, field-level feedback from Rubric Field outcomes, explicit
+ * weighted Question, general prompting advice from Rubric Field outcomes, explicit
  * behaviour/course mapping and courses ≤3 with Course Library anchors, feedback
  * coverage and legacy fallbacks, the 0-rule wording, the context line with Final
  * Score + source Attempt, and the report actions (no Retake).
@@ -42,6 +42,17 @@ import {
 import { computeAttemptResult } from "../src/lib/assessment-attempt-result";
 import { COURSE_CATALOGUE, courseLibraryHref } from "../src/lib/classification-taxonomy";
 import { FEEDBACK_BEHAVIOURS, FIELD_BEHAVIOUR_BY_KEY } from "../src/lib/classification-taxonomy";
+import {
+  BEHAVIOUR_PROMPTING_ADVICE,
+  FIELD_PROMPTING_ADVICE,
+  GENERAL_PROMPTING_ADVICE,
+  TOKEN_EFFICIENCY_PROMPTING_ADVICE,
+} from "../src/lib/prompting-advice";
+import {
+  DEMO_FALLBACK_DELIVERABLE,
+  FIXED_CONVERSATION_RUBRICS,
+} from "../src/lib/conversation-fixed-rubrics";
+import { defaultPromptFields } from "../src/lib/question-config";
 import { SEED_QUESTIONS } from "../src/lib/seed-content";
 import type {
   AssessmentAttemptResultInput,
@@ -622,7 +633,7 @@ suite("employee-assessment-report", async () => {
     assert(zero.notes.zero !== null && zero.notes.zero.includes("1 Question that counted as 0"), "aggregate counted-as-zero note");
     assert(!zero.notes.zero!.includes("Conversation question") && !zero.notes.zero!.includes("Prompt question"), "no per-Question explanation in the report");
     equal(zero.notes.feedback, "Feedback is based on the 2 Questions that were scored.", "feedback note names the scored Question count");
-    assert(!zero.strengths.some((point) => point.label === "Audience Defined"), "a failed Session contributes no invented field point");
+    assert(!zero.strengths.some((point) => point.text === "You named the audience in your prompts."), "a failed Session contributes no invented field point");
     // Courses never leak a question title/material.
     for (const course of zero.courses) {
       assert(course.href.startsWith("/employee/course-library#"), "course link targets the Course Library anchor");
@@ -777,11 +788,10 @@ suite("employee-assessment-report", async () => {
       ["choosing-the-right-prompt"],
       "a below-full Ordering Question in a mixed Attempt offers the answer-key concept course",
     );
-    assert(
-      mixedOrdering.notes.feedbackCoverage?.includes(
-        "answer-key Question (Multiple choice or Ordering) is scored against its answer key and records no Rubric Field outcomes",
-      ) === true,
-      "a mixed Attempt's coverage note explains that its answer-key Question records no Rubric Field outcomes",
+    equal(
+      mixedOrdering.notes.feedbackCoverage,
+      null,
+      "an answer-key Question and missing stored commentary alone add no coverage caveat",
     );
 
     // A four-type mixed Attempt (Multiple choice + Ordering + Single prompt +
@@ -849,9 +859,9 @@ suite("employee-assessment-report", async () => {
     );
     assert(
       mixedCoverage.notes.feedbackCoverage?.includes(
-        "answer-key Question (Multiple choice or Ordering) is scored against its answer key and records no Rubric Field outcomes",
+        "answer-key Question (Multiple choice or Ordering) is scored against its answer key and records no field outcomes",
       ) === true,
-      "the coverage note explains that the answer-key Question records no Rubric Field outcomes",
+      "the coverage note explains that the answer-key Question records no field outcomes",
     );
 
     // An answer-key dimension that is inactive (its row weight rounds to 0) never
@@ -1208,7 +1218,7 @@ suite("employee-assessment-report", async () => {
     );
   }
 
-  console.log("Field-level feedback from Rubric Field outcomes");
+  console.log("General prompting advice from the code-owned catalogue");
   {
     const INSTRUCTION_OVERVIEW = "The output format was set, but the reporting sections were not specified.";
     const INSTRUCTION_TIP = "State the required output format and sections up front.";
@@ -1245,7 +1255,7 @@ suite("employee-assessment-report", async () => {
       });
 
     // One Conversation Question with Instruction Structure short: it appears as a
-    // gap with its stored overview and general tip; no fixed behaviour copy may hide it.
+    // gap with the general instruction advice; stored overview/tip are not rendered.
     const single = computeEmployeeAssessmentReport(
       buildInput({
         seeds: [
@@ -1260,39 +1270,44 @@ suite("employee-assessment-report", async () => {
         resultState: "completed",
       }),
     );
-    const gap = single.gaps.find((point) => point.label === "Instruction Structure");
+    const gap = single.gaps.find((point) => point.keys.includes("conv_instruction_structure"));
     assert(gap !== undefined, "a short Instruction Structure field appears under What to work on");
-    equal(gap?.lead, "Instruction Structure", "a single-Question point names the Rubric Field with no Question suffix");
-    equal(gap?.detail, INSTRUCTION_OVERVIEW, "the gap uses the stored employee-facing overview");
-    equal(gap?.tip, INSTRUCTION_TIP, "the gap pairs the general prompting tip");
-    equal(gap?.behaviour, "Prompt structure", "the mapped behaviour drives Next steps only");
+    equal(gap?.text, "Structure your instructions in your prompts.", "the gap renders the general improvement advice");
+    equal(gap?.behaviour, "Prompt structure", "the mapped behaviour still drives Next steps");
     equal(gap?.met, false, "the point is a gap");
     equal(gap?.occurrences, 1, "one scored occurrence");
     equal(gap?.missed, 1, "the field is short of full marks");
-    equal(gap?.key, "conv_instruction_structure", "the point carries the Rubric Field key");
-    assert(!single.gaps.some((point) => point.lead.includes("Refine your prompting structures")), "the old fixed behaviour copy is gone");
-    const singleStrengths = single.strengths.map((point) => point.label);
-    for (const label of [
-      "Prompt Clarity",
-      "Context Sufficiency",
-      "AI Output Validation",
-      "Audience Defined",
-      "States the required facts and figures",
-      "Token efficiency",
+    equal(gap?.keys.join(","), "conv_instruction_structure", "the model keeps the contributing field key internally");
+    assert(
+      gap?.text !== INSTRUCTION_OVERVIEW && gap?.text !== INSTRUCTION_TIP && !gap?.text.includes(INSTRUCTION_TIP),
+      "stored per-Question commentary is not rendered as the advice",
+    );
+    assert(!single.gaps.some((point) => point.text.includes("—")), "the gap copy has no em-dash");
+    const singleStrengthTexts = single.strengths.map((point) => point.text);
+    for (const key of [
+      "conv_prompt_clarity",
+      "conv_context_sufficiency",
+      "conv_output_validation",
+      "conv_audience_defined",
+      "del_required_facts",
     ]) {
-      assert(singleStrengths.includes(label), `the met field ${label} appears under What you did well`);
+      const expected = FIELD_PROMPTING_ADVICE[key]!.strength;
+      assert(singleStrengthTexts.includes(expected), `the met field ${key} shows general strength advice (${expected})`);
     }
-    assert(!singleStrengths.includes("Instruction Structure"), "a short field is not also reported as a strength");
-    const token = single.strengths.find((point) => point.key === "token_efficiency");
+    assert(
+      !singleStrengthTexts.includes(FIELD_PROMPTING_ADVICE.conv_instruction_structure!.strength),
+      "a short field is not also reported as a strength",
+    );
+    const token = single.strengths.find((point) => point.keys.includes("token_efficiency"));
     assert(token !== undefined, "Token Efficiency keeps its dimension-level strength point");
-    equal(token?.lead, "You stayed within the token target", "Token Efficiency keeps its existing strength lead");
-    equal(token?.detail, "and kept each response efficient.", "Token Efficiency keeps its existing strength detail");
-    equal(token?.tip, null, "Token Efficiency has no general tip");
+    equal(token?.text, "You kept your prompts concise and efficient.", "Token Efficiency uses its one-sentence general advice pair");
+    equal(token?.behaviour, "Token efficiency", "Token Efficiency keeps its mapped behaviour");
+    equal(token?.missed, 0, "the token strength is not a gap");
     equal(single.coverage.complete, true, "full field coverage is complete");
     equal(single.coverage.questionsScored, 1, "one scored Question");
     equal(single.coverage.fieldsWithOutcomes, 6, "six field outcomes");
     equal(single.coverage.fieldsWithCommentary, 6, "every outcome has its stored overview");
-    equal(single.coverage.fieldsWithoutCommentary, 0, "no field falls back to a label-only explanation");
+    equal(single.coverage.fieldsWithoutCommentary, 0, "no field lacks stored commentary");
     equal(single.coverage.fieldsUnclassified, 0, "the fixture's fields map to a behaviour");
     equal(single.notes.feedbackCoverage, null, "complete coverage adds no coverage note");
     assert(
@@ -1305,8 +1320,17 @@ suite("employee-assessment-report", async () => {
     const clientView = employeeAssessmentReportView(single);
     assert(!("coverage" in clientView), "the employee client view carries no coverage diagnostics");
     for (const point of [...clientView.strengths, ...clientView.gaps]) {
-      equal(Object.keys(point).sort().join(","), "detail,lead,tip", "a client feedback point carries only the rendered wording");
+      equal(Object.keys(point).sort().join(","), "text", "a client feedback point carries only the rendered advice sentence");
+      assert(!point.text.includes("conv_instruction_structure"), "the client advice carries no field key");
     }
+    for (const course of clientView.courses) {
+      assert(!("behaviour" in course), "an employee Next steps course carries no behaviour tag");
+    }
+    assert(
+      !JSON.stringify(clientView).includes("conv_instruction_structure") &&
+        !JSON.stringify(clientView).includes("Prompt structure"),
+      "the employee payload carries no field key or behaviour tag",
+    );
 
     // Two Conversation Questions where only the second misses Instruction Structure:
     // the shortfall must not be averaged away by the five met fields.
@@ -1337,20 +1361,20 @@ suite("employee-assessment-report", async () => {
         resultState: "completed",
       }),
     );
-    const multiGap = multi.gaps.find((point) => point.label === "Instruction Structure");
+    const multiGap = multi.gaps.find((point) => point.keys.includes("conv_instruction_structure"));
     assert(multiGap !== undefined, "one short Instruction Structure in two Questions still appears as a gap");
-    equal(multiGap?.lead, "Instruction Structure · missed in 1 of 2 Questions (2)", "the gap names the missed Question and count");
-    equal(multiGap?.questionNumbers.join(","), "2", "the gap records the Question number");
+    equal(multiGap?.text, "Structure your instructions in your prompts.", "the gap renders one general improvement sentence");
+    equal(multiGap?.questionNumbers.join(","), "2", "the model keeps the missed Question number internally");
     equal(multiGap?.occurrences, 2, "the field was judged in two Questions");
     equal(multiGap?.missed, 1, "the field was missed in one Question");
-    equal(multiGap?.detail, INSTRUCTION_OVERVIEW, "the gap reports the missed occurrence's overview");
-    equal(multiGap?.tip, INSTRUCTION_TIP, "the gap reports the general tip");
-    assert(!multi.strengths.some((point) => point.label === "Instruction Structure"), "the mixed field is not claimed as a strength");
-    const clarity = multi.strengths.find((point) => point.label === "Prompt Clarity");
-    equal(clarity?.lead, "Prompt Clarity · met in 2 Questions (1 and 2)", "a strength met in both Questions is grouped and counted");
+    assert(!multiGap?.text.includes(INSTRUCTION_OVERVIEW), "the gap does not render the stored per-Question overview");
+    assert(!multi.strengths.some((point) => point.keys.includes("conv_instruction_structure")), "the mixed field is not claimed as a strength");
+    const clarity = multi.strengths.find((point) => point.keys.includes("conv_prompt_clarity"));
+    assert(clarity !== undefined, "a strength met in both Questions is grouped and counted");
+    equal(clarity?.text, "You stated the task clearly in your prompts.", "the repeated strength yields one advice item");
     equal(clarity?.occurrences, 2, "the strength counts both occurrences");
     equal(clarity?.missed, 0, "the strength has no missed occurrence");
-    equal(clarity?.questionNumbers.join(","), "1,2", "the strength lists both Question numbers");
+    equal(clarity?.questionNumbers.join(","), "1,2", "the model keeps both Question numbers internally");
     equal(multi.notes.gapsEmpty, null, "the honest empty-gap note is suppressed when a gap exists");
     assert(multi.courses.some((course) => course.slug === "structuring-ai-output"), "the missed field still recommends its course");
 
@@ -1364,10 +1388,12 @@ suite("employee-assessment-report", async () => {
         resultState: "completed",
       }),
     );
-    const both = bothMissed.gaps.find((point) => point.label === "Instruction Structure");
-    equal(both?.lead, "Instruction Structure · missed in 2 of 2 Questions (1 and 2)", "both missed occurrences are grouped and counted");
+    const both = bothMissed.gaps.find((point) => point.keys.includes("conv_instruction_structure"));
+    assert(both !== undefined, "both missed occurrences are grouped into one gap");
+    equal(both?.text, "Structure your instructions in your prompts.", "the repeated gap yields one advice item");
     equal(both?.occurrences, 2, "both occurrences are counted");
     equal(both?.missed, 2, "both occurrences are missed");
+    equal(both?.questionNumbers.join(","), "1,2", "both missed Question numbers are kept internally");
 
     // A Single prompt Question's four Prompt structure fields must not mask a
     // missed Instruction Structure in the Conversation Question of a mixed Attempt.
@@ -1386,16 +1412,35 @@ suite("employee-assessment-report", async () => {
         resultState: "completed",
       }),
     );
-    const mixedGap = mixedInstruction.gaps.find((point) => point.label === "Instruction Structure");
+    const mixedGap = mixedInstruction.gaps.find((point) => point.keys.includes("conv_instruction_structure"));
     assert(mixedGap !== undefined, "a mixed Assessment still surfaces the missed Instruction Structure");
-    equal(mixedGap?.lead, "Instruction Structure · Question 2", "the mixed gap names the Conversation Question");
+    equal(mixedGap?.text, "Structure your instructions in your prompts.", "the mixed gap renders the shared general advice");
+    equal(mixedGap?.questionNumbers.join(","), "2", "the model keeps the Conversation Question number internally");
     equal(mixedGap?.occurrences, 1, "the mixed gap counts its one occurrence");
     equal(mixedGap?.missed, 1, "the mixed gap records one missed occurrence");
-    assert(!mixedInstruction.strengths.some((point) => point.label === "Instruction Structure"), "the mixed field is not claimed as a strength");
-    assert(mixedInstruction.strengths.some((point) => point.label === "Output Format"), "the Single prompt Prompt structure fields remain strengths");
+    assert(!mixedInstruction.strengths.some((point) => point.keys.includes("conv_instruction_structure")), "the mixed field is not claimed as a strength");
+    assert(
+      mixedInstruction.strengths.some((point) => point.keys.includes("prompt_output_format")),
+      "the Single prompt Prompt structure fields remain strengths",
+    );
+    const mixedContext = mixedInstruction.strengths.find(
+      (point) => point.text === "You included the context in your prompts.",
+    );
+    assert(mixedContext !== undefined, "different fields sharing one advice yield one item");
+    equal(
+      mixedContext?.keys.sort().join(","),
+      "conv_context_sufficiency,prompt_context",
+      "the one advice item keeps both contributing field keys internally",
+    );
+    equal(mixedContext?.occurrences, 2, "the shared advice item counts both contributing occurrences");
+    equal(
+      mixedInstruction.strengths.filter((point) => point.text === "You included the context in your prompts.").length,
+      1,
+      "the shared context advice is not repeated",
+    );
 
     // A count field at 75 is short of its target: the full-marks rule, not a 75 mean, decides.
-    // Missing commentary falls back to the field label and met / not-met status.
+    // Missing stored commentary still yields code-owned advice from the scored outcomes.
     const thresholdReport = computeEmployeeAssessmentReport(
       buildInput({
         seeds: [
@@ -1414,25 +1459,29 @@ suite("employee-assessment-report", async () => {
         resultState: "completed",
       }),
     );
-    const role = thresholdReport.gaps.find((point) => point.label === "Role");
+    const role = thresholdReport.gaps.find((point) => point.keys.includes("prompt_role"));
     assert(role !== undefined, "a field at 75 is short of full marks and appears as a gap");
-    equal(role?.detail, "Not met in full.", "no stored overview falls back to the met / not-met status");
-    equal(role?.tip, null, "no stored tip is invented");
+    equal(role?.text, "Assign the AI a role in your prompts.", "no stored commentary falls back to the general role advice");
     equal(role?.met, false, "the 75 field is not a strength");
-    const task = thresholdReport.strengths.find((point) => point.label === "Task");
+    const task = thresholdReport.strengths.find((point) => point.keys.includes("prompt_task"));
     assert(task !== undefined, "a field at 100 is met in full");
-    equal(task?.detail, "Met in full.", "a met field with no overview uses the met fallback");
-    equal(task?.tip, null, "a met field carries no tip");
-    const tokenGap = thresholdReport.gaps.find((point) => point.key === "token_efficiency");
+    equal(task?.text, "You stated the task clearly in your prompts.", "a met field with no commentary uses the general strength advice");
+    const tokenGap = thresholdReport.gaps.find((point) => point.keys.includes("token_efficiency"));
     assert(tokenGap !== undefined, "Token Efficiency keeps its dimension-level gap point");
-    equal(tokenGap?.lead, "Keep each question within its token target", "Token Efficiency keeps its existing gap lead");
-    equal(tokenGap?.detail, "to use fewer tokens.", "Token Efficiency keeps its existing gap detail");
-    equal(thresholdReport.coverage.fieldsWithoutCommentary, 2, "both field outcomes lack stored commentary");
-    assert(
-      thresholdReport.notes.feedbackCoverage !== null &&
-        thresholdReport.notes.feedbackCoverage.includes("2 Rubric Field results have no stored explanation"),
-      "the coverage note explains the label-only fallback",
+    equal(tokenGap?.text, "Keep your prompts concise and efficient.", "Token Efficiency keeps its one-sentence general gap advice");
+    equal(tokenGap?.behaviour, "Token efficiency", "Token Efficiency keeps its mapped behaviour");
+    equal(tokenGap?.missed, 1, "the token gap records its shortfall");
+    equal(
+      thresholdReport.gaps.map((point) => point.keys[0]).join(","),
+      "token_efficiency,prompt_role",
+      "gaps stay worst-first by represented score",
     );
+    for (const point of [...thresholdReport.strengths, ...thresholdReport.gaps]) {
+      assert(!point.text.includes("Met in full") && !point.text.includes("Not met in full"), "no met / not-met status reaches the advice");
+      assert(!point.text.includes("—"), "advice copy has no em-dash");
+    }
+    equal(thresholdReport.coverage.fieldsWithoutCommentary, 2, "both field outcomes lack stored commentary");
+    equal(thresholdReport.notes.feedbackCoverage, null, "missing stored commentary is no longer a coverage caveat");
     equal(TOKEN_EFFICIENCY_STRENGTH_THRESHOLD, 75, "Token Efficiency keeps its documented dimension threshold");
   }
 
@@ -1467,18 +1516,19 @@ suite("employee-assessment-report", async () => {
     equal(gaps.strengths.length, 0, "no field was met in full");
     equal(gaps.gaps.length, 6, "all six short field occurrences are gaps");
     equal(
-      gaps.gaps.map((point) => point.label).join("|"),
-      "Role|AI Output Validation|Unsupported claims|Audience Defined|Token efficiency|Abstains on the missing data",
-      "gaps are ordered by their mapped behaviour and label",
+      gaps.gaps.map((point) => point.keys[0]).join(","),
+      "prompt_role,conv_output_validation,unsupported_claims,conv_audience_defined,token_efficiency,insufficient_handled",
+      "gaps are ordered by their mapped behaviour as before",
     );
     equal(gaps.gaps[0]?.behaviour, "Prompt structure", "Role maps to Prompt structure");
     equal(gaps.gaps[2]?.behaviour, "Evidence discipline", "Unsupported claims maps to Evidence discipline");
     equal(gaps.gaps[5]?.behaviour, "Handling ambiguity", "Abstains on the missing data maps to Handling ambiguity");
     for (const point of gaps.gaps) {
-      assert(point.lead.length > 0 && point.detail.length > 0, "every gap has a lead and a detail");
-      assert(!point.lead.includes("—") && !point.detail.includes("—"), "feedback copy has no em-dash");
+      assert(point.text.length > 0, "every gap renders a general advice sentence");
+      assert(!point.text.includes("—"), "feedback copy has no em-dash");
+      assert(!point.text.includes("Role") && !point.text.includes("Unsupported claims"), "no field label leaks into the advice");
     }
-    equal(gaps.notes.strengthsEmpty, "No Rubric Field was met in full in this Attempt.", "the empty-strengths copy uses the full-marks rule");
+    equal(gaps.notes.strengthsEmpty, "No strength was recorded in this Attempt.", "the empty-strengths copy uses plain feedback language");
     equal(gaps.courses.length, 3, "courses are capped at three");
     equal(new Set(gaps.courses.map((course) => course.slug)).size, 3, "recommended courses are unique");
     equal(
@@ -1528,12 +1578,15 @@ suite("employee-assessment-report", async () => {
         resultState: "completed",
       }),
     );
-    const privacyGap = unclassifiedReport.gaps.find((point) => point.key === "del_no_pii");
+    const privacyGap = unclassifiedReport.gaps.find((point) => point.keys.includes("del_no_pii"));
     assert(privacyGap !== undefined, "an unclassified field still appears under What to work on");
-    equal(privacyGap?.label, "Contains no personal data", "the unclassified point names the field");
     equal(privacyGap?.behaviour, null, "the unclassified field has no behaviour/course mapping");
-    equal(privacyGap?.detail, "Personal details appeared in the summary.", "the unclassified field keeps its overview");
-    equal(privacyGap?.tip, "Keep personal data out of the deliverable.", "the unclassified field keeps its general tip");
+    equal(privacyGap?.text, "Tell the AI what to keep confidential.", "the explicit catalogue entry supplies the general advice");
+    assert(
+      !privacyGap?.text.includes("Personal details appeared in the summary.") &&
+        !privacyGap?.text.includes("Keep personal data out of the deliverable."),
+      "the stored overview and tip are not rendered",
+    );
     equal(unclassifiedReport.courses.length, 0, "an unclassified-only gap recommends no course");
     equal(unclassifiedReport.notes.coursesEmpty, "No recommended next steps for this Attempt.", "the Next steps title stays honest");
     equal(
@@ -1571,10 +1624,77 @@ suite("employee-assessment-report", async () => {
         resultState: "completed",
       }),
     );
-    equal(authored.gaps.find((point) => point.key === "del_no_pii")?.behaviour, "Evidence discipline", "an authored behaviour tag overrides the explicit mapping");
-    assert(authored.gaps.find((point) => point.key === "del_requested_sections")?.behaviour === null, "an authored Unclassified tag suppresses the mapped behaviour");
+    equal(authored.gaps.find((point) => point.keys.includes("del_no_pii"))?.behaviour, "Evidence discipline", "an authored behaviour tag overrides the explicit mapping");
+    assert(authored.gaps.find((point) => point.keys.includes("del_requested_sections"))?.behaviour === null, "an authored Unclassified tag suppresses the mapped behaviour");
     assert(authored.courses.some((course) => course.slug === "grounding-in-source-material"), "the authored Evidence discipline tag recommends the evidence course");
     assert(!authored.courses.some((course) => course.slug === "structuring-ai-output"), "the authored Unclassified field recommends no structure course");
+
+    // Custom or unclassified fields resolve the shared behaviour fallback, then
+    // the safe general fallback; the report and Key takeaways share that helper.
+    const customReport = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [
+          conversationSeed({
+            outputScore: 0,
+            promptScore: 100,
+            tokenScore: 93,
+            weightedTotal: 90,
+            resultJson: JSON.stringify({
+              fieldResults: [
+                { key: "custom_checks_output", label: "Custom checks", dimension: "output", score: 0, elicited: true, behaviour: "AI output validation" },
+                { key: "custom_unclassified", label: "Custom other", dimension: "output", score: 0, elicited: true },
+              ],
+              promptFieldResults: [],
+              dimensions: [{ dimension: "token_efficiency", label: "Token Efficiency", score: 93, weight: 10, applicable: true, basis: "" }],
+            }),
+          }),
+        ],
+        resultState: "completed",
+      }),
+    );
+    const customBehaviourGap = customReport.gaps.find((point) => point.keys.includes("custom_checks_output"));
+    assert(customBehaviourGap !== undefined, "a custom field with a behaviour is a gap");
+    equal(customBehaviourGap?.text, BEHAVIOUR_PROMPTING_ADVICE["AI output validation"]!.improvement, "a custom field uses its behaviour-level advice");
+    equal(customBehaviourGap?.behaviour, "AI output validation", "the custom field keeps its resolved behaviour for Next steps");
+    const customGeneralGap = customReport.gaps.find((point) => point.keys.includes("custom_unclassified"));
+    assert(customGeneralGap !== undefined, "an unclassified custom field is a gap");
+    equal(customGeneralGap?.text, GENERAL_PROMPTING_ADVICE.improvement, "an unclassified custom field uses the safe general fallback");
+    equal(customGeneralGap?.behaviour, null, "the safe fallback has no behaviour");
+    assert(customReport.courses.some((course) => course.slug === "validating-ai-output"), "the custom behaviour still drives Next steps");
+
+    // Two different fields sharing one advice item keep both behaviours for Next
+    // steps, even when those behaviours map to different courses.
+    const sharedAdviceReport = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [
+          conversationSeed({
+            outputScore: 0,
+            promptScore: 100,
+            tokenScore: 93,
+            weightedTotal: 90,
+            resultJson: JSON.stringify({
+              fieldResults: [
+                { key: "del_requested_sections", label: "Sections", dimension: "output", score: 0, elicited: true, behaviour: "Evidence discipline" },
+                { key: "del_separate_items_no_extras", label: "Separate items", dimension: "output", score: 0, elicited: true, behaviour: "Audience and purpose" },
+              ],
+              promptFieldResults: [],
+              dimensions: [{ dimension: "token_efficiency", label: "Token Efficiency", score: 93, weight: 10, applicable: true, basis: "" }],
+            }),
+          }),
+        ],
+        resultState: "completed",
+      }),
+    );
+    equal(sharedAdviceReport.gaps.length, 1, "two fields sharing one advice yield one item");
+    const sharedAdvice = sharedAdviceReport.gaps[0]!;
+    equal(sharedAdvice.text, FIELD_PROMPTING_ADVICE.del_requested_sections!.improvement, "the shared advice sentence renders once");
+    equal(sharedAdvice.keys.sort().join(","), "del_requested_sections,del_separate_items_no_extras", "both contributing field keys stay internal");
+    equal(sharedAdvice.behaviours.join(","), "Evidence discipline,Audience and purpose", "both contributing behaviours are retained");
+    assert(
+      sharedAdviceReport.courses.some((course) => course.slug === "grounding-in-source-material") &&
+        sharedAdviceReport.courses.some((course) => course.slug === "defining-your-audience"),
+      "Next steps keeps a course for each behaviour behind the shared advice",
+    );
 
     // Guard: every authored field in the bank is explicitly mapped, explicitly
     // tagged with an authored Behaviour, or explicitly Unclassified (#388/#396).
@@ -1582,6 +1702,13 @@ suite("employee-assessment-report", async () => {
     for (const question of SEED_QUESTIONS) {
       for (const field of question.fields ?? []) bankKeys.set(field.key, undefined);
     }
+    for (const field of defaultPromptFields()) {
+      if (!bankKeys.has(field.key)) bankKeys.set(field.key, undefined);
+    }
+    for (const rubric of FIXED_CONVERSATION_RUBRICS) {
+      if (!bankKeys.has(rubric.key)) bankKeys.set(rubric.key, undefined);
+    }
+    if (!bankKeys.has(DEMO_FALLBACK_DELIVERABLE.key)) bankKeys.set(DEMO_FALLBACK_DELIVERABLE.key, undefined);
     for (const entry of fs.readdirSync(path.join(process.cwd(), "questions"), { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const rubricPath = path.join(process.cwd(), "questions", entry.name, "rubric.json");
@@ -1607,6 +1734,36 @@ suite("employee-assessment-report", async () => {
         `the bank field ${key} is explicitly mapped or explicitly Unclassified`,
       );
     }
+
+    // Inventory guard (#406): every bank field key has an explicit general-advice
+    // entry, so no new seeded-bank field can silently fall back to behaviour or
+    // question-specific wording.
+    for (const key of bankKeys.keys()) {
+      assert(
+        Object.prototype.hasOwnProperty.call(FIELD_PROMPTING_ADVICE, key),
+        `the bank field ${key} has an explicit entry in the general prompting advice catalogue`,
+      );
+    }
+    for (const behaviour of FEEDBACK_BEHAVIOURS) {
+      assert(
+        Object.prototype.hasOwnProperty.call(BEHAVIOUR_PROMPTING_ADVICE, behaviour),
+        `the behaviour ${behaviour} has a general prompting advice fallback`,
+      );
+    }
+    for (const [key, advice] of Object.entries(FIELD_PROMPTING_ADVICE)) {
+      for (const [form, sentence] of [
+        ["strength", advice.strength],
+        ["improvement", advice.improvement],
+      ] as const) {
+        assert(sentence.length > 0, `${key} has a ${form} sentence`);
+        assert(sentence.endsWith("."), `${key}'s ${form} sentence ends with a full stop`);
+        assert(!sentence.includes(". "), `${key}'s ${form} is one sentence`);
+        assert(!sentence.includes("—"), `${key}'s ${form} has no em-dash`);
+        assert(!/question|rubric field|met in full|not met/i.test(sentence), `${key}'s ${form} is general transferable advice`);
+      }
+      assert(advice.strength !== advice.improvement, `${key} has distinct strength and improvement wording`);
+    }
+    assert(GENERAL_PROMPTING_ADVICE.strength.length > 0 && GENERAL_PROMPTING_ADVICE.improvement.length > 0, "the safe general fallback is present");
     equal(FEEDBACK_BEHAVIOURS.length, 6, "the platform has six feedback behaviours");
     equal(FIELD_BEHAVIOUR_BY_KEY.del_reclaimable, "Evidence discipline", "reclaimable seats are classified deliberately, not by substring");
     assert(FIELD_BEHAVIOUR_BY_KEY.del_no_pii === null, "personal-data checks are explicitly Unclassified");
@@ -1646,22 +1803,28 @@ suite("employee-assessment-report", async () => {
     equal(partial.coverage.fieldsNotElicited, 1, "one field was not elicited");
     equal(partial.coverage.complete, false, "missing and unoccasioned fields make coverage incomplete");
     equal(partial.gaps.length, 0, "neither missing nor unoccasioned fields invent a gap");
-    assert(!partial.strengths.some((point) => point.label === "Context Sufficiency"), "a missing outcome does not become a strength");
-    assert(!partial.strengths.some((point) => point.label === "Instruction Structure"), "a not-elicited field does not become a strength");
+    assert(!partial.strengths.some((point) => point.text === "You included the context in your prompts."), "a missing outcome does not become a strength");
+    assert(!partial.strengths.some((point) => point.text === "You structured your instructions in your prompts."), "a not-elicited field does not become a strength");
     equal(
       partial.notes.gapsEmpty,
-      "No shortfall was recorded in the Rubric Fields with available outcomes in this Attempt.",
+      "No gap was recorded in the available feedback for this Attempt.",
       "the empty-gap copy distinguishes incomplete coverage from a clean run",
     );
     assert(
       partial.notes.feedbackCoverage !== null &&
-        partial.notes.feedbackCoverage.includes("One Rubric Field result has no stored outcome") &&
-        partial.notes.feedbackCoverage.includes("One Rubric Field result had no occasion to be assessed"),
+        partial.notes.feedbackCoverage.includes("One field result has no stored outcome") &&
+        partial.notes.feedbackCoverage.includes("One field result had no occasion to be assessed"),
       "the coverage note names both the missing outcome and the unoccasioned field",
     );
     assert(
       partial.notes.feedbackCoverage !== null && !partial.notes.feedbackCoverage.includes("score"),
       "the coverage note contains no scoring detail",
+    );
+    assert(
+      partial.notes.feedbackCoverage !== null &&
+        !partial.notes.feedbackCoverage.includes("Rubric Field") &&
+        !partial.notes.feedbackCoverage.includes("Question "),
+      "the coverage note uses plain feedback language with no Rubric Field or Question wording",
     );
 
     // A scored Question with no stored field outcomes is counted and explained.
@@ -1686,14 +1849,15 @@ suite("employee-assessment-report", async () => {
     );
     equal(noOutcomes.coverage.questionsWithoutFieldOutcomes, 1, "a scored Question with no field outcomes is counted");
     equal(noOutcomes.coverage.fieldsWithOutcomes, 0, "no field outcomes were stored");
-    equal(noOutcomes.notes.feedbackEmpty, "This Attempt has no stored Rubric Field outcomes, so there is no feedback.", "the empty-feedback copy is honest");
+    equal(noOutcomes.notes.feedbackEmpty, "This Attempt has no scored field outcomes, so there is no feedback.", "the empty-feedback copy is honest");
     assert(
       noOutcomes.notes.feedbackCoverage !== null &&
-        noOutcomes.notes.feedbackCoverage.includes("One scored Question recorded no Rubric Field outcomes"),
+        noOutcomes.notes.feedbackCoverage.includes("One scored Question recorded no field outcomes"),
       "an all-outcome-less Attempt still explains its coverage rather than silently showing only the empty state",
     );
 
-    // Counted-as-zero Questions leave the honest feedback basis note and incomplete coverage.
+    // Counted-as-zero Questions leave the honest feedback basis note and incomplete coverage;
+    // missing stored commentary on the scored Question is no longer a coverage caveat.
     const mixedZero = computeEmployeeAssessmentReport(
       buildInput({
         seeds: [mcqSeed(), singlePromptSeed(), failedConversationSeed()],
@@ -1705,18 +1869,18 @@ suite("employee-assessment-report", async () => {
     equal(mixedZero.coverage.questionsFailed, 1, "one Question failed its judge");
     equal(mixedZero.coverage.questionsCountedAsZero, 1, "one Question counted as 0");
     equal(mixedZero.coverage.complete, false, "a counted-as-zero Question makes feedback coverage incomplete");
-    assert(
-      mixedZero.notes.feedbackCoverage !== null &&
-        mixedZero.notes.feedbackCoverage.includes("6 Rubric Field results have no stored explanation"),
-      "the coverage note explains the label-only fields in the scored Question",
-    );
+    equal(mixedZero.notes.feedbackCoverage, null, "missing stored commentary is not reported as a coverage caveat");
     equal(
       mixedZero.notes.gapsEmpty,
-      "No shortfall was recorded in the Rubric Fields with available outcomes in this Attempt.",
+      "No gap was recorded in the available feedback for this Attempt.",
       "the empty-gap copy is not a clean-run claim when a Question was not scored",
     );
     equal(mixedZero.notes.strengthsEmpty, null, "there are strengths in the scored Question");
-    assert(!mixedZero.strengths.some((point) => point.label === "Audience Defined"), "the failed Conversation contributes no invented field point");
+    assert(!mixedZero.strengths.some((point) => point.text === "You named the audience in your prompts."), "the failed Conversation contributes no invented field point");
+    assert(
+      mixedZero.strengths.some((point) => point.text === "You specified the output format in your prompts."),
+      "the scored Question's field outcomes still produce general strength advice without commentary",
+    );
   }
 
   console.log("Zero-weight dimensions: removed row, point and course; MCQ-only kept");
@@ -1772,16 +1936,16 @@ suite("employee-assessment-report", async () => {
       "the weighting line omits the weight-0 dimension",
     );
     assert(
-      !zeroWeight.strengths.some((point) => point.label === "Token efficiency"),
+      !zeroWeight.strengths.some((point) => point.keys.includes("token_efficiency")),
       "the weight-0 Token Efficiency strength is removed",
     );
     assert(
-      !zeroWeight.gaps.some((point) => point.label === "Token efficiency"),
+      !zeroWeight.gaps.some((point) => point.keys.includes("token_efficiency")),
       "the weight-0 Token Efficiency gap is removed",
     );
     equal(
-      zeroWeight.gaps.map((point) => point.label).join("|"),
-      "Role|No invented claims|Audience Defined",
+      zeroWeight.gaps.map((point) => point.keys[0]).join(","),
+      "prompt_role,del_no_invented_claims,conv_audience_defined",
       "the remaining gaps come only from active dimensions",
     );
     assert(
@@ -1823,12 +1987,12 @@ suite("employee-assessment-report", async () => {
       "only the non-zero Prompting dimension row renders",
     );
     assert(
-      !outputZero.gaps.some((point) => point.label === "No invented claims"),
+      !outputZero.gaps.some((point) => point.keys.includes("del_no_invented_claims")),
       "zero-weight Deliverable field contributions are removed from the feedback",
     );
     equal(
-      outputZero.gaps.map((point) => point.label).join("|"),
-      "Role|Audience Defined",
+      outputZero.gaps.map((point) => point.keys[0]).join(","),
+      "prompt_role,conv_audience_defined",
       "only active prompt field contributions remain",
     );
   }

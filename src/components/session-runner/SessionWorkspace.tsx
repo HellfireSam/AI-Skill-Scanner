@@ -226,6 +226,7 @@ export function SessionWorkspace({
   allowCopy,
   filesIn,
   imagesIn = false,
+  forwardingMode = "conversation",
   forwardedIds,
   onToggleForward,
   children,
@@ -239,6 +240,12 @@ export function SessionWorkspace({
   filesIn: boolean;
   /** Images In: required for an image Material to be attached to the prompt. */
   imagesIn?: boolean;
+  /**
+   * Forwarding rule (#409): Conversation needs Files In / Images In; Single
+   * prompt forwards eligible Materials without those authored capabilities; an
+   * answer-key Question offers no attach action.
+   */
+  forwardingMode?: "conversation" | "single_prompt" | "none";
   forwardedIds: string[];
   onToggleForward: (materialItemId: string) => void;
   children: ReactNode;
@@ -285,6 +292,7 @@ export function SessionWorkspace({
         copyAllowed={allowCopy.materials}
         filesIn={filesIn}
         imagesIn={imagesIn}
+        forwardingMode={forwardingMode}
         forwardedIds={forwardedIds}
         onToggleForward={onToggleForward}
         open={workspace.viewerOpen}

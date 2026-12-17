@@ -438,7 +438,13 @@ export const questionAssets = pgTable(
   (table) => [
     check("question_assets_scan_status_check", sql`${table.scanStatus} in ('clean', 'infected', 'error')`),
     check("question_assets_size_check", sql`${table.sizeBytes} > 0`),
-    uniqueIndex("question_assets_question_content_unique").on(table.questionId, table.contentHash),
+    // #407: the same bytes may exist under different file names as distinct
+    // immutable Assets; same-name + same-content uploads stay idempotent.
+    uniqueIndex("question_assets_question_content_filename_unique").on(
+      table.questionId,
+      table.contentHash,
+      table.filename,
+    ),
     index("idx_question_assets_question").on(table.questionId),
     index("idx_question_assets_organization").on(table.organizationId),
   ],

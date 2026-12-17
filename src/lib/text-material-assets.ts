@@ -25,6 +25,11 @@
  *   versions keep pointing at the old Asset;
  * - the authoring path refuses a title another Material of the same Question already
  *   uses, server-side, not only in the editor.
+ *
+ * #407: identical bytes may live under a new file name as a separate immutable
+ * Asset. A file-name collision (taken name, different content) is still refused;
+ * replacing content with bytes already stored under another file name is accepted
+ * and records (or reuses) the same-name Asset.
  */
 
 import { validateArtifactUpload } from "./artifact-validation";
@@ -37,7 +42,7 @@ import {
   authoredTextMaterialMimeType,
 } from "./material-authoring";
 import { DEFAULT_MATERIAL_DISCLOSURE, examineeMaterialTitleError, materialTitleError } from "./material-items";
-import { findQuestionAssetByHash, getQuestionByKey, listQuestionAssets } from "./repository";
+import { getQuestionByKey, listQuestionAssets } from "./repository";
 import { QuestionAssetError, uploadQuestionAsset, type UploadQuestionAssetOptions } from "./question-assets";
 import { HARNESS_LIMIT_DEFAULTS, isAnswerKeyQuestionType } from "./types";
 import type { MaterialDisclosure, MaterialItem, QuestionAssetRecord, QuestionRecord } from "./types";
@@ -49,7 +54,6 @@ export type TextMaterialErrorCode =
   | "MATERIAL_FILENAME_INVALID"
   | "MATERIAL_CONTENT_INVALID"
   | "MATERIAL_FILENAME_COLLISION"
-  | "MATERIAL_CONTENT_DUPLICATE"
   | "MATERIAL_ASSET_NOT_FOUND";
 
 /** A typed authoring failure the route maps onto the `{ ok, code, error }` contract. */
@@ -181,9 +185,11 @@ function assertReplaceableContent(content: string): void {
  *
  * The same file name with the same content is idempotent and returns the existing
  * immutable Asset (an upload behaves the same way); a different content under a
- * taken name is refused as a collision, and the same content under a new name is
- * refused because an Asset's file name is immutable too. A content edit is
- * therefore the explicit replace flow (below), never a rewrite of history.
+ * taken name is refused as a collision. #407: the same content under a different
+ * file name is accepted and records a separate immutable Asset carrying the new
+ * name — an Asset's bytes are shared in storage, but its row and file name are its
+ * identity. A content edit is the explicit replace flow (below), never a rewrite
+ * of history.
  */
 export async function createAuthoredTextMaterial(
   organizationId: number,
@@ -236,26 +242,21 @@ export async function createAuthoredTextMaterial(
 
   const disclosure = normaliseDisclosure(input.disclosure);
   const contentHash = sha256Bytes(new TextEncoder().encode(content));
-  const existingContent = await findQuestionAssetByHash(organizationId, question.id, contentHash);
-  if (existingContent) {
-    if (existingContent.filename.toLowerCase() === filename.toLowerCase()) {
-      // Re-authoring the same file is idempotent: the immutable Asset is reused
-      // rather than duplicated, exactly as an identical upload is.
-      return {
-        asset: existingContent,
-        material: { kind: "file", title, assetId: existingContent.id, disclosure },
-      };
-    }
-    throw new TextMaterialError(
-      "MATERIAL_CONTENT_DUPLICATE",
-      `This content already exists in this Question as "${existingContent.filename}"; choose a different file name or change the content.`,
-      409,
-    );
-  }
-
-  const clash = (await listQuestionAssets(organizationId, question.id)).find(
-    (asset) => asset.filename.toLowerCase() === filename.toLowerCase(),
+  const assets = await listQuestionAssets(organizationId, question.id);
+  const targetFilename = filename.toLowerCase();
+  const sameFile = assets.find(
+    (asset) => asset.filename.toLowerCase() === targetFilename && asset.contentHash === contentHash,
   );
+  if (sameFile) {
+    // Re-authoring the same file (same file name and same bytes) is idempotent:
+    // the immutable Asset is reused rather than duplicated, exactly as an
+    // identical upload is.
+    return {
+      asset: sameFile,
+      material: { kind: "file", title, assetId: sameFile.id, disclosure },
+    };
+  }
+  const clash = assets.find((asset) => asset.filename.toLowerCase() === targetFilename);
   if (clash) {
     throw new TextMaterialError(
       "MATERIAL_FILENAME_COLLISION",
@@ -329,17 +330,17 @@ export async function replaceAuthoredTextMaterial(
   }
   const contentHash = sha256Bytes(bytes);
   if (contentHash === current.contentHash) return current;
-  const sameContent = await findQuestionAssetByHash(organizationId, question.id, contentHash);
-  if (sameContent) {
-    if (sameContent.filename.toLowerCase() !== current.filename.toLowerCase()) {
-      throw new TextMaterialError(
-        "MATERIAL_CONTENT_DUPLICATE",
-        `This content already exists in this Question as "${sameContent.filename}".`,
-        409,
-      );
-    }
-    return sameContent;
-  }
+  // #407: replacing with bytes that already exist under another file name is
+  // accepted — the Material keeps its file name and a new immutable Asset carries
+  // those bytes under that name. If an Asset with this file name and content
+  // already exists (for example a previously replaced version), reuse it rather
+  // than recording a duplicate row.
+  const sameFile = assets.find(
+    (asset) =>
+      asset.filename.toLowerCase() === current.filename.toLowerCase() &&
+      asset.contentHash === contentHash,
+  );
+  if (sameFile) return sameFile;
   return storeAuthoredTextAsset(
     organizationId,
     questionKey,

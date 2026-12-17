@@ -4,10 +4,11 @@ import styles from "./Dashboard.module.css";
 
 /**
  * Row 3 — "Key takeaways" (full width along the bottom of the grid): up to two
- * strengths and two improvements from the most recent completed Attempt that
- * carries stored field feedback (#397). The wording is the stored field overview
- * or general tip; nothing is invented. With no feedback-bearing Attempt the
- * card renders an honest empty state.
+ * strengths and two improvements from the most recent completed Attempt with
+ * scored field outcomes (#397, #412). Each item is one sentence of code-owned
+ * general prompting advice from the shared catalogue; no stored per-Question
+ * wording, field label, Question detail or met / not-met status appears here.
+ * With no scored field outcomes the card renders an honest empty state.
  */
 export function TakeawaysCard({ takeaways }: { takeaways: EmployeeDashboardModel["takeaways"] }) {
   const empty = takeaways.strengths.length === 0 && takeaways.improvements.length === 0;
@@ -28,7 +29,7 @@ export function TakeawaysCard({ takeaways }: { takeaways: EmployeeDashboardModel
       {empty ? (
         <div className={styles.emptyState} role="status">
           <b>No feedback yet</b>
-          Your strengths and improvements appear here once you complete an Assessment with field feedback.
+          Your strengths and improvements appear here once you complete an Assessment with scored feedback.
         </div>
       ) : (
         <div className={styles.takeBody}>
@@ -42,8 +43,8 @@ export function TakeawaysCard({ takeaways }: { takeaways: EmployeeDashboardModel
             ) : (
               <ul className={styles.takeList}>
                 {takeaways.strengths.map((item) => (
-                  <li key={item.lead} className={styles.takeItem}>
-                    <b>{item.lead}</b> {item.text}
+                  <li key={item.text} className={styles.takeItem}>
+                    {item.text}
                   </li>
                 ))}
               </ul>
@@ -60,8 +61,8 @@ export function TakeawaysCard({ takeaways }: { takeaways: EmployeeDashboardModel
             ) : (
               <ul className={styles.takeList}>
                 {takeaways.improvements.map((item) => (
-                  <li key={item.lead} className={styles.takeItem}>
-                    <b>{item.lead}</b> {item.text}
+                  <li key={item.text} className={styles.takeItem}>
+                    {item.text}
                   </li>
                 ))}
               </ul>

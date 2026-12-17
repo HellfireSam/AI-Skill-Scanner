@@ -2962,6 +2962,76 @@ function testReferencePromptContract(): void {
     "a non-string Reference prompt is refused with a readable reason",
   );
 
+  // Reference prompt attachments (#410): reference-only uploads and forwarded
+  // Materials normalise, enter the fingerprint only when present, and round-trip
+  // through the configuration file contract.
+  const fileMaterial = {
+    id: "brief",
+    kind: "file" as const,
+    title: "Brief",
+    assetId: 7,
+    disclosure: {
+      shownToExaminee: true,
+      downloadable: false,
+      forwardable: true,
+      inAgentContext: true,
+    },
+  };
+  const withAttachments = normaliseQuestionConfiguration(
+    {
+      ...base,
+      materials: [fileMaterial],
+      referencePrompt: "Use the attached brief.",
+      referencePromptAttachments: [
+        { id: "upload:12", source: "upload", assetId: 12 },
+        { id: "material:brief", source: "material", materialItemId: "brief" },
+      ],
+    },
+    { type: "open_ended" },
+  );
+  assert(withAttachments.ok && withAttachments.value !== null, "Reference prompt attachments normalise cleanly");
+  if (withAttachments.ok && withAttachments.value !== null) {
+    equal(
+      withAttachments.value.referencePromptAttachments?.map((attachment) => attachment.id).join(","),
+      "upload:12,material:brief",
+      "the Reference prompt attachment ids derive from their sources in order",
+    );
+    equal(
+      withAttachments.value.referencePromptAttachments?.map((attachment) => attachment.source).join(","),
+      "upload,material",
+      "the Reference prompt keeps both attachment sources",
+    );
+    const explicitEmpty = normaliseQuestionConfiguration(
+      { ...base, referencePrompt: "Use the brief.", referencePromptAttachments: [] },
+      { type: "open_ended" },
+    );
+    assert(
+      explicitEmpty.ok &&
+        explicitEmpty.value !== null &&
+        explicitEmpty.value.referencePromptAttachments === undefined,
+      "an empty Reference prompt attachment list is omitted from the document",
+    );
+    const missingMaterial = normaliseQuestionConfiguration(
+      {
+        ...base,
+        referencePromptAttachments: [{ id: "material:absent", source: "material", materialItemId: "absent" }],
+      },
+      { type: "open_ended" },
+    );
+    assert(
+      !missingMaterial.ok && missingMaterial.error.includes("which is not on this Question"),
+      "a Reference prompt attachment must name a Material Item on this Question",
+    );
+    const badSource = normaliseQuestionConfiguration(
+      { ...base, referencePromptAttachments: [{ source: "url" }] },
+      { type: "open_ended" },
+    );
+    assert(
+      !badSource.ok && badSource.error.includes("Reference prompt attachment 1 source must be upload or material."),
+      "a malformed Reference prompt attachment is refused with a readable reason",
+    );
+  }
+
   const shell = {
     type: "open_ended" as const,
     statement: "A statement",
@@ -2978,6 +3048,59 @@ function testReferencePromptContract(): void {
   const legacyHash = computeConfigurationHash(shell, "open_ended", legacy.value);
   const promptHash = computeConfigurationHash(shell, "open_ended", authored.value);
   assert(legacyHash !== promptHash, "the authored Reference prompt participates in the configuration fingerprint");
+  if (withAttachments.ok && withAttachments.value !== null) {
+    const withAttachmentHash = computeConfigurationHash(shell, "open_ended", withAttachments.value);
+    assert(
+      withAttachmentHash !== promptHash,
+      "Reference prompt attachments participate in the configuration fingerprint",
+    );
+    assert(
+      computeConfigurationHash(
+        shell,
+        "open_ended",
+        { ...authored.value, referencePromptAttachments: [] },
+      ) === promptHash,
+      "an empty Reference prompt attachment list leaves the fingerprint unchanged",
+    );
+    const parsedWithAttachments = parseQuestionConfigFile(
+      JSON.stringify({
+        format: QUESTION_CONFIG_FILE_FORMAT,
+        questionKey: "finance-vendor-invoice-audit",
+        questionType: "open_ended",
+        version: 1,
+        createdAt: "2026-12-14T09:00:00.000Z",
+        actor: { userId: 1, name: "Admin" },
+        hashes: { configHash: withAttachmentHash, harnessHash: "h", materialHash: "m" },
+        snapshot: { shell, configuration: withAttachments.value },
+      }),
+      { questionKey: "finance-vendor-invoice-audit", questionType: "open_ended" },
+    );
+    assert(parsedWithAttachments.ok, "an exported file carrying Reference prompt attachments parses cleanly");
+    if (parsedWithAttachments.ok) {
+      equal(
+        parsedWithAttachments.file.snapshot.configuration?.referencePromptAttachments?.length,
+        2,
+        "the file keeps the Reference prompt attachments",
+      );
+    }
+    const malformedFile = parseQuestionConfigFile(
+      JSON.stringify({
+        format: QUESTION_CONFIG_FILE_FORMAT,
+        questionKey: "finance-vendor-invoice-audit",
+        questionType: "open_ended",
+        version: 1,
+        createdAt: "2026-12-14T09:00:00.000Z",
+        actor: { userId: 1, name: "Admin" },
+        hashes: { configHash: withAttachmentHash, harnessHash: "h", materialHash: "m" },
+        snapshot: {
+          shell,
+          configuration: { ...withAttachments.value, referencePromptAttachments: "not-an-array" },
+        },
+      }),
+      { questionKey: "finance-vendor-invoice-audit", questionType: "open_ended" },
+    );
+    assert(!malformedFile.ok, "a malformed Reference prompt attachment list is refused by the file contract");
+  }
 
   const parsed = parseQuestionConfigFile(
     JSON.stringify({

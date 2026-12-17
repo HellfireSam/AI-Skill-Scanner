@@ -850,17 +850,6 @@
   margin-bottom: 0;
 }
 
-.points b {
-  font-weight: 700;
-  color: var(--rp-ink);
-}
-
-/* The general prompting tip sits on its own line under the field's feedback. */
-.pointTip {
-  display: block;
-  margin-top: calc(2px * var(--rep-dh));
-}
-
 .emptyNote {
   margin-top: calc(2px * var(--rep-dh));
 }

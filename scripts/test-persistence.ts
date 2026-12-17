@@ -343,9 +343,19 @@ async function assertSeededAssessmentAttempts(args: {
       "pilot: only the completed Assessment type appears in the breakdown",
     );
     equal(
-      amaraDashboard.takeaways.strengths.length + amaraDashboard.takeaways.improvements.length,
+      amaraDashboard.takeaways.strengths.map((item) => item.text),
+      ["You asked the AI to find the real issues.", "You told the AI to avoid false positives."],
+      "pilot: scored field outcomes with no stored commentary still produce general strength advice",
+    );
+    equal(
+      amaraDashboard.takeaways.improvements.length,
       0,
-      "pilot: the open-ended fixture carries no overview/tip, so Key takeaways is an honest empty state",
+      "pilot: the full-marks open-ended fixture records no improvement",
+    );
+    equal(
+      amaraDashboard.takeaways.sourceAssessmentName,
+      "Vendor spend audit",
+      "pilot: Key takeaways name the feedback-bearing Assessment",
     );
   } else {
     equal(

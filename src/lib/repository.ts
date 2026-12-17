@@ -1356,20 +1356,18 @@ export async function createQuestion(
           return mapped === undefined ? item : { ...item, assetId: mapped };
         });
       if (finalConfiguration) {
+        const remapAttachments = <T extends { source: string; assetId?: number }>(attachments: T[]): T[] =>
+          attachments.map((attachment) => {
+            if (attachment.source !== "upload" || attachment.assetId === undefined) return attachment;
+            const mapped = remap.get(attachment.assetId);
+            return mapped === undefined ? attachment : { ...attachment, assetId: mapped };
+          });
         const remappedReference = finalConfiguration.referenceConversation
           ? {
               ...finalConfiguration.referenceConversation,
               turns: finalConfiguration.referenceConversation.turns.map((turn) => ({
                 ...turn,
-                ...(turn.attachments
-                  ? {
-                      attachments: turn.attachments.map((attachment) => {
-                        if (attachment.source !== "upload" || attachment.assetId === undefined) return attachment;
-                        const mapped = remap.get(attachment.assetId);
-                        return mapped === undefined ? attachment : { ...attachment, assetId: mapped };
-                      }),
-                    }
-                  : {}),
+                ...(turn.attachments ? { attachments: remapAttachments([...turn.attachments]) } : {}),
               })),
             }
           : null;
@@ -1377,6 +1375,11 @@ export async function createQuestion(
           ...finalConfiguration,
           materials: remapMaterials(finalConfiguration.materials),
           referenceConversation: remappedReference,
+          // Reference prompt attachments (#410): a cloned Single prompt owns its
+          // own reference-only Asset rows too.
+          ...(finalConfiguration.referencePromptAttachments
+            ? { referencePromptAttachments: remapAttachments([...finalConfiguration.referencePromptAttachments]) }
+            : {}),
         };
       }
       finalAnswerKeyMaterials = remapMaterials(finalAnswerKeyMaterials);
@@ -1590,9 +1593,15 @@ export async function insertQuestionAsset(input: QuestionAssetInsert): Promise<Q
     .onConflictDoNothing()
     .returning();
   if (row) return questionAssetRowToRecord(row);
-  // Content-addressed within a Question: an identical upload reuses the immutable
-  // Asset instead of creating a second row.
-  const existing = await findQuestionAssetByHash(input.organizationId, input.questionId, input.contentHash);
+  // #407: uniqueness is per Question + content hash + file name, so an identical
+  // upload (same bytes, same file name) reuses the immutable Asset while the same
+  // bytes under a different file name records a distinct row.
+  const existing = await findQuestionAssetByHashAndFilename(
+    input.organizationId,
+    input.questionId,
+    input.contentHash,
+    input.filename,
+  );
   if (!existing) throw new Error("The Question Asset could not be recorded.");
   return existing;
 }
@@ -1610,7 +1619,12 @@ export async function getQuestionAsset(
   return rows[0] ? questionAssetRowToRecord(rows[0]) : null;
 }
 
-/** Content-addressed lookup within one Question. */
+/**
+ * Content lookup within one Question. Since #407 the same bytes may be stored
+ * under several file names, so this is ambiguous by design; it returns the
+ * earliest-recorded matching Asset deterministically. Callers that need a
+ * specific file name use `findQuestionAssetByHashAndFilename`.
+ */
 export async function findQuestionAssetByHash(
   organizationId: number,
   questionId: number,
@@ -1624,6 +1638,29 @@ export async function findQuestionAssetByHash(
         eq(questionAssets.organizationId, organizationId),
         eq(questionAssets.questionId, questionId),
         eq(questionAssets.contentHash, contentHash),
+      ),
+    )
+    .orderBy(asc(questionAssets.id))
+    .limit(1);
+  return rows[0] ? questionAssetRowToRecord(rows[0]) : null;
+}
+
+/** Content + file name lookup within one Question (the #407 uniqueness key). */
+export async function findQuestionAssetByHashAndFilename(
+  organizationId: number,
+  questionId: number,
+  contentHash: string,
+  filename: string,
+): Promise<QuestionAssetRecord | null> {
+  const rows = await getDb()
+    .select()
+    .from(questionAssets)
+    .where(
+      and(
+        eq(questionAssets.organizationId, organizationId),
+        eq(questionAssets.questionId, questionId),
+        eq(questionAssets.contentHash, contentHash),
+        eq(questionAssets.filename, filename),
       ),
     )
     .limit(1);

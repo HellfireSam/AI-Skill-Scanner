@@ -8,14 +8,15 @@
  * least one completed Assessment, movement against the previous completed
  * Assessment, real Assessment progress by type, the score breakdown by type
  * against the 80 target, and Key takeaways from the most recent completed Attempt
- * with stored field feedback.
+ * with scored field outcomes. Key takeaways render the shared code-owned general
+ * prompting advice (#412), not stored per-Question commentary.
  *
  * Preview Runs and in-progress Attempts never enter (the caller passes only
  * submitted Assessment Attempts); the Assessment-level 0-rule is already applied
  * when each Attempt result is computed. The Admin Organisation overview stays
- * static and is not derived here. Course counters and the course journey stay the
- * approved static figures in the component; this module only owns the real
- * Assessment parts.
+ * static and is not derived here. Course counters stay the approved static
+ * figures in the component; the course journey was removed from Learning
+ * progress. This module only owns the real Assessment parts.
  */
 
 import {
@@ -26,6 +27,7 @@ import {
   learnerLabelForScore,
   type LearnerLabelBand,
 } from "./learner-labels";
+import { promptingAdviceForField } from "./prompting-advice";
 import type { FieldDimension, QuestionType } from "./types";
 
 /** One employee as the cohort calculations see them. */
@@ -65,8 +67,11 @@ export interface DashboardFieldOutcome {
   label: string;
   dimension: FieldDimension;
   score: number | null;
+  /** Stored field commentary; kept for the input shape but no longer rendered (#412). */
   overview: string | null;
   tip: string | null;
+  /** The authored Behaviour tag copied from the pinned Rubric Field, when stored. */
+  behaviour?: string | null;
 }
 
 /** One completed Attempt of the viewed employee, with its stored feedback. */
@@ -116,7 +121,7 @@ export interface DashboardBreakdownType {
 }
 
 export interface DashboardTakeawayItem {
-  lead: string;
+  /** One-sentence general prompting advice from the shared catalogue (#412). */
   text: string;
 }
 
@@ -156,10 +161,7 @@ function mean(values: readonly number[]): number | null {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-function nonEmpty(value: string | null): string | null {
-  const text = (value ?? "").trim();
-  return text === "" ? null : text;
-}
+
 
 /** Share of peers strictly lower than the employee's score, rounded to a whole percent. */
 function percentileAgainst(score: number, peerScores: readonly number[]): number | null {
@@ -213,19 +215,21 @@ function takeawaysFromAttempts(attempts: readonly DashboardFeedbackAttempt[]): D
     const seenStrength = new Set<string>();
     const seenImprovement = new Set<string>();
     for (const field of attempt.fields) {
-      if (field.score === null || !Number.isFinite(field.score)) continue;
-      const overview = nonEmpty(field.overview);
-      const tip = nonEmpty(field.tip);
+      if (typeof field.score !== "number" || !Number.isFinite(field.score)) continue;
+      const advice = promptingAdviceForField({
+        key: field.key,
+        behaviour: field.behaviour ?? null,
+      });
       if (field.score >= 100) {
-        const text = overview ?? tip;
-        if (!text || seenStrength.has(field.label)) continue;
-        seenStrength.add(field.label);
-        if (strengths.length < 2) strengths.push({ lead: field.label, text });
+        const text = advice.strength;
+        if (seenStrength.has(text)) continue;
+        seenStrength.add(text);
+        if (strengths.length < 2) strengths.push({ text });
       } else {
-        const text = tip ?? overview;
-        if (!text || seenImprovement.has(field.label)) continue;
-        seenImprovement.add(field.label);
-        if (improvements.length < 2) improvements.push({ lead: field.label, text });
+        const text = advice.improvement;
+        if (seenImprovement.has(text)) continue;
+        seenImprovement.add(text);
+        if (improvements.length < 2) improvements.push({ text });
       }
       if (strengths.length >= 2 && improvements.length >= 2) break;
     }

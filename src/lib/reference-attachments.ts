@@ -38,6 +38,29 @@ export function referenceConversationAttachments(
   return (referenceConversation?.turns ?? []).flatMap((turn) => [...(turn.attachments ?? [])]);
 }
 
+/** The Single prompt's Reference prompt attachments, in authored order (#410). */
+export function referencePromptAttachments(
+  configuration: { referencePromptAttachments?: readonly ReferenceTurnAttachment[] } | null | undefined,
+): ReferenceTurnAttachment[] {
+  return [...(configuration?.referencePromptAttachments ?? [])];
+}
+
+/**
+ * Every reference-only attachment a configuration carries: the Conversation's
+ * Reference Turns and the Single prompt's Reference prompt (#391, #410).
+ */
+export function configurationReferenceAttachments(
+  configuration: {
+    referenceConversation?: { turns: readonly { attachments?: readonly ReferenceTurnAttachment[] }[] } | null;
+    referencePromptAttachments?: readonly ReferenceTurnAttachment[];
+  } | null | undefined,
+): ReferenceTurnAttachment[] {
+  return [
+    ...referenceConversationAttachments(configuration?.referenceConversation),
+    ...referencePromptAttachments(configuration),
+  ];
+}
+
 /** True when any Reference Conversation Turn carries at least one attachment. */
 export function referenceConversationHasFileTurn(
   referenceConversation: { turns: readonly { attachments?: readonly ReferenceTurnAttachment[] }[] } | null | undefined,
@@ -50,13 +73,12 @@ export function referenceConversationHasFileTurn(
 export function configurationReferenceAssetIds(
   configuration: {
     referenceConversation?: { turns: readonly { attachments?: readonly ReferenceTurnAttachment[] }[] } | null;
+    referencePromptAttachments?: readonly ReferenceTurnAttachment[];
   } | null | undefined,
 ): number[] {
   const ids = new Set<number>();
-  for (const turn of configuration?.referenceConversation?.turns ?? []) {
-    for (const attachment of turn.attachments ?? []) {
-      if (attachment.source === "upload" && typeof attachment.assetId === "number") ids.add(attachment.assetId);
-    }
+  for (const attachment of configurationReferenceAttachments(configuration)) {
+    if (attachment.source === "upload" && typeof attachment.assetId === "number") ids.add(attachment.assetId);
   }
   return [...ids];
 }
@@ -65,9 +87,46 @@ export function configurationReferenceAssetIds(
 export function hasReferenceUploadAttachments(
   configuration: {
     referenceConversation?: { turns: readonly { attachments?: readonly ReferenceTurnAttachment[] }[] } | null;
+    referencePromptAttachments?: readonly ReferenceTurnAttachment[];
   } | null | undefined,
 ): boolean {
   return configurationReferenceAssetIds(configuration).length > 0;
+}
+
+/**
+ * The Asset ids a Reference prompt attachment list resolves to (uploaded Assets
+ * directly, forwarded Materials through their file Asset). Used by the save and
+ * readiness gates to decide whether an image replay needs vision (#410).
+ */
+export function referenceAttachmentAssetIds(
+  attachments: readonly ReferenceTurnAttachment[],
+  materials: readonly MaterialItem[],
+): number[] {
+  const ids = new Set<number>();
+  for (const attachment of attachments) {
+    if (attachment.source === "upload") {
+      if (typeof attachment.assetId === "number") ids.add(attachment.assetId);
+      continue;
+    }
+    const item = materials.find((candidate) => candidate.id === attachment.materialItemId);
+    if (item?.kind === "file" && item.assetId !== undefined) ids.add(item.assetId);
+  }
+  return [...ids];
+}
+
+/** True when any Reference prompt attachment resolves to an image Asset (#410). */
+export function hasImageReferencePromptAttachment(
+  configuration: { referencePromptAttachments?: readonly ReferenceTurnAttachment[] } | null | undefined,
+  materials: readonly MaterialItem[],
+  assets: readonly QuestionAssetRecord[],
+): boolean {
+  const attachments = referencePromptAttachments(configuration);
+  if (attachments.length === 0) return false;
+  const byId = new Map(assets.map((asset) => [asset.id, asset]));
+  return referenceAttachmentAssetIds(attachments, materials).some((assetId) => {
+    const asset = byId.get(assetId);
+    return asset !== undefined && isImageMimeType(asset.mimeType);
+  });
 }
 
 /**
@@ -168,8 +227,16 @@ export function referenceAttachmentCapabilityError(args: {
   capabilities: Pick<QuestionCapabilities, "filesIn" | "imagesIn">;
   materialItems: readonly MaterialItem[];
   assets: readonly QuestionAssetRecord[];
+  /**
+   * Conversation (default) requires the matching Files In / Images In
+   * capability. A Single prompt deliberately skips those authored capabilities:
+   * its attachment eligibility is the same shown/Forwardable/clean Material
+   * rule plus the deployment gate (#410).
+   */
+  requireFileCapabilities?: boolean;
 }): string | null {
   const { attachments, capabilities, materialItems, assets } = args;
+  const requireFileCapabilities = args.requireFileCapabilities !== false;
   if (attachments.length === 0) return null;
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
   for (const attachment of attachments) {
@@ -199,11 +266,13 @@ export function referenceAttachmentCapabilityError(args: {
     if (asset.scanStatus !== "clean") {
       return `Reference attachment "${asset.filename}" did not pass the malware scan.`;
     }
-    if (!capabilities.filesIn) {
-      return "This Question does not accept files in the conversation, so the Reference conversation cannot carry attachments.";
-    }
-    if (isImageMimeType(asset.mimeType) && !capabilities.imagesIn) {
-      return "This Question accepts documents, not images, so the Reference conversation cannot carry an image attachment.";
+    if (requireFileCapabilities) {
+      if (!capabilities.filesIn) {
+        return "This Question does not accept files in the conversation, so the Reference conversation cannot carry attachments.";
+      }
+      if (isImageMimeType(asset.mimeType) && !capabilities.imagesIn) {
+        return "This Question accepts documents, not images, so the Reference conversation cannot carry an image attachment.";
+      }
     }
   }
   return null;

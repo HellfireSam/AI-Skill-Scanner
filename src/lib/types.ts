@@ -970,6 +970,14 @@ export interface QuestionConfigurationDocument {
    */
   referencePrompt?: string;
   /**
+   * Open-Ended only (#410): reference-only attachments replayed with the
+   * Reference prompt during Validation (reference uploads and forwarded
+   * Materials). They enter the configuration fingerprint/material hash and never
+   * appear in the examinee Materials list or Examinee View. Absent on a
+   * text-only Reference prompt so historical documents keep their exact shape.
+   */
+  referencePromptAttachments?: ReferenceTurnAttachment[];
+  /**
    * Open-Ended only: the replay scenarios. With `referencePrompt` this is the one
    * derived internal case; a legacy document keeps its authored case list.
    */

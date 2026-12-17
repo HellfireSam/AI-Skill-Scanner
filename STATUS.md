@@ -58,7 +58,7 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 
 ## Decisions
 
-74 ADRs, read from each record's own `Status:` line: 12 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
+78 ADRs, read from each record's own `Status:` line: 12 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
 
 | # | Decision | Status | Related |
 |---|---|---|---|
@@ -136,6 +136,10 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 | 0072 | [ADR-0072: Shared application chrome and the tab underline convention](docs/adr/0072-shared-application-chrome-and-underline-convention.md) | accepted (16 December 2026; ticket #398). | extends [0056](docs/adr/0056-ai-skill-scanner-identity.md) |
 | 0073 | [ADR-0073: Forwardable is an independent Material permission](docs/adr/0073-forwardable-material-permission.md) | accepted (17 December 2026; ticket #399). | amends [0028](docs/adr/0028-material-items-assets-and-pinning.md); amends [0031](docs/adr/0031-file-capability-enforcement-and-turn-inputs.md); amends [0067](docs/adr/0067-question-content-controls-and-editable-prompting-rubrics.md); amends [0068](docs/adr/0068-reference-conversation-attachments.md) |
 | 0074 | [ADR-0074: Ordering Question Type and the answer-key family](docs/adr/0074-ordering-question-type-and-the-answer-key-family.md) | accepted (17 December 2026; tickets #400–#405). | extends [0041](docs/adr/0041-three-dimension-scoring.md); extends [0059](docs/adr/0059-assessment-container-owned-scoring.md); amends [0065](docs/adr/0065-assessment-level-attempt-model.md) |
+| 0075 | [ADR-0075: General prompting advice for employee feedback surfaces](docs/adr/0075-general-prompting-advice.md) | accepted (17 December 2026; issues #406 and #412). | amends [0071](docs/adr/0071-employee-dashboard-analytics.md); amends [0047](docs/adr/0047-judge-protocol-v4.md); extends [0066](docs/adr/0066-legacy-cleanup-and-classification-taxonomy.md) |
+| 0076 | [ADR-0076: Repeated Material content under a new file name](docs/adr/0076-repeated-material-content.md) | accepted (17 December 2026; issue #407). | amends [0028](docs/adr/0028-material-items-assets-and-pinning.md); amends [0058](docs/adr/0058-materials-as-files.md) |
+| 0077 | [ADR-0077: Single prompt Materials, Attach to prompt and Reference prompt attachments](docs/adr/0077-single-prompt-materials-attachments.md) | accepted (17 December 2026; issues #408, #409, #410). | amends [0064](docs/adr/0064-one-reference-prompt.md); amends [0068](docs/adr/0068-reference-conversation-attachments.md); amends [0073](docs/adr/0073-forwardable-material-permission.md) |
+| 0078 | [ADR-0078: Single prompt Transcript in the Session report](docs/adr/0078-single-prompt-transcript.md) | accepted (17 December 2026; ticket #411). | extends [0008](docs/adr/0008-session-engine-and-event-log.md); extends [0065](docs/adr/0065-assessment-level-attempt-model.md) |
 
 ## Refresh
 

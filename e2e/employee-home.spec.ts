@@ -16,7 +16,7 @@ import { createOwnedMcqQuestion } from "./support/owned-questions";
  * 2. the employee signs in to the home: real identity, the shared admin header
  *    chrome (Dashboard, Assessments, Course Library, no Insights, orange top-nav
  *    underline), the four analytics cards with honest empty states for a fresh
- *    employee (no static 78 or invented coaching), and the static course journey;
+ *    employee (no static 78 or invented coaching), and the static course counters;
  * 3. the Outstanding work row carries the simplified newest treatment —
  *    `Not started` + `Assessment · Due 3 days ago`, the muted overdue due date,
  *    Start -> the Attempt entry route and the live status strip — with no
@@ -268,8 +268,8 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       await expect(takeaways.getByText("No feedback yet")).toBeVisible();
 
       // Learning progress: the Assessment journey is real (one Foundational
-      // Assessment delivered, none completed); the course counter and course
-      // journey keep the approved static figures (2 of 10; 1/3, 1/5, 0/2).
+      // Assessment delivered, none completed); the Courses completed counter
+      // keeps the approved static figure (2 of 10). Your course journey is gone.
       const progress = employee.getByRole("region", { name: "Learning progress" });
       await expect(progress.getByText("Your assessment journey", { exact: true })).toBeVisible();
       for (const [category, count] of [
@@ -281,18 +281,7 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
           progress.getByRole("img", { name: `${category}: ${count} completed` }),
         ).toBeVisible();
       }
-      await expect(progress.getByText("Your course journey", { exact: true })).toBeVisible();
-      for (const [category, count] of [
-        ["Foundational AI Skills", "1 of 3"],
-        ["Using AI Skills", "1 of 5"],
-        ["Building AI Skills", "0 of 2"],
-      ] as const) {
-        await expect(progress.getByText(category, { exact: true }).first()).toBeVisible();
-        await expect(
-          progress.getByRole("img", { name: `${category}: ${count}` }),
-        ).toBeVisible();
-        await expect(progress.getByText(count, { exact: true }).first()).toBeVisible();
-      }
+      await expect(progress.getByText("Your course journey", { exact: true })).toHaveCount(0);
       // Courses completed: 2, labelled "Courses completed", meta "(of 10 in the library)".
       const coursesCompleted = progress
         .getByText("Courses completed", { exact: true })
@@ -525,7 +514,7 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       // MCQ-only Assessment: aggregate 100 (Fluent), no movement (first completion),
       // real peer percentiles with peer counts, a Foundational breakdown against
       // the 80 target, real Assessment progress, and an honest empty Key takeaways
-      // because a Multiple choice Attempt stores no field overview/tip.
+      // because a Multiple choice Attempt records no scored field outcomes.
       const fluency = employee.getByRole("region", { name: "Your AI fluency" });
       await expect(fluency.getByText("Fluent", { exact: true }).first()).toBeVisible();
       await expect(

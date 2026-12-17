@@ -160,6 +160,8 @@ export interface QuestionDraft {
   /** The three per-Question Allow copying settings (#389). */
   allowCopy: AllowCopySettings;
   referencePrompt: string;
+  /** Reference-only attachments on the Single prompt's Reference prompt (#410). */
+  referencePromptAttachments: ReferenceTurnAttachment[];
   referenceTurns: EditableTurn[];
 }
 
@@ -332,6 +334,7 @@ export function questionDraftFromQuestion(
     rationale: question.rationale ?? "",
     allowCopy: resolveAllowCopy(question),
     referencePrompt: referencePromptFromConfiguration(configuration),
+    referencePromptAttachments: configuration?.referencePromptAttachments ?? [],
     referenceTurns: (configuration?.referenceConversation?.turns ?? []).map((turn) => ({
       id: nextReferenceTurnId(),
       input: turn.input,
@@ -382,6 +385,7 @@ export function questionDraftFromNewQuestion(defaults: NewQuestionDraftDefaults)
     rationale: "",
     allowCopy: { ...DEFAULT_ALLOW_COPY },
     referencePrompt: "",
+    referencePromptAttachments: [],
     referenceTurns: [],
   };
 }
@@ -430,6 +434,8 @@ export interface ImportedAgentConfiguration {
   testCases: { id: string; label: string; input: string; referenceAnswer: string; isLiveCase: boolean }[];
   /** The one Reference prompt the editor authors (T-20261214-001). */
   referencePrompt: string;
+  /** Reference-only attachments on the Single prompt's Reference prompt (#410). */
+  referencePromptAttachments: ReferenceTurnAttachment[];
   referenceTurns: { input: string; attachments?: ReferenceTurnAttachment[] }[];
   /** Files in the deliverable capability (#324). */
   fileCreation: FileCreationPolicy;
@@ -515,6 +521,7 @@ export function importedConfigurationValues(
             materials: configuration.materials,
             testCases: configuration.testCases,
             referencePrompt: referencePromptFromConfiguration(configuration),
+            referencePromptAttachments: configuration.referencePromptAttachments ?? [],
             referenceTurns: (configuration.referenceConversation?.turns ?? []).map((turn) => ({
               input: turn.input,
               ...((turn.attachments?.length ?? 0) > 0 ? { attachments: turn.attachments } : {}),
@@ -589,6 +596,7 @@ export function applyImportedConfiguration(
     taskRelevanceScope: values.agent.taskRelevanceScope,
     materialItems: values.agent.materials,
     referencePrompt: values.agent.referencePrompt,
+    referencePromptAttachments: values.agent.referencePromptAttachments.map((attachment) => ({ ...attachment })),
     referenceTurns: values.agent.referenceTurns.map((turn) => ({
       id: nextReferenceTurnId(),
       input: turn.input,
@@ -840,6 +848,26 @@ export function removeEditableTurnAttachment(
   };
 }
 
+/** Add or remove one reference-only attachment on the Single prompt's Reference prompt (#410). */
+export function addEditablePromptAttachment(
+  draft: QuestionDraft,
+  attachment: ReferenceTurnAttachment,
+): QuestionDraft {
+  return {
+    ...draft,
+    referencePromptAttachments: draft.referencePromptAttachments.some((existing) => existing.id === attachment.id)
+      ? draft.referencePromptAttachments
+      : [...draft.referencePromptAttachments, attachment],
+  };
+}
+
+export function removeEditablePromptAttachment(draft: QuestionDraft, attachmentId: string): QuestionDraft {
+  return {
+    ...draft,
+    referencePromptAttachments: draft.referencePromptAttachments.filter((existing) => existing.id !== attachmentId),
+  };
+}
+
 export function moveEditableTurn(draft: QuestionDraft, from: number, to: number): QuestionDraft {
   if (from === to || from < 0 || to < 0 || from >= draft.referenceTurns.length || to >= draft.referenceTurns.length) {
     return draft;
@@ -932,6 +960,7 @@ export function questionDraftSignature(draft: QuestionDraft): string {
     rationale: draft.rationale,
     allowCopy: draft.allowCopy,
     referencePrompt: draft.referencePrompt,
+    referencePromptAttachments: draft.referencePromptAttachments,
     referenceTurns: draft.referenceTurns,
   });
 }
@@ -1086,7 +1115,14 @@ function rawConfigurationPayload(draft: QuestionDraft, context: QuestionDraftSav
     }),
     egress: { ...DEFAULT_EGRESS_POLICY },
     materials: draft.materialItems,
-    ...(draft.type === "open_ended" ? { referencePrompt: draft.referencePrompt.trim() } : {}),
+    ...(draft.type === "open_ended"
+      ? {
+          referencePrompt: draft.referencePrompt.trim(),
+          ...(draft.referencePromptAttachments.length > 0
+            ? { referencePromptAttachments: draft.referencePromptAttachments }
+            : {}),
+        }
+      : {}),
     testCases:
       draft.type === "open_ended"
         ? draft.referencePrompt.trim() === ""

@@ -438,7 +438,7 @@ function FeedbackCard({
       {visiblePoints.length > 0 ? (
         <ul className={styles.points}>
           {visiblePoints.map((point) => (
-            <FeedbackItem key={`${point.lead}:${point.detail}`} point={point} />
+            <FeedbackItem key={point.text} point={point} />
           ))}
         </ul>
       ) : emptyNote ? (
@@ -534,20 +534,12 @@ function PercentileSentence({ sentence, percentile }: { sentence: string; percen
 }
 
 /**
- * One feedback bullet: `<b>lead</b> detail`, with the general prompting tip on
- * its own line when the field is short of target. No em-dash in the fixed copy.
+ * One feedback bullet: the one-sentence general prompting advice only (#406).
+ * No Rubric Field wording, Question context, stored overview, prompting-tip
+ * line or met / not-met status appears here; no em-dash in the fixed copy.
  */
 function FeedbackItem({ point }: { point: AssessmentReportFeedbackPointView }) {
-  return (
-    <li>
-      <b>{point.lead}</b> {point.detail}
-      {point.tip ? (
-        <span className={styles.pointTip}>
-          <b>Prompting tip:</b> {point.tip}
-        </span>
-      ) : null}
-    </li>
-  );
+  return <li>{point.text}</li>;
 }
 
 /* ------------------------------------------------------ pending panels */

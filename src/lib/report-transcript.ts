@@ -10,13 +10,15 @@
  *
  * It is pure — no database, DOM or network — so the placement is pinned in the
  * Session report suite. It never invents a row: an entry exists only for a recorded
- * Turn, a recorded warn/block verdict or a recorded refused attempt. Allow
+ * Turn, a recorded warn/block verdict, a recorded refused attempt or (when the
+ * Single prompt caller passes them, #411) a recorded interrupted attempt. Allow
  * verdicts are never returned, and neither are the verdicts a refusal already
  * groups onto its one notice.
  */
 
 import type {
   ConversationTurnEvidence,
+  InterruptedAttemptState,
   RecordedGuardrailVerdict,
   RefusedAttemptState,
   SessionEvent,
@@ -42,11 +44,20 @@ export function turnEventSeqsFromEvents(events: readonly SessionEvent[]): Record
   return anchors;
 }
 
-/** One row of the Transcript: a Turn, an inline guardrail notice, or a refusal. */
-export type ReportTranscriptEntry =
-  | { kind: "turn"; key: string; seq: number; turn: ConversationTurnEvidence }
+/** The minimum a Turn needs to be anchored in the Transcript. */
+export interface ReportTranscriptTurn {
+  turnId: number;
+}
+
+/**
+ * One row of the Transcript: a Turn, an inline guardrail notice, a refusal, or
+ * (for a Single prompt Transcript, #411) an interrupted attempt.
+ */
+export type ReportTranscriptEntry<T extends ReportTranscriptTurn = ConversationTurnEvidence> =
+  | { kind: "turn"; key: string; seq: number; turn: T }
   | { kind: "notice"; key: string; seq: number; verdict: RecordedGuardrailVerdict }
-  | { kind: "refused"; key: string; seq: number; attempt: RefusedAttemptState };
+  | { kind: "refused"; key: string; seq: number; attempt: RefusedAttemptState }
+  | { kind: "interrupted"; key: string; seq: number; attempt: InterruptedAttemptState };
 
 /**
  * The Event-order position of every Turn. An anchored Turn sits at its prompt
@@ -54,8 +65,8 @@ export type ReportTranscriptEntry =
  * anchored Turn (or just before the next one), so a legible legacy record is
  * never reordered into nonsense.
  */
-function turnPositions(
-  turns: readonly ConversationTurnEvidence[],
+function turnPositions<T extends ReportTranscriptTurn>(
+  turns: readonly T[],
   turnEventSeqs: Readonly<Record<number, number>> | undefined,
 ): number[] {
   const readAnchor = (turnId: number): number | null => {
@@ -99,25 +110,31 @@ function turnPositions(
 }
 
 /**
- * Merge the active-path Turns, the warn/block guardrail verdicts and the refused
- * prompts into the record's Event order. A refused prompt is one row carrying its
- * verbatim input and the verdicts that refused it; those verdict Events are not
- * surfaced again as separate notices.
+ * Merge the Turns, the warn/block guardrail verdicts, the refused prompts and the
+ * optional interrupted attempts into the record's Event order. A refused prompt is
+ * one row carrying its verbatim input and the verdicts that refused it; those
+ * verdict Events are not surfaced again as separate notices.
  */
-export function reportTranscriptEntries(args: {
-  turns: readonly ConversationTurnEvidence[];
+export function reportTranscriptEntries<T extends ReportTranscriptTurn>(args: {
+  turns: readonly T[];
   verdicts: readonly RecordedGuardrailVerdict[];
   refusedAttempts: readonly RefusedAttemptState[];
+  /**
+   * Interrupted attempts to place in Event order, optional so Conversation
+   * callers keep their existing inline output (#108 renders those separately).
+   */
+  interruptedAttempts?: readonly InterruptedAttemptState[];
   /** The prompt Event sequence per Turn id, from {@link turnEventSeqsFromEvents}. */
   turnEventSeqs?: Readonly<Record<number, number>>;
-}): ReportTranscriptEntry[] {
+}): ReportTranscriptEntry<T>[] {
   const { turns, verdicts, refusedAttempts, turnEventSeqs } = args;
+  const interruptedAttempts = args.interruptedAttempts ?? [];
   const groupedVerdictSeqs = new Set<number>();
   for (const attempt of refusedAttempts) {
     for (const seq of attempt.verdictSeqs) groupedVerdictSeqs.add(seq);
   }
 
-  const entries: ReportTranscriptEntry[] = [];
+  const entries: ReportTranscriptEntry<T>[] = [];
   const positions = turnPositions(turns, turnEventSeqs);
   turns.forEach((turn, index) => {
     entries.push({ kind: "turn", key: `turn:${turn.turnId}`, seq: positions[index] ?? index, turn });
@@ -134,6 +151,9 @@ export function reportTranscriptEntries(args: {
   }
   for (const attempt of refusedAttempts) {
     entries.push({ kind: "refused", key: `refused:${attempt.seq}`, seq: attempt.seq, attempt });
+  }
+  for (const attempt of interruptedAttempts) {
+    entries.push({ kind: "interrupted", key: `interrupted:${attempt.seq}`, seq: attempt.seq, attempt });
   }
   // A stable sort: Turns and notices never share a position, and insertion order
   // keeps any legacy record with missing anchors in its Active Path order.

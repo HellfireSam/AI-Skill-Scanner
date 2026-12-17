@@ -25,7 +25,12 @@ import {
 } from "./repository";
 import { checkReadiness } from "./readiness";
 import { safeQuestionAssetDownloadUrl } from "./artifact-url";
-import { ProviderCatalogError, findCatalogModel, resolveProviderCatalog } from "./provider/catalog";
+import {
+  ProviderCatalogError,
+  capabilityCompatibilityError,
+  findCatalogModel,
+  resolveProviderCatalog,
+} from "./provider/catalog";
 import { executionCertificateNotes, referenceDrift, referenceScoreOfValidation } from "./validation-report";
 import {
   agentMaterialText,
@@ -48,10 +53,12 @@ import {
 import { withFixedConversationRubrics } from "./conversation-fixed-rubrics";
 import {
   configurationReferenceAssetIds,
+  configurationReferenceAttachments,
+  hasImageReferencePromptAttachment,
   hasReferenceUploadAttachments,
   referenceAttachmentCapabilityError,
-  referenceConversationAttachments,
 } from "./reference-attachments";
+import { hasImageInAgentContext } from "./material-images";
 import { QuestionAssetError } from "./question-assets";
 import {
   TextMaterialError,
@@ -78,8 +85,10 @@ import type {
   MaterialItem,
   QuestionAssetRecord,
   QuestionConfigurationDocument,
+  QuestionCapabilities,
   QuestionConfigurationSnapshot,
   QuestionRecord,
+  QuestionType,
   ValidationRecord,
 } from "./types";
 
@@ -163,6 +172,58 @@ function attachAssetIds(configuration: QuestionConfigurationDocument): number[] 
       ...configurationReferenceAssetIds(configuration),
     ]),
   ];
+}
+
+/**
+ * The shared gate for reference-only attachments (#391, #410): a Conversation's
+ * Reference conversation Turns require Files In / Images In; a Single prompt's
+ * Reference prompt skips those authored capabilities (the deliberate difference:
+ * it has no Files In / Images In to author), enforces the Harness Profile's
+ * per-Turn file limit, and requires a vision-capable Model when an image is
+ * attached. Both require an eligible clean, shown, Forwardable file Material or
+ * a clean uploaded reference Asset.
+ */
+export function referenceAttachmentGateError(args: {
+  questionType: QuestionType;
+  configuration: QuestionConfigurationDocument;
+  capabilities: QuestionCapabilities;
+  assets: readonly QuestionAssetRecord[];
+}): string | null {
+  const attachments = configurationReferenceAttachments(args.configuration);
+  if (attachments.length === 0) return null;
+  if (args.questionType === "open_ended") {
+    const maxFiles = args.configuration.harness.limits.maxFilesPerTurn;
+    if (attachments.length > maxFiles) {
+      return `A Reference prompt can carry at most ${maxFiles} file${maxFiles === 1 ? "" : "s"}.`;
+    }
+  }
+  const capabilityError = referenceAttachmentCapabilityError({
+    attachments,
+    capabilities: args.capabilities,
+    materialItems: args.configuration.materials,
+    assets: args.assets,
+    requireFileCapabilities: args.questionType === "conversation",
+  });
+  if (capabilityError !== null) return capabilityError;
+  if (
+    args.questionType === "open_ended" &&
+    hasImageReferencePromptAttachment(args.configuration, args.configuration.materials, args.assets)
+  ) {
+    const catalog = resolveProviderCatalog();
+    const model = findCatalogModel(catalog, args.configuration.harness.model.id);
+    if (!model) {
+      return `Harness Profile Model "${args.configuration.harness.model.id}" is not declared in the Provider/Model catalog.`;
+    }
+    const gap = capabilityCompatibilityError(
+      model,
+      args.capabilities,
+      args.configuration.harness.model.reasoningEffort,
+      hasImageInAgentContext(args.configuration.materials, args.assets),
+      true,
+    );
+    if (gap !== null) return gap;
+  }
+  return null;
 }
 
 /**
@@ -391,12 +452,13 @@ export async function saveQuestionConfiguration(
   }
   let configuration = resolveConfigurationDocument(existing, input.shell, input.configuration);
   const answerKeyMaterials = resolveAnswerKeyMaterials(existing, input.shell, input.materials);
-  // Reference-conversation attachments (#391): the same capability and eligibility
-  // gates as examinee Turn inputs. A save carrying them when the matching
-  // capability is off is refused; a forwarded Material must be a clean file
-  // Material on this Question; an upload is a reference-only Question Asset.
-  if (configuration && input.shell.type === "conversation") {
-    const attachments = referenceConversationAttachments(configuration.referenceConversation);
+  // Reference attachments (#391 Conversation Turns, #410 Single prompt
+  // Reference prompt): the same eligibility gate as examinee Turn inputs, with
+  // Single prompt skipping Files In / Images In but enforcing its per-Turn file
+  // limit and the vision requirement for images. Uploads are reference-only
+  // Question Assets and remain gated by the deployment flag.
+  if (configuration && isWeightedQuestionType(input.shell.type)) {
+    const attachments = configurationReferenceAttachments(configuration);
     if (attachments.length > 0) {
       if (!isFileCapabilitiesEnabled() && hasReferenceUploadAttachments(configuration)) {
         throw new ConfigurationSaveError(
@@ -404,17 +466,15 @@ export async function saveQuestionConfiguration(
           "File Material Items are disabled for this deployment (FILE_CAPABILITIES_ENABLED), so reference uploads cannot be saved.",
         );
       }
-      const assetIds = [
-        ...attachAssetIds(configuration),
-      ];
+      const assetIds = [...attachAssetIds(configuration)];
       const assets =
         assetIds.length === 0
           ? []
           : await getQuestionAssetsByIds(organizationId, existing.id, assetIds);
-      const attachmentError = referenceAttachmentCapabilityError({
-        attachments,
+      const attachmentError = referenceAttachmentGateError({
+        questionType: input.shell.type,
+        configuration,
         capabilities: input.shell.capabilities ?? existing.capabilities,
-        materialItems: configuration.materials,
         assets,
       });
       if (attachmentError !== null) {
@@ -589,6 +649,28 @@ export async function rollbackQuestionConfiguration(
   // the deployment no longer declares instead of failing closed on the next Turn.
   assertScreeningModelDeclared(configuration);
   assertEgressModelDeclared(configuration);
+  // A Single prompt rollback restores its Reference prompt attachments through
+  // the same eligibility, per-Turn limit and vision gate a save uses (#410).
+  if (configuration !== null && snapshot.shell.type === "open_ended") {
+    if (!isFileCapabilitiesEnabled() && hasReferenceUploadAttachments(configuration)) {
+      throw new ConfigurationSaveError(
+        "INVALID_CONFIGURATION",
+        "File Material Items are disabled for this deployment (FILE_CAPABILITIES_ENABLED), so reference uploads cannot be saved.",
+      );
+    }
+    const assetIds = [...attachAssetIds(configuration)];
+    const assets =
+      assetIds.length === 0 ? [] : await getQuestionAssetsByIds(organizationId, question.id, assetIds);
+    const attachmentError = referenceAttachmentGateError({
+      questionType: snapshot.shell.type,
+      configuration,
+      capabilities: shellRest.capabilities,
+      assets,
+    });
+    if (attachmentError !== null) {
+      throw new ConfigurationSaveError("INVALID_CONFIGURATION", attachmentError);
+    }
+  }
   // A restored snapshot's Assessment criteria must still resolve against the
   // Material titles it restores (#216).
   if (configuration !== null && snapshot.shell.type === "conversation") {

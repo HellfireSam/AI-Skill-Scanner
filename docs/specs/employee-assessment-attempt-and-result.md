@@ -5,7 +5,9 @@ four grilling rounds; accepted when the issuer confirmed the settled decisions; 
 #337–#347). **Revised 16 December 2026 by the employee-walkthrough refinement batch (#365–#369):**
 scoring deferred to Submit assessment (#366), four learner labels and three learning categories
 (#365), the Dossier C report with Next steps and zero-weight removal (#367), the home v2 pass
-(#368) and the multi-Question acceptance journey (#369). The durable decision is
+(#368) and the multi-Question acceptance journey (#369). **Revised 17 December 2026 by #406/#412:**
+employee coaching cards and Key takeaways render code-owned general prompting advice instead of
+stored per-Question commentary ([ADR-0075](../adr/0075-general-prompting-advice.md)). The durable decision is
 [ADR-0065](../adr/0065-assessment-level-attempt-model.md). The
 design of the employee surfaces stays in T-20261214-006 / T-007 / T-008. Related UIUX
 tickets **T-20261214-006** (employee walkthrough), **T-20261214-007** (admin preview) and
@@ -57,11 +59,12 @@ lifecycle, validation and aggregation. It supersedes the per-Question attempt pa
   **Learner label** in the four T-005 bands — Foundational [0, 40), Emerging [40, 65), Practicing
   [65, 85), Fluent [85, 100] with the issuer definitions (only when the version has ≥1 weighted
   Question, no rolling profile, can move down); strengths/gaps derived per Rubric Field from the
-  stored field outcomes (a field short of full marks is a gap, never averaged away; the stored
-  employee-facing overview and general prompting tip word the point; no scoring rationale, evidence
-  items or per-field scores reach the employee); **Next steps** recommending up to three of the
-  ten-course catalogue with the course's learning category and length, linking to the Course Library
-  rows.
+  stored field outcomes (a field short of full marks is a gap, never averaged away; each point renders
+  one sentence of code-owned general prompting advice from `src/lib/prompting-advice.ts`, with no
+  field name or key, Question detail, stored overview/tip or met / not-met status; no scoring rationale,
+  evidence items or per-field scores reach the employee); **Next steps** recommending up to three of
+  the ten-course catalogue with the course's learning category and length, linking to the Course
+  Library rows.
 - **Legacy:** direct delivery is retired for new Attempts — only Assessments deliver and are taken;
   legacy Function-bound Questions and their Sessions stay readable in the admin Session report;
   old per-Question `attempts` rows stay as Session records; seeded history is rebuilt as
@@ -347,42 +350,52 @@ feedback, course names only, course catalogue in its notes).
   (`fieldResults` / `promptFieldResults`): every elicited field **short of full marks** (the same
   deterministic full-marks rule the assessor uses) is a gap eligible for **What to work on**;
   **What you did well** contains only fields met in full. Each coaching card renders at most the
-  three highest-priority points (best strengths, worst gaps); the model keeps every point for
-  **Next steps** and feedback coverage. A behaviour mean or the old 75 threshold no longer
-  selects feedback, so one missed Instruction Structure field cannot be averaged away by other
-  fields or Questions. Each point names the Rubric Field and, in a multi-Question Attempt, the
-  Question(s); repeated occurrences of the same field across Questions are grouped and counted.
-  For a short field, the point pairs the attempt-specific reason from the stored employee-facing
-  `overview` with the stored general prompting `tip` (shown as general guidance and not rewritten
-  into a question-specific correction); a met field carries no tip. Missing commentary falls back to
-  the field label and met / not-met status, with nothing invented. **Token Efficiency** remains a
-  dimension-level point under its existing threshold and copy.
+  three highest-priority advice items (best strengths, worst gaps); the model keeps every advice
+  item and every recorded gap's contributing behaviours for **Next steps** and feedback coverage.
+  A behaviour mean or the old 75 threshold no longer selects feedback, so one missed field cannot be
+  averaged away by other fields or Questions. Each item renders one sentence of code-owned general
+  prompting advice from `src/lib/prompting-advice.ts`: every seeded-bank field key has an explicit
+  strength/improvement pair, a custom or unclassified field resolves through
+  `resolveFieldBehaviour` to a behaviour-level pair, and a safe general fallback remains when no
+  behaviour resolves. Repeated occurrences of one field across Questions and different fields that
+  resolve to the same advice group into one item; strengths order best-first and gaps worst-first.
+  The cards show no Rubric Field label or key, no Question number, title or content, no stored
+  overview or prompting-tip line and no met / not-met status; missing stored commentary is not a
+  caveat because the advice comes from the scored field outcomes. **Token Efficiency** remains a
+  dimension-level point under its existing threshold and behaviour with its own one-sentence advice
+  pair. Next steps still uses every recorded gap's behaviour, including when fields sharing one
+  advice map to different behaviours.
 - **Employee feedback is feedback-only.** The assessor’s `criteria` (scoring rationale), evidence
-  items, quotes, per-field scores and instructions stay in the admin **Session report**; they are
-  never shown in the employee Assessment report. The employee report shows the feedback points and
-  their wording only.
+  items, quotes, per-field scores, stored overview/tip and instructions stay in the admin **Session
+  report**; they are never shown in the employee Assessment report. The employee report shows the
+  general prompting advice sentences only.
 - **Feedback coverage.** The report model exposes the coverage facts (scored, unscored, failed and
   unanswered Questions; fields with/without outcomes, not elicited, with/without commentary and
-  unclassified) and turns them into employee-safe notes and empty states: “no shortfall” is
-  distinguished from “coverage incomplete / no feedback computed”, and counted-as-zero Questions
-  keep the honest feedback-basis note. Detailed coverage facts stay available to tests and the admin
-  preview, not as scoring detail on the employee surface: the employee page's client payload carries
-  only the rendered feedback wording (no coverage counts, field keys or behaviour tags).
+  unclassified) and turns them into employee-safe notes and empty states in plain feedback language
+  (no Rubric Field, Question detail or met / not-met wording): “no strength/gap” is distinguished
+  from “coverage incomplete / no feedback computed”, and counted-as-zero Questions keep the honest
+  feedback-basis note. Missing stored commentary is no longer a coverage caveat: an Attempt with
+  scored field outcomes produces advice even when it stores no commentary, while an answer-key-only
+  or field-outcome-free Attempt keeps its honest empty state. Detailed coverage facts stay available
+  to tests and the admin preview, not as scoring detail on the employee surface: the employee
+  page's client payload carries only the rendered advice wording (each point is `{ text }`, with no
+  coverage counts, field keys or behaviour tags).
 - **Deliverable Behaviour tag.** Each Deliverable Rubric Field may carry an authored **Behaviour**
   tag in the Scoring view: one of the six T-002 behaviours or the explicit **Unclassified** value.
   The tag is validated, versioned in the configuration and therefore frozen with the immutable
   Question configuration version that a published Assessment's Question runs under; it round-trips
   through configuration export/import and is shown in the admin read view. Untagged
   historical fields fall back to the explicit field-key mapping; the mapping guard covers every
-  authored field key in the bank. The tag only classifies a shortfall for Next steps; it does not
-  change scoring or employee visibility.
+  authored field key in the bank. The tag classifies a shortfall for Next steps and supplies the
+  behaviour-level general-advice fallback for a custom or unclassified field key; it does not change
+  scoring or employee visibility.
 - **Report granularity (retired).** The Assessment has one fixed report granularity. The stored
   `reportGranularity` column and the value on historical published snapshots are inert: no admin
   surface authors it, no API or import/export path requires it and no report reads it
   (T-20261214-003). Historical rows and snapshots are left unchanged; no data migration is
   required. An older payload or file that still carries the field is tolerated.
 - **Courses.** The approved ten-course catalogue (`src/lib/classification-taxonomy.ts`) is the one source
-  for the Course Library, the home learning journey and the report's **Next steps**; it is grouped
+  for the Course Library, the home's assessment journey and the report's **Next steps**; it is grouped
   under the three learning categories — **Foundational AI Skills** (3), **Using AI Skills** (5) and
   **Building AI Skills** (2). The report's Next steps lists up to three recommended courses with the
   course's category and length, linking each to its Course Library row (T-20261214-008). Any
@@ -397,8 +410,8 @@ feedback, course names only, course catalogue in its notes).
   only. The report adds no per-Question explanation for counted-as-0 Questions. The employee report
   and the preview report render the same shared Report body.
 - **Real in v1:** Attempt lifecycle/states, time limit, per-Session and per-Attempt result, Final
-  Score, MCQ key, 0-rule, weights, completion date, learner label, field-level strengths/gaps from
-  the stored employee-facing overview and general tip, feedback-coverage notes, catalogue course
+  Score, MCQ key, 0-rule, weights, completion date, learner label, general prompting advice for
+  strengths and gaps from the scored field outcomes, feedback-coverage notes, catalogue course
   names, Assessment comparison when the sample threshold is met. **Later:** rolling AI-fluency
   figures across Assessments, calibrated Conversation scoring, personalised coaching.
 
@@ -413,11 +426,13 @@ feedback, course names only, course catalogue in its notes).
 - **Attempt state** — pinned version, ordered Questions with per-Question state, current Question,
   live Session, deadline/remaining, unanswered count, Submit eligibility. Consumed by the journey.
 - **Assessment report** — the T-20261214-002 read model extended to the real derived per-Attempt
-  model: score, dimensions, state, composition, assessment comparison, label, field-level feedback
-  points (strengths/gaps with their Question context, stored overview and general tip), feedback
+  model: score, dimensions, state, composition, assessment comparison, label, general prompting
+  advice items (strengths/gaps with one sentence each, no field or Question wording), feedback
   coverage facts and notes, courses, counted-as-0, completion date.
 - **Employee home** — real outstanding list, Attempts remaining, next-work rule §2, report entry and
-  the Course Library link; the four approved static cards stay (no demo label).
+  the Course Library link; real analytics (AI fluency, Assessment journey, score breakdown) with only
+  the course counters static, and Key takeaways rendering general prompting advice from scored field
+  outcomes.
 - **Admin monitoring** — real `startedCount` (distinct employees with an Attempt or a Session under
   the Assessment); in-progress/submitted Attempt counts; Preview Runs never count.
 - **API** — Attempt start/submit/state; existing Session endpoints keep their shape with the

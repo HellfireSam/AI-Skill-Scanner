@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { SessionState } from "@/lib/engine/types";
 import { isAnswerKeyQuestionType, type EvaluationResult } from "@/lib/types";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
+import { CloseIcon, FileIcon } from "@/components/icons";
 import { EvaluationResultView } from "@/components/EvaluationResultView";
 import { ChatSessionHeader } from "@/components/examinee/ChatSessionHeader";
 import { OrderingAnswerList } from "@/components/examinee/OrderingAnswerList";
@@ -26,6 +27,7 @@ import {
   opensMaterialsInitially,
   previewQuestionBanner,
   sessionTimeActive,
+  singlePromptAnswerUnchanged,
   singleTurnResultFooter,
   singleTurnRetryLabel,
   type DeliveryAdapter,
@@ -207,6 +209,15 @@ export function SingleTurnSurface({
   });
   const [savedSelection, setSavedSelection] = useState<number[]>(() => quizContext?.savedSelection ?? []);
   const [savedInput, setSavedInput] = useState<string | null>(() => quizContext?.savedInput ?? null);
+  // Forwarded Materials (#409): the Single prompt's Attach to prompt selection.
+  // A reopened saved answer hydrates its recorded forwarded ids so an
+  // attachment-only change counts as a new answer.
+  const [forwardedIds, setForwardedIds] = useState<string[]>(() =>
+    quiz && !answerKey ? (quizContext?.savedForwardedIds ?? []) : [],
+  );
+  const [savedForwardedIds, setSavedForwardedIds] = useState<string[]>(() =>
+    quizContext?.savedForwardedIds ?? [],
+  );
   const [savedSessionId, setSavedSessionId] = useState<number | null>(() => quizContext?.savedSessionId ?? null);
   const [savedSessionStatus, setSavedSessionStatus] = useState<"active" | "finished" | null>(
     () => quizContext?.savedSessionStatus ?? null,
@@ -346,6 +357,14 @@ export function SingleTurnSurface({
     [adapter, answerKey, router],
   );
 
+  const toggleForwarded = useCallback((materialItemId: string) => {
+    setForwardedIds((current) =>
+      current.includes(materialItemId)
+        ? current.filter((id) => id !== materialItemId)
+        : [...current, materialItemId],
+    );
+  }, []);
+
   const submit = useCallback(
     async (auto = false) => {
       if (submittedRef.current) return;
@@ -378,6 +397,9 @@ export function SingleTurnSurface({
         await controller.sendTurn(activeSessionId, {
           examineeInput: prompt,
           timeSpentMs: measuredTimeSpentMs,
+          // Forwarded Materials travel by reference; the server validates them
+          // against the pinned Question (#409).
+          ...(forwardedIds.length > 0 ? { forwardedMaterialIds: forwardedIds } : {}),
         });
         settleFinished(await controller.finish(activeSessionId));
       } catch (caught) {
@@ -395,7 +417,7 @@ export function SingleTurnSurface({
         setPhase("error");
       }
     },
-    [adapter, answerKey, controller, openSession, prompt, question.timeLimitSeconds, selected, settleFinished],
+    [adapter, answerKey, controller, forwardedIds, openSession, prompt, question.timeLimitSeconds, selected, settleFinished],
   );
 
   /**
@@ -410,15 +432,23 @@ export function SingleTurnSurface({
     const selection = selected;
     const input = prompt;
     const inputValid = input.trim().length >= 10;
+    const forwarded = forwardedIds;
     // A Multiple choice selection compares as a set; an Ordering arrangement
-    // compares as an ordered sequence, so a pure reorder is a changed answer (#403).
+    // compares as an ordered sequence, so a pure reorder is a changed answer
+    // (#403). A Single prompt compares its text **and** forwarded Materials:
+    // changing only the attachment is a new saved answer (#409).
     const unchanged =
       savedSessionId !== null &&
       (isOrdering
         ? sameOrderingOrder(savedSelection, selection)
         : isMc
           ? sameSelection(savedSelection, selection)
-          : savedInput !== null && savedInput === input);
+          : singlePromptAnswerUnchanged({
+              savedInput,
+              input,
+              savedForwardedIds,
+              forwardedIds: forwarded,
+            }));
     if (unchanged) {
       if (savedSessionStatus === "active") {
         try {
@@ -446,23 +476,32 @@ export function SingleTurnSurface({
       started.id,
       answerKey
         ? { selectedOptionIds: selection, timeSpentMs: Math.max(0, Date.now() - startedAt.current) }
-        : { examineeInput: input, timeSpentMs: Math.max(0, Date.now() - startedAt.current) },
+        : {
+            examineeInput: input,
+            timeSpentMs: Math.max(0, Date.now() - startedAt.current),
+            ...(forwarded.length > 0 ? { forwardedMaterialIds: forwarded } : {}),
+          },
     );
     await controller.finish(started.id);
     setSessionId(started.id);
     setSavedSessionId(started.id);
     if (answerKey) setSavedSelection(selection);
-    else setSavedInput(input);
+    else {
+      setSavedInput(input);
+      setSavedForwardedIds(forwarded);
+    }
     setSavedSessionStatus("finished");
   }, [
     adapter.attempt,
     answerKey,
     controller,
+    forwardedIds,
     isMc,
     isOrdering,
     prompt,
     question.key,
     quiz,
+    savedForwardedIds,
     savedInput,
     savedSelection,
     savedSessionId,
@@ -808,8 +847,12 @@ export function SingleTurnSurface({
         materialItems={materialItems}
         filesIn={false}
         imagesIn={false}
-        forwardedIds={[]}
-        onToggleForward={() => {}}
+        // A Single prompt forwards by Forwardable plus the shown/clean/deployment
+        // gates, without authoring Files In / Images In (#409). An answer-key
+        // Question accepts no file inputs, so it offers no attach action.
+        forwardingMode={answerKey ? "none" : "single_prompt"}
+        forwardedIds={forwardedIds}
+        onToggleForward={toggleForwarded}
       >
         <div className="chat-main" role="region" aria-label="Answer">
           {writing ? (
@@ -908,6 +951,28 @@ export function SingleTurnSurface({
                   <div role="alert" className="note note-danger mb-3">
                     <span className="note-title">{quizError.title}</span>
                     <p>{quizError.message}</p>
+                  </div>
+                ) : null}
+                {forwardedIds.length > 0 ? (
+                  <div className="attached-row composer-attachments">
+                    {forwardedIds.map((materialItemId) => {
+                      const material = materialItems.find((candidate) => candidate.id === materialItemId);
+                      const label = material?.title ?? materialItemId;
+                      return (
+                        <span key={`forwarded-${materialItemId}`} className="file-chip file-chip-forwarded">
+                          <FileIcon aria-hidden="true" />
+                          <span className="file-chip-name">Attached to prompt · {label}</span>
+                          <button
+                            type="button"
+                            className="file-chip-remove"
+                            aria-label={`Remove ${label} from the prompt`}
+                            onClick={() => toggleForwarded(materialItemId)}
+                          >
+                            <CloseIcon aria-hidden="true" />
+                          </button>
+                        </span>
+                      );
+                    })}
                   </div>
                 ) : null}
                 <textarea

@@ -636,11 +636,18 @@ export function capabilityCompatibilityError(
   reasoningEffort?: string | null,
   /** True when a Material Item disclosed in the Agent's context is an image (#44). */
   imageMaterialInContext = false,
+  /**
+   * True when a Single prompt's Reference prompt carries an image attachment
+   * (#410). Replaying it needs a vision-capable Model even though Single prompt
+   * authors no Images In capability.
+   */
+  imageReferencePromptAttachment = false,
 ): string | null {
   const gaps: string[] = [];
   const visionRequiredBy = [
     capabilities.imagesIn ? "Images In" : null,
     imageMaterialInContext ? "Image Materials in the Agent context" : null,
+    imageReferencePromptAttachment ? "Image Reference prompt attachments" : null,
   ].filter((label): label is string => label !== null);
   if (visionRequiredBy.length > 0 && !model.capabilities.vision) {
     gaps.push(
@@ -671,11 +678,18 @@ export function assertModelSupportsCapabilities(
   reasoningEffort?: string | null,
   imageMaterialInContext = false,
   env: NodeJS.ProcessEnv = process.env,
+  imageReferencePromptAttachment = false,
 ): void {
   const catalog = resolveProviderCatalog(env);
   const model = findCatalogModel(catalog, modelId);
   if (!model) throw missingCatalogModelError(catalog, modelId);
-  const gap = capabilityCompatibilityError(model, capabilities, reasoningEffort, imageMaterialInContext);
+  const gap = capabilityCompatibilityError(
+    model,
+    capabilities,
+    reasoningEffort,
+    imageMaterialInContext,
+    imageReferencePromptAttachment,
+  );
   if (gap !== null) throw new ProviderCatalogError(gap, [gap]);
 }
 

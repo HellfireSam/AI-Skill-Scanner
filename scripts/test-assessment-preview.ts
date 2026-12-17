@@ -302,19 +302,32 @@ suite("assessment-preview", async () => {
     equal(report.learnerLabel?.nextLabel, null, "Fluent has no next band");
     assert(report.strengths.length === 0, "no field met in full, so no invented strength");
     assert(
-      report.gaps.some((point) => point.label === "No invented claims" && point.behaviour === "Evidence discipline"),
-      "the Evidence discipline field is a gap",
+      report.gaps.some(
+        (point) =>
+          point.keys.includes("del_no_invented_claims") &&
+          point.behaviour === "Evidence discipline" &&
+          point.text === "Tell the AI not to invent facts.",
+      ),
+      "the Evidence discipline field is a gap with general advice",
     );
     assert(
-      report.gaps.some((point) => point.label === "Task" && point.behaviour === "Prompt structure"),
-      "the Prompt structure field is a gap",
+      report.gaps.some(
+        (point) =>
+          point.keys.includes("prompt_task") &&
+          point.behaviour === "Prompt structure" &&
+          point.text === "State the task clearly in your prompts.",
+      ),
+      "the Prompt structure field is a gap with general advice",
     );
-    assert(report.gaps.some((point) => point.key === "token_efficiency"), "token gap rollup");
+    assert(report.gaps.some((point) => point.keys.includes("token_efficiency") && point.text === "Keep your prompts concise and efficient."), "token gap rollup");
     equal(
-      report.gaps.find((point) => point.label === "Task")?.detail,
-      "Not met in full.",
-      "a field without stored commentary falls back to the status",
+      report.gaps.find((point) => point.keys.includes("prompt_task"))?.text,
+      "State the task clearly in your prompts.",
+      "a field without stored commentary still receives general advice",
     );
+    for (const point of report.gaps) {
+      assert(!point.text.includes("Not met in full.") && !point.text.includes("—"), "preview advice is general and has no em-dash");
+    }
     assert(report.courses.length > 0 && report.courses.length <= 3, "up to three Next steps courses");
     assert(
       report.courses.every((course) => course.href === courseLibraryHref(course.slug)),

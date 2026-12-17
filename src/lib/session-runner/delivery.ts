@@ -253,6 +253,33 @@ export function sessionTimeActive(delivery: DeliveryAdapter): boolean {
   return delivery.preview?.scope !== "assessment";
 }
 
+/** Same forwarded Material Item set, regardless of the order they were toggled (#409). */
+export function sameForwardedMaterialIds(
+  left: readonly string[],
+  right: readonly string[],
+): boolean {
+  return left.length === right.length && left.every((id) => right.includes(id));
+}
+
+/**
+ * Whether a Single prompt's saved quiz answer equals the current draft: the
+ * saved prompt text exists and matches, and the forwarded Material set is
+ * unchanged (#409). An attachment-only change is a changed answer, so it starts
+ * a new Session and is persisted by the quiz autosave.
+ */
+export function singlePromptAnswerUnchanged(args: {
+  savedInput: string | null;
+  input: string;
+  savedForwardedIds: readonly string[];
+  forwardedIds: readonly string[];
+}): boolean {
+  return (
+    args.savedInput !== null &&
+    args.savedInput === args.input &&
+    sameForwardedMaterialIds(args.savedForwardedIds, args.forwardedIds)
+  );
+}
+
 /**
  * Whether the single-turn countdown auto-submits at zero. Direct delivery and a
  * Question preview auto-submit; an Attempt's expiry is server-driven and an

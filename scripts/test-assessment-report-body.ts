@@ -652,15 +652,16 @@ suite("assessment-report-body", async () => {
     );
 
     // Strengths, gaps and their Next steps course links. Each coaching card
-    // shows at most three points; this fixture has four strengths and one gap.
+    // shows at most three advice sentences; this fixture has four strengths
+    // and one gap.
     assert(report.strengths.length > 3, "the fixture exercises the three-point strength cap");
     for (const point of [...report.strengths.slice(0, 3), ...report.gaps.slice(0, 3)]) {
-      assert(text.includes(point.lead) && text.includes(point.detail), `the feedback renders ${point.lead}`);
+      assert(text.includes(point.text), `the feedback renders the general advice ${point.text}`);
     }
     for (const point of report.strengths.slice(3)) {
       assert(
-        !text.includes(point.lead),
-        `the strength card caps at three points (${point.lead} is hidden)`,
+        !text.includes(point.text),
+        `the strength card caps at three points (${point.text} is hidden)`,
       );
     }
     const feedbackLists = html.match(/<ul class="points">[\s\S]*?<\/ul>/g) ?? [];
@@ -669,13 +670,26 @@ suite("assessment-report-body", async () => {
       const bulletCount = (list.match(/<li>/g) ?? []).length;
       assert(bulletCount <= 3, `a coaching card renders at most three bullets (got ${bulletCount})`);
     }
-    assert(text.includes("Task · Question 2"), "a multi-Question point names its Question");
-    assert(text.includes("The task was implied rather than stated."), "the gap renders the stored overview");
-    assert(text.includes("Prompting tip:"), "the gap labels the stored general tip as a prompting tip");
-    assert(
-      text.includes("State the task as a direct instruction up front."),
-      "the gap renders the stored general prompting tip",
-    );
+    const gap = report.gaps.find((point) => point.keys.includes("prompt_task"));
+    assert(gap !== undefined, "the Task field is a gap in the model");
+    assert(text.includes("State the task clearly in your prompts."), "the gap renders the general improvement advice");
+    const feedbackHtml = feedbackLists.join("");
+    for (const absent of [
+      "Task · Question 2",
+      "The task was implied rather than stated.",
+      "The prompt gave the agent a clear role.",
+      "Prompting tip:",
+      "State the task as a direct instruction up front.",
+      "Unsupported claims",
+      "Evidence gaps",
+      "Role",
+    ]) {
+      assert(!feedbackHtml.includes(absent), `the coaching cards do not render ${absent}`);
+    }
+    for (const point of [...report.strengths, ...report.gaps]) {
+      assert(!point.text.includes("—"), "rendered advice has no em-dash");
+      assert(!point.text.includes("Task") && !point.text.includes("Question"), "advice has no field or Question wording");
+    }
     assert(report.courses.length > 0, "the fixture has recommended Next steps");
     for (const course of report.courses) {
       assert(text.includes(course.name), `the Next steps course ${course.name} renders`);
@@ -745,10 +759,10 @@ suite("assessment-report-body", async () => {
       );
     }
     for (const point of [...report.strengths.slice(0, 3), ...report.gaps.slice(0, 3)]) {
-      assert(html.includes(`<b>${point.lead}</b>`), `the capped card renders ${point.lead}`);
+      assert(html.includes(point.text), `the capped card renders ${point.text}`);
     }
     for (const point of [...report.strengths.slice(3), ...report.gaps.slice(3)]) {
-      assert(!html.includes(`<b>${point.lead}</b>`), `the capped card hides ${point.lead}`);
+      assert(!html.includes(point.text), `the capped card hides ${point.text}`);
     }
     equal(report.strengths.length + report.gaps.length, 9, "the model still carries every feedback point");
     assert(text.includes("What to work on"), "the capped work card still renders its heading");
@@ -1293,7 +1307,7 @@ suite("assessment-report-body", async () => {
     assert(!text.includes("Token Efficiency"), "no weight-0 Token Efficiency row, gap or course renders");
     assert(!text.includes("Weight 0%"), "no 0% weight row renders");
     assert(text.includes("Weight 50%"), "the 50% weights render");
-    assert(text.includes("Keep each question within its token target") === false, "no token gap renders");
+    assert(text.includes("Keep your prompts concise and efficient.") === false, "no token gap renders");
     equal((html.match(/data-course-slug=/g) ?? []).length, 3, "three Next steps render from the active gaps");
     assert(html.includes('data-course-slug="defining-your-audience"'), "Defining Your Audience is a Next step");
     assert(!html.includes('data-course-slug="token-efficiency"'), "no Token Efficiency course renders");

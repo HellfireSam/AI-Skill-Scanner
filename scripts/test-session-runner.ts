@@ -33,7 +33,9 @@ import {
   measureTimeSpent,
   opensMaterialsInitially,
   previewQuestionBanner,
+  sameForwardedMaterialIds,
   sessionTimeActive,
+  singlePromptAnswerUnchanged,
   singleTurnResultFooter,
   singleTurnRetryLabel,
   skipsSubmitConfirmation,
@@ -64,6 +66,7 @@ const ATTEMPT: AttemptRunnerContext = {
   quiz: false,
   savedSelection: [],
   savedInput: null,
+  savedForwardedIds: [],
   savedSessionId: null,
   savedSessionStatus: null,
   questionsDone: 0,
@@ -943,5 +946,69 @@ suite("session-runner", async () => {
     const controller = createSessionRunner({ delivery: previewDelivery, request });
     const recovery = await controller.recoverSingleTurn(42);
     equal(recovery.kind, "scoring", "finishing a stored Preview Turn without a result lands on scoring");
+  }
+
+  console.log("Single prompt saved-answer comparison includes forwarded Materials (#409)");
+  {
+    equal(
+      sameForwardedMaterialIds(["m-1", "m-2"], ["m-2", "m-1"]),
+      true,
+      "the forwarded Material set ignores toggle order",
+    );
+    equal(
+      sameForwardedMaterialIds(["m-1"], ["m-1", "m-2"]),
+      false,
+      "adding a forwarded Material changes the set",
+    );
+    equal(
+      singlePromptAnswerUnchanged({
+        savedInput: "Draft the update.",
+        input: "Draft the update.",
+        savedForwardedIds: [],
+        forwardedIds: [],
+      }),
+      true,
+      "the same prompt with no attachments is unchanged",
+    );
+    equal(
+      singlePromptAnswerUnchanged({
+        savedInput: "Draft the update.",
+        input: "Draft the update.",
+        savedForwardedIds: ["m-1"],
+        forwardedIds: ["m-1"],
+      }),
+      true,
+      "the same prompt with the same attachment is unchanged",
+    );
+    equal(
+      singlePromptAnswerUnchanged({
+        savedInput: "Draft the update.",
+        input: "Draft the update.",
+        savedForwardedIds: [],
+        forwardedIds: ["m-1"],
+      }),
+      false,
+      "an attachment-only change counts as a new saved answer",
+    );
+    equal(
+      singlePromptAnswerUnchanged({
+        savedInput: "Draft the update.",
+        input: "Draft the update.",
+        savedForwardedIds: ["m-1"],
+        forwardedIds: [],
+      }),
+      false,
+      "removing an attachment counts as a new saved answer",
+    );
+    equal(
+      singlePromptAnswerUnchanged({
+        savedInput: null,
+        input: "Draft the update.",
+        savedForwardedIds: [],
+        forwardedIds: ["m-1"],
+      }),
+      false,
+      "an unanswered Single prompt is never treated as saved",
+    );
   }
 });

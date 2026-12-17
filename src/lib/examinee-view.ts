@@ -8,8 +8,10 @@
  */
 
 import { safeQuestionAssetDownloadUrl } from "./artifact-url";
+import { isFileCapabilitiesEnabled } from "./feature-flags";
 import { formatForMimeType, isImageMimeType } from "./extraction/formats";
 import { resolveMaterialForwardable } from "./material-items";
+import { findCatalogModel, resolveProviderCatalog } from "./provider/catalog";
 import type { DeveloperMaterial, MaterialItem, MaterialView, QuestionAssetRecord, QuestionRecord } from "./types";
 
 /** One Material Item as the problem screen renders it. */
@@ -27,12 +29,34 @@ function carriesViewerText(mimeType: string): boolean {
   return format === "markdown" || format === "text" || format === "csv" || format === "xlsx";
 }
 
+/**
+ * Whether the Question's pinned Harness Profile Model declares vision. A Single
+ * prompt image Material can be attached to the prompt only when the pinned Model
+ * can receive it (#409); an unknown/missing Model fails closed.
+ */
+export function questionModelDeclaresVision(
+  question: { material?: Pick<NonNullable<QuestionRecord["material"]>, "harness"> | null },
+): boolean {
+  const modelId = question.material?.harness.model.id;
+  if (!modelId) return false;
+  try {
+    return findCatalogModel(resolveProviderCatalog(), modelId)?.capabilities.vision === true;
+  } catch {
+    return false;
+  }
+}
+
 /** The examinee-visible Material views for a set of Material Items and Assets. */
 export function materialViews(
   materials: readonly MaterialItem[],
   assets: readonly QuestionAssetRecord[],
   organizationId: number,
+  options: {
+    /** False when an image Material cannot be forwarded to the pinned Model (#409). */
+    visionCapable?: boolean;
+  } = {},
 ): MaterialView[] {
+  const visionCapable = options.visionCapable ?? true;
   const byId = new Map<number, QuestionAssetRecord>(assets.map((asset) => [asset.id, asset]));
   return materials
     .filter((item) => item.disclosure.shownToExaminee)
@@ -54,8 +78,15 @@ export function materialViews(
         kind: "file" as const,
         // The independent permissions (#399): Download follows Allow download,
         // Attach to prompt follows Forwardable. Both still require a clean Asset;
-        // the runner additionally enforces Files In / Images In.
-        forwardable: clean === true && resolveMaterialForwardable(item.disclosure),
+        // the deployment file-capability gate applies to forwarding (#409), and
+        // the runner enforces Files In / Images In for a Conversation (a Single
+        // prompt forwards without those authored capabilities). An image also
+        // needs a vision-capable pinned Model to be offered (#409).
+        forwardable:
+          isFileCapabilitiesEnabled() &&
+          clean === true &&
+          resolveMaterialForwardable(item.disclosure) &&
+          (!isImageMimeType(asset?.mimeType ?? "") || visionCapable),
         ...(asset
           ? {
               filename: asset.filename,
@@ -89,10 +120,14 @@ export function materialViews(
  * be attached to the prompt without downloading.
  */
 export function examineeMaterials(
-  question: Pick<QuestionRecord, "materials" | "materialAssets">,
+  question: Pick<QuestionRecord, "materials" | "materialAssets"> & {
+    material?: Pick<NonNullable<QuestionRecord["material"]>, "harness"> | null;
+  },
   organizationId: number,
 ): ExamineeMaterialItem[] {
-  return materialViews(question.materials, question.materialAssets, organizationId);
+  return materialViews(question.materials, question.materialAssets, organizationId, {
+    visionCapable: questionModelDeclaresVision(question),
+  });
 }
 
 /** The Agent-context Material text the problem screen shows for older Questions. */

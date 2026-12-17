@@ -21,6 +21,7 @@ import type { RelevanceClassifier, ScreeningClassifier } from "../screening";
 import type { DeveloperMaterial, DeveloperTestCase, QuestionRecord } from "../types";
 import type { Executor } from "./db";
 import type { Clock } from "./types";
+import type { TurnInputPlan } from "./turn-inputs";
 
 export interface AgentRunnerArgs {
   question: QuestionRecord;
@@ -38,6 +39,13 @@ export interface AgentRunnerArgs {
   executeTool?: ToolExecutor;
   /** Tool-loop step cap from the Harness Profile. */
   maxSteps?: number;
+  /**
+   * Single prompt only (#409): forwarded Materials resolved for this Turn, sent
+   * alongside the Question's existing agent input and separate from the
+   * examinee's prompt text. Absent when the Turn carries no file input, so the
+   * no-input request stays byte-identical.
+   */
+  turnInputs?: Pick<TurnInputPlan, "textBlocks" | "imageParts">;
 }
 
 export type AgentRunner = (args: AgentRunnerArgs) => Promise<AgentRunResult>;

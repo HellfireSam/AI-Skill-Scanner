@@ -3,7 +3,9 @@
 **Status:** **accepted and implemented** · 10 December 2026 · related UIUX ticket
 **T-20261210-003** (three-column Conversation workspace: file-only brief, tabbed material
 viewer). Implemented by #285, #286, #291 and #293; durable decision:
-[ADR-0058](../adr/0058-materials-as-files.md). Implementation:
+[ADR-0058](../adr/0058-materials-as-files.md). **Amended (#407, 17 December 2026):**
+identical Material content may be stored under a new file name as a separate immutable
+Asset — see [ADR-0076](../adr/0076-repeated-material-content.md). Implementation:
 `src/lib/material-authoring.ts`, `src/lib/text-material-assets.ts`,
 `src/components/examinee/MaterialViewer.tsx`, `src/lib/material-workspace.ts`; covered by
 `npm run test:materials-files` and `npm run test:material-workspace`. The open questions at
@@ -63,16 +65,31 @@ Material Item is retired for new configurations:
 
 - **Filename rules:** the author picks Title, Filename and File type (TXT / MD / CSV); the
   extension must agree with the selected type, path separators/control characters are
-  refused and the name is stored verbatim (`src/lib/material-authoring.ts`). A filename is
-  unique per Question through the collision rules, and a Material **title** is unique
-  server-side (`MATERIAL_TITLE_DUPLICATE`) because it is the `{{<title>}}` identifier.
+  refused and the name is stored verbatim (`src/lib/material-authoring.ts`). A new
+  authored text Material with a taken file name and **different content** is refused as
+  a typed collision (`MATERIAL_FILENAME_COLLISION`); the same file name and content is an
+  idempotent reuse. A Material **title** is unique server-side
+  (`MATERIAL_TITLE_DUPLICATE`) because it is the `{{<title>}}` identifier.
   A converted copy of a legacy item derives a filename from its title (`.md`) and makes it
   unique against the Question's Assets.
+- **Repeated content (#407):** Material bytes are content-addressed in storage, but an
+  Asset's identity is its Question + content hash + **file name**. Authoring or uploading
+  bytes that already exist in the Question under a different file name records a separate
+  immutable Asset carrying the new file name (a distinct row/id, sharing the stored
+  object); it is neither refused nor silently renamed to the old Asset. Applies to the
+  shared authored-text path and the file-upload path on every Question Type. The
+  content-duplicate refusal and its `MATERIAL_CONTENT_DUPLICATE` code are gone. A
+  content-only `findQuestionAssetByHash` lookup is deterministic (earliest row) while
+  idempotency and replacement use the file-name-aware key.
 - **Conversion timing:** on the next configuration save, not a migration and not lazily on
   view. The item keeps its id, title and channels; the Asset stores the same extracted
   content; a new material hash and configuration version are recorded, and the pinned
   historical version keeps the inline item. Content edits use an explicit replace flow
-  (new immutable Asset under the same filename/title).
+  (new immutable Asset under the same filename/title). Replacing an Asset's content with
+  bytes that already exist under another file name is accepted: the file name and
+  Material identity stay, a new immutable Asset is recorded under that name (or an
+  existing same-name Asset with those bytes is reused), and historical pinned versions
+  keep pointing at their old Asset.
 - **Large spreadsheets:** the viewer pages 200 rows at a time with a truthful row status
   and image zoom / grid range-to-TSV copy; no whole-workbook binary is loaded and no new
   dependency was added.

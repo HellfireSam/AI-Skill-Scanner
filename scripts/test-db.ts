@@ -214,6 +214,51 @@ async function main(): Promise<void> {
   assert(leftoverFields.length === 0, "deleting a question cascades to rubric fields");
   assert(leftoverValidations.length === 0, "deleting a question cascades to validations");
 
+  console.log("Question Asset uniqueness: Question + content hash + file name (#407)");
+  const insertAsset = async (filename: string, contentHash: string) => {
+    const [row] = await db
+      .insert(schema.questionAssets)
+      .values({
+        organizationId: organization.id,
+        questionId: question.id,
+        storageKey: `org/${organization.id}/question-assets/${contentHash}`,
+        filename,
+        mimeType: "text/plain",
+        sizeBytes: 1,
+        contentHash,
+        scanStatus: "clean",
+        extractedText: null,
+        extractionJson: null,
+        createdByUserId: null,
+        createdByName: "test",
+        createdAt: iso,
+      })
+      .returning();
+    if (!row) throw new Error("the Question Asset row was not returned");
+    return row;
+  };
+  const assetFirst = await insertAsset("copy.txt", "shared-hash");
+  const sameBytesOtherName = await insertAsset("copy-alt.txt", "shared-hash");
+  assert(
+    sameBytesOtherName.id !== assetFirst.id,
+    "the same content hash under a different file name is allowed as a distinct row",
+  );
+  const sameNameOtherBytes = await insertAsset("copy.txt", "other-hash");
+  assert(
+    sameNameOtherBytes.id !== assetFirst.id,
+    "a different content hash under the same file name is allowed as a distinct row",
+  );
+  let rejectedRepeatedAsset = false;
+  try {
+    await insertAsset("copy.txt", "shared-hash");
+  } catch {
+    rejectedRepeatedAsset = true;
+  }
+  assert(
+    rejectedRepeatedAsset,
+    "the unique index rejects the same Question + content hash + file name twice",
+  );
+
   console.log("boot configuration and health");
   const config = await import("../src/lib/db/config");
   const loaded = config.loadServerConfig();

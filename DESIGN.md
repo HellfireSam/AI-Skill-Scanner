@@ -176,10 +176,11 @@ surface edit invalidates only that surface's route stylesheet.
 Legacy names (`paper`, `plate`, `measure`, `signal`, `ready`, `graphite`, `rule`) remain as aliases so a
 surface being restyled cannot break mid-flight; new work uses the canonical names. The two confirmed
 dashboards are the recorded exception: their approved reference palettes are local `--heat*` /
-`--rf-*` / case tokens inside their scoped CSS Modules. The Employee home's Outstanding work is
-live; its four analytics cards keep approved static figures, and the admin Organisation overview
-stays the approved static screen until the level/assignment model lands, when the scoped tokens
-graduate into `:root`.
+`--rf-*` / case tokens inside their scoped CSS Modules. The Employee home's Outstanding work and
+its four analytics cards are live, with only the course counters keeping approved static figures
+unlabelled (the course journey section is removed from the layout for now); the admin Organisation
+overview stays the approved static screen until the level/assignment model lands, when the scoped
+tokens graduate into `:root`.
 
 **Colour, and what each is allowed to do**
 
@@ -415,8 +416,8 @@ their configuration names, **Prompt injection** and **Relevance check**.
 - **No read-it-inline action** (Materials): the former `View text` / `Preview text` toggle is retired.
   The original file is the download for a file item, so there is nothing to expand inline; an item
   carries its two channel switches, **Shown to examinee** and **Shared with agent**, plus the two
-  independent permissions **Allow download** and (on a Conversation) **Attachable to prompt**, each
-  with an explanatory info tooltip (#389, #399).
+  independent permissions **Allow download** and (on both weighted Question Types, Single prompt and
+  Conversation) **Attachable to prompt**, each with an explanatory info tooltip (#389, #399, #408).
 - **Replay log**: the wide dialog is sectioned rather than one appended column, using the shared section
   switcher and never writing the URL hash. A Conversation replay opens on **Overview** (validation
   status, issued date, **Assessor model** and assessor identity, plus its stored validation dimension
@@ -532,8 +533,9 @@ their configuration names, **Prompt injection** and **Relevance check**.
   **Add file** and **Upload file**, the supporting-materials sub-line, the per-item type and provenance
   (Authored in the app / Uploaded file), drag reorder alongside the keyboard move controls, the two
   channel switches **Shown to examinee** and **Shared with the agent**, and the per-item permissions
-  **Allow download** (default off) and, on a Conversation, **Attachable to prompt** (default off,
-  independent of download). Both permissions carry an info tooltip explaining what they mean; the
+  **Allow download** (default off) and, on both weighted Question Types (Single prompt and
+  Conversation), **Attachable to prompt** (default off, independent of download). Both permissions
+  carry an info tooltip explaining what they mean; the
   per-item identifier chip and the `View text` / `Preview text` action are retired.
   Each title is the Material's prompt identifier (#215), so the editor flags a blank, duplicate,
   brace-containing, reserved or legacy-alias-shaped title inline with the exact words Save and Ready
@@ -588,9 +590,12 @@ their configuration names, **Prompt injection** and **Relevance check**.
   **Reference prompt** — the prompt Validation inserts and the judge scores the agent response
   against, with the one-line description **The one prompt Validation inserts and replays; the judge
   scores the agent response against this Question's rubric**; there is no case list, count, Test
-  Case id, per-case input material or live-run radio (T-20261214-001, ADR-0064) — or, on a
-  Conversation, the ordered reference turns a Validation replay runs, with the one-line description
-  **Validation replays this conversation**. An icon-only **+** in the section head (accessible name and
+  Case id, per-case input material or live-run radio (T-20261214-001, ADR-0064) — plus, since #410,
+  an attachments list offering a local **Attach file** upload and **Attach to prompt** for eligible
+  forwardable Materials (with labels and Remove), replaying with the prompt during Validation and
+  never shown to examinees (ADR-0077). On a Conversation the tab holds the ordered reference turns a
+  Validation replay runs, with the one-line description **Validation replays this conversation**.
+  An icon-only **+** in the section head (accessible name and
   title **Add turn**) appends a Turn; each Turn shows only its input under a **Turn X input** heading —
   the optional per-Turn Label is retired (#198), a legacy stored label is dropped on re-save and
   Validation's Turn cases read **Turn N** — while Turn removal is a cross icon in the row's top-right
@@ -638,12 +643,14 @@ and never fabricates one.
   page footer are retired. The active-session screen keeps its own "Session report is frozen at finish"
   footer, which explains a different state.
 - The record is **sectioned, not one long scroll**: `ReportSections` renders **Scoring · Transcript ·
-  Deliverable · Interrupted attempts · Session details** in that order, and only the sections that apply
-  to the Question Type and stored data appear. **Scoring is the default** (the first rendered section);
-  an unscored Conversation opens on Transcript. **Overview is retired** (#178), and a stale `#overview`
-  deep link falls back to the first rendered section. A section is deep-linkable (`#scoring`), follows
-  browser back/forward, and is a proper ARIA tab set with a roving tab index and Left/Right/Home/End
-  keyboard operation. Only the active section is mounted.
+  Deliverable · Interrupted attempts · Session details** in that order for a Conversation, and
+  **Scoring · Transcript · Interrupted attempts · Session details** for a Single prompt (#411), with
+  only the sections that apply to the Question Type and stored data present. **Scoring is the default**
+  (the first rendered section); an unscored Conversation or Single prompt opens on Transcript.
+  **Overview is retired** (#178), and a stale `#overview` deep link falls back to the first rendered
+  section. A section is deep-linkable (`#scoring`), follows browser back/forward, and is a proper ARIA
+  tab set with a roving tab index and Left/Right/Home/End keyboard operation. Only the active section
+  is mounted. Single prompt adds no **Deliverable** tab.
 - **Score** is the measured result, not an explanation of the scoring model: the hero prints the stored
   total out of 100, and one flat table with the columns **Dimension · Weight · Weighted Score** prints
   each dimension's weight share and weighted contribution (`14.1 / 45`), closed by a **Total** row
@@ -676,7 +683,14 @@ and never fabricates one.
   assessor model row.
 - **Transcript** holds the Conversation active path with per-Turn tokens/latency/model and Turn
   Artifacts, labelled **Examinee · Turn n** / **Agent** with Agent replies through the sanitising
-  markdown renderer. Guardrail facts are read **inline where they happened**, in the Session Event order:
+  markdown renderer. For a Single prompt, the Transcript holds the recorded Turn's submitted prompt,
+  every Agent Under Test run/reply (each Repeat Count run separately, with its tokens, latency and
+  model; or the stored aggregate reply when per-run evidence is unavailable), file inputs attached or
+  forwarded, generated Artifacts and the guardrail, refused and interrupted facts in Event order. The
+  Single prompt Scoring section no longer repeats the Agent output panel; a historical record that
+  stored only a result-level Agent output shows it in the Transcript without inventing other evidence,
+  and a record with no frozen Turn or Agent-output evidence shows the honest no-transcript note
+  (ADR-0078). Guardrail facts are read **inline where they happened**, in the Session Event order:
   one notice per recorded **warn** or **block** verdict carrying the outcome word, the shared
   human-readable rule or screening-category copy, the reason, the source label where recorded and the
   screening-unavailable marker for a classifier outage. Cap alerts (Session token warning/exhaustion,
@@ -837,15 +851,19 @@ mentions "demo".
   outstanding`, the latest completion, or the empty wording); it has **no action buttons** —
   Course Library lives in the shared navigation, and the next action is Start / Resume / View report
   on the Outstanding work row. The grid is **Your AI
-  fluency**, **Learning progress**, **Score breakdown**, **Outstanding work** (the only live card; the
-  others keep the approved static figures, unlabelled), and a full-width **Key takeaways** row with two
-  columns (**What you do well** / **What to improve**). **Your AI fluency** shows the score dial, the
+  fluency**, **Learning progress**, **Score breakdown**, **Outstanding work** (the cards derive from
+  stored Attempts; only the course counters keep the approved static figures, unlabelled), and a
+  full-width **Key takeaways** row with two columns (**What you do well** / **What to improve**). **Your AI fluency** shows the score dial, the
   four-band learner label (**Foundational / Emerging / Practicing / Fluent**, with the issuer
   definitions), percentile, four-band standing ladder and rank percentiles; the movement delta is not
-  shown on the home. **Learning progress** shows the three learning categories with catalogue totals
-  (**Foundational AI Skills** `1 of 3`, **Using AI Skills** `1 of 5`, **Building AI Skills** `0 of 2`)
-  and the Courses-completed stat **2 Courses completed (of 10 in the library)**; the category names and
-  totals come from the ten-course catalogue.
+  shown on the home. **Learning progress** shows the three Assessment types with their real
+  assessment completed/delivered counts under **Your assessment journey**, plus the approved static
+  course counters: the **Courses completed** stat **2 Courses completed (of 10 in the library)**.
+  The **Your course journey** section is removed from this card because it does not fit the layout;
+  the three learning categories remain the Assessment types and the Course Library groups.
+  **Key takeaways** renders one-sentence general prompting advice from the shared catalogue
+  (up to two strengths and two improvements, de-duplicated), never a Rubric Field name or key,
+  Question detail, stored overview or met / not-met status (#412).
   **Outstanding work** has no "Live" tag: its rows
   show the state marker + Assessment name, the simplified metadata (`Assessment · Due …` for
   outstanding; `Assessment · Completed 14 Dec 2026 · Final Score 78.2 · from Attempt 2` for completed;
@@ -861,7 +879,7 @@ mentions "demo".
   labels and controls) and small 13px (captions, units and meta), scaled by `--ts` at short
   viewports; text colours are **ink** `#14171a`, **muted** `#575e64` and **accent** `#c52b09`. Card
   titles are all serif at the heading size;
-  sub-headings (Your standing, Your learning journey, Your performance vs peers) are serif body
+  sub-headings (Your standing, Your assessment journey, Your performance vs peers) are serif body
   weight. The two top rows take slightly more height than the coaching row (1.06 / 1.06 / 0.88) so
   the shorter Key takeaways copy does not leave dead space; the card carries a visible **Key
   takeaways** title above its two column headings.
@@ -915,11 +933,14 @@ mentions "demo".
   mixed Attempt; dimension rows carry their weights — a mixed Attempt shows the Multiple choice and/or
   Ordering row beside the weighted rows, an answer-key-only Attempt instead reads **Answer-key-only
   Assessment** — and, when the cohort qualifies, peer value + marker + "Peer average" legend;
-  otherwise no peer markers), and two-up **What you did well** / **What to work on** feedback, each card showing at most
-  its three highest-priority points. Empty-feedback and coverage notes say that answer-key Questions
-  (Multiple choice and Ordering) are scored against their answer keys and record no Rubric Field
-  outcomes; a below-full answer-key Attempt offers the answer-key concept course when that dimension is
-  active or the Assessment is answer-key-only (never when it is inactive). Any dimension with
+  otherwise no peer markers), and two-up **What you did well** / **What to work on** general prompting
+  advice, each card showing at most its three highest-priority advice sentences from the shared
+  catalogue (never a field label or key, Question detail, stored overview, prompting-tip line or
+  met / not-met status). Empty-feedback and coverage notes use plain feedback language:
+  answer-key Questions (Multiple choice and Ordering) are scored against their answer keys and
+  record no field outcomes, and missing stored commentary is not a coverage caveat; a below-full
+  answer-key Attempt offers the answer-key concept course when that dimension is active or the
+  Assessment is answer-key-only (never when it is inactive). Any dimension with
   weight 0 is removed entirely from the report — no breakdown row, no related gap and no related
   course. States: **incomplete**, **scoring**, and completed (with the
   zero-flag note); no per-Question detail. Context wording is `first score` / `latest score` /

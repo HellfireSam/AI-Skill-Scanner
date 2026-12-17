@@ -31,7 +31,7 @@ import {
  *   → admin configuration edit drops Ready (refreshed labels, Reference
  *     conversation tab and the replay log's three edit links)
  *   → employee account created by invite (Business Function), signs in to the
- *     v2 Employee home (four-band standing ladder, three-category learning
+ *     v2 Employee home (four-band standing ladder, three-category Assessment
  *     journey, Courses completed of 10, the live empty Outstanding work)
  *   → the not-Ready Conversation is unavailable by direct link
  *   → admin replays the Reference conversation validation and Ready returns
@@ -527,7 +527,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee).toHaveURL(/\/employee$/);
       // The employee home is the v2 AI-fluency dashboard (#365/#368): the real
       // Department and Function in its sub-line, the four-band standing ladder,
-      // the three-category learning journey and the approved static figures.
+      // the three-category Assessment journey and the approved static figures.
       await expect(employee.getByRole("heading", { name: /^Welcome back, / })).toBeVisible();
       await expect(
         employee.getByText(new RegExp(`PwC Hong Kong · ${EMPLOYEE_DEPARTMENT}, ${EMPLOYEE_FUNCTION}`)),
@@ -552,9 +552,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(breakdown.getByText("No scores yet")).toBeVisible();
       const takeaways = employee.getByRole("region", { name: "Key takeaways" });
       await expect(takeaways.getByText("No feedback yet")).toBeVisible();
-      // Learning progress keeps the approved static course counter and course
-      // journey (1 of 3, 1 of 5, 0 of 2; 2 of 10 courses) while the Assessment
-      // journey is real (0 of 0 delivered for this fresh employee).
+      // Learning progress keeps the approved static Courses completed counter
+      // (2 of 10 courses) while the Assessment journey is real (0 of 0 delivered
+      // for this fresh employee); Your course journey is removed.
       const learning = employee.getByRole("region", { name: "Learning progress" });
       await expect(learning.getByText("Your assessment journey", { exact: true })).toBeVisible();
       for (const [category, count] of [
@@ -566,14 +566,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
           learning.getByRole("img", { name: `${category}: ${count} completed` }),
         ).toBeVisible();
       }
-      await expect(learning.getByText("Your course journey", { exact: true })).toBeVisible();
-      for (const [category, count] of [
-        ["Foundational AI Skills", "1 of 3"],
-        ["Using AI Skills", "1 of 5"],
-        ["Building AI Skills", "0 of 2"],
-      ] as const) {
-        await expect(learning.getByRole("img", { name: `${category}: ${count}` })).toBeVisible();
-      }
+      await expect(learning.getByText("Your course journey", { exact: true })).toHaveCount(0);
       // Courses completed: 2 of 10 in the library.
       const coursesCompleted = learning.getByText("Courses completed", { exact: true }).locator("..");
       await expect(coursesCompleted.getByText("2", { exact: true })).toBeVisible();
@@ -1074,4 +1067,42 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
     await employeeContext.close();
     await adminContext.close();
   }
+});
+
+test("Single prompt Session report: Scoring and Transcript with every recorded run (#411)", async ({ page }) => {
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/admin\/dashboard$/);
+  await page.goto("/admin/questions/finance-vendor-invoice-audit/sessions");
+  const employees = page.locator('section[aria-label="Employee Sessions"]');
+  await expect(employees.getByRole("heading", { name: "Employee Sessions", exact: true })).toBeVisible();
+  const reportLink = employees.getByRole("link", { name: "Report", exact: true }).first();
+  await expect(reportLink).toBeVisible();
+  await reportLink.click();
+  await expect(page).toHaveURL(/\/sessions\/\d+$/);
+  const sessionId = page.url().match(/\/sessions\/(\d+)/)?.[1] ?? "";
+  expect(sessionId).not.toBe("");
+
+  // A scored Single prompt opens on Scoring with a Transcript tab and no
+  // Deliverable or Interrupted attempts tab.
+  await expect(page.getByRole("tab", { name: "Scoring" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Transcript" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Deliverable" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Interrupted attempts" })).toHaveCount(0);
+  // The Agent output panel is gone from Scoring; the reply lives in Transcript.
+  await expect(page.getByText("Agent output", { exact: true })).toHaveCount(0);
+
+  await page.getByRole("tab", { name: "Transcript" }).click();
+  await expect(page).toHaveURL(/#transcript$/);
+  const transcript = page.locator('section[aria-label="Single prompt transcript"]');
+  await expect(transcript).toBeVisible();
+  await expect(transcript.getByText("Examinee · Turn 1", { exact: true })).toBeVisible();
+  await expect(transcript.getByText("Agent · Run 1", { exact: true })).toBeVisible();
+  await expect(transcript.getByText("Agent · Run 2", { exact: true })).toBeVisible();
+  await expect(transcript.getByText(/ tok/).first()).toBeVisible();
+  await expect(transcript.getByText(/deepseek-flash/).first()).toBeVisible();
+
+  // The pre-rename deep link still opens the Single prompt Transcript.
+  await page.goto(`/sessions/${sessionId}#evidence-transcript`);
+  await expect(page.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
+  await expect(transcript).toBeVisible();
 });

@@ -4,17 +4,18 @@ import { Icon, type IconName } from "./icons";
 import styles from "./Dashboard.module.css";
 
 /**
- * Card 2 — "Learning progress": the Assessment counters and journey by
- * Assessment type are real (#397); the course counter and course journey keep
- * the approved static figures from `static-figures.ts` until a course completion
+ * Card 2 — "Learning progress": the Assessment counters and **Your assessment
+ * journey** by Assessment type are real (#397); the course counters keep the
+ * approved static figures from `static-figures.ts` until a course completion
  * model exists. The three Assessment types come from the taxonomy in order and
- * show completed of delivered for this employee.
+ * show completed of delivered for this employee. The **Your course journey**
+ * section was removed from this card because it does not fit the layout.
  */
 export function LearningProgressCard({ learning }: { learning: EmployeeDashboardModel["learning"] }) {
   const outstandingAssessments = Math.max(0, learning.assessmentsDelivered - learning.assessmentsCompleted);
   // The Outstanding counter keeps the approved static course count and adds the
-  // real outstanding Assessments (#397); the course journey and courses-completed
-  // counter stay static too.
+  // real outstanding Assessments (#397); the courses-completed counter stays
+  // static too.
   const stats = [
     {
       key: "outstanding",
@@ -85,30 +86,6 @@ export function LearningProgressCard({ learning }: { learning: EmployeeDashboard
                   className={styles.bar}
                   role="img"
                   aria-label={`${module.title}: ${module.done} of ${module.total} completed`}
-                >
-                  <i style={{ width: `${module.percent}%` }} />
-                </span>
-                <b className={`${styles.moduleCount} ${styles.num}`}>
-                  {module.done} of {module.total}
-                </b>
-                <Icon name="chevronRight" className={styles.moduleChev} />
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className={styles.learnJourney}>
-          <h3 className={styles.journeyH}>Your course journey</h3>
-          <div className={styles.journey}>
-            {LEARNING.journey.map((module) => (
-              <div key={module.title} className={styles.module}>
-                <span className={styles.moduleTitle} title={module.title}>
-                  {module.title}
-                </span>
-                <span
-                  className={styles.bar}
-                  role="img"
-                  aria-label={`${module.title}: ${module.done} of ${module.total}`}
                 >
                   <i style={{ width: `${module.percent}%` }} />
                 </span>

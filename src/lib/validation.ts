@@ -22,6 +22,11 @@ import { validations } from "./db/schema";
 import { insertValidation } from "./repository";
 import { runOpenEndedTurn } from "./open-ended-runner";
 import { evaluateConversationGoldenScript } from "./conversation-validation";
+import {
+  planReferencePromptAttachments,
+  ReferenceAttachmentReplayError,
+} from "./reference-attachments-replay";
+import { modelDeclaresVision } from "./engine/runtime";
 import { loadMaterialImages } from "./engine/material-images";
 import { getObjectStorage } from "./storage";
 import type { ObjectStorage } from "./storage/types";
@@ -110,8 +115,26 @@ export async function evaluateQuestionPipeline(
   const outputFields = question.fields.filter((field) => field.dimension === "output");
   const promptFields = question.fields.filter((field) => field.dimension === "prompt");
   const results: ValidationCaseResult[] = [];
+  const storage = options.objectStorage ?? getObjectStorage();
   for (const testCase of material.manifest.testCases) {
+    let plannedEvidence: ValidationCaseResult["inputs"] | undefined;
     try {
+      // Reference prompt attachments (#410): the Single prompt replays its
+      // reference uploads and forwarded Materials through the same text / native
+      // image input a live Forwarded Material would send. Planning refuses a
+      // missing, unclean, ineligible or over-limit attachment before the Agent
+      // runs; the evidence is frozen on the stored case result.
+      const planned = await planReferencePromptAttachments({
+        question,
+        storage,
+        maxFilesPerTurn: material.harness.limits.maxFilesPerTurn,
+      });
+      if (planned.plan !== null && planned.plan.imageParts.length > 0 && !modelDeclaresVision(material)) {
+        throw new ReferenceAttachmentReplayError(
+          `Image Reference prompt attachments require a vision-capable Model; "${material.harness.model.id}" does not declare vision.`,
+        );
+      }
+      if (planned.evidence.length > 0) plannedEvidence = planned.evidence;
       const { response } = await runOpenEndedTurn({
         question,
         material,
@@ -121,6 +144,7 @@ export async function evaluateQuestionPipeline(
         promptFields,
         provider: options.provider,
         judgeRunner: options.judgeRunner,
+        turnInputs: planned.plan,
       });
       const warnings: string[] = [...(response.warnings ?? [])];
       const fields = fieldResultsFor(outputFields, response.outputValues, warnings);
@@ -137,6 +161,7 @@ export async function evaluateQuestionPipeline(
         // Snapshot what this case actually replayed so the stored result explains
         // itself after the configuration changes (ticket #118).
         replayInput: { testCaseInput: testCase.input, referenceAnswer: testCase.goldenAnswer },
+        ...(plannedEvidence !== undefined ? { inputs: plannedEvidence } : {}),
         agentOutput: response.agentOutput ?? null,
         fields,
         promptFields: promptFieldResults,
@@ -156,6 +181,7 @@ export async function evaluateQuestionPipeline(
         label: testCase.label,
         passed: false,
         replayInput: { testCaseInput: testCase.input, referenceAnswer: testCase.goldenAnswer },
+        ...(plannedEvidence !== undefined ? { inputs: plannedEvidence } : {}),
         agentOutput: null,
         fields: [],
         promptFields: [],

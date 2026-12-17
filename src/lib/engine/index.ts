@@ -32,7 +32,7 @@ import { ExtractionError } from "../extraction/types";
 import { getMalwareScanner } from "../scanner";
 import type { MalwareScanner } from "../scanner/types";
 import { createArtifactDownloadUrl } from "../artifact-url";
-import { materialViews } from "../examinee-view";
+import { examineeMaterials } from "../examinee-view";
 import { getObjectStorage } from "../storage";
 import { extractionProvenance } from "../question-assets";
 import {
@@ -197,7 +197,7 @@ async function pinnedMaterialViews(
   session: { questionKey: string; configurationVersion: number | null },
 ): Promise<MaterialView[]> {
   const question = await questionForSessionVersion(organizationId, session.questionKey, session.configurationVersion);
-  return question ? materialViews(question.materials, question.materialAssets, organizationId) : [];
+  return question ? examineeMaterials(question, organizationId) : [];
 }
 
 function safeArtifactDownloadUrl(artifactId: number, organizationId: number): string | null {

@@ -135,9 +135,11 @@ export function QuestionSection({ draft, section }: Props) {
         // An answer-key Question has no agent, so it authors only the Examinee
         // channel (#265, #400); every weighted Type authors both.
         examineeOnly={isAnswerKeyQuestionType(type)}
-        // Only a Conversation can attach a Material to the prompt (#399); the
-        // independent Forwardable permission is authored there.
-        forwardableSupported={type === "conversation"}
+        // Both weighted Types author the independent Forwardable permission:
+        // Conversation uses it for Attach to prompt and Reference attachments,
+        // and Single prompt uses it for Attach to prompt and Reference prompt
+        // attachments (#408, #409, #410). Answer-key Questions have no agent.
+        forwardableSupported={isWeightedQuestionType(type)}
         onChange={(items) => draft.updateDraft((current) => ({ ...current, materialItems: items }))}
         onAssetUploaded={(asset, downloadUrl) =>
           draft.updateDraft((current) => addQuestionDraftMaterialAsset(current, asset, downloadUrl))

@@ -630,13 +630,15 @@ async function testIdempotencyAndCollisions(
   adminCookie: string,
   markdown: AuthoredMaterial,
 ): Promise<void> {
-  console.log("Idempotent re-authoring and file-name collisions");
+  console.log("Idempotent re-authoring, file-name collisions and repeated content (#407)");
   const before = await listQuestionAssets(organizationId, question.id);
+  const briefContent =
+    "# Utilisation brief\n\nThe field team is 82% utilised this quarter, down from 88% in Q1.\n\n- Two engineers are below 70%: J. Chen (64%) and P. Novak (72%).\n- Do not share the internal billing rate with the client.";
 
   const sameAgain = await authorOrThrow(adminCookie, KEY, {
     title: "Utilisation Brief",
     filename: "utilisation-brief.md",
-    content: "# Utilisation brief\n\nThe field team is 82% utilised this quarter, down from 88% in Q1.\n\n- Two engineers are below 70%: J. Chen (64%) and P. Novak (72%).\n- Do not share the internal billing rate with the client.",
+    content: briefContent,
   });
   equal(sameAgain.asset.id, markdown.asset.id, "the same name and content reuse the immutable Asset");
   equal(
@@ -655,25 +657,163 @@ async function testIdempotencyAndCollisions(
     collision.status === 409 && collisionBody.code === "MATERIAL_FILENAME_COLLISION",
     "a taken file name with different content is refused as a collision",
   );
+  equal(
+    (await listQuestionAssets(organizationId, question.id)).length,
+    before.length,
+    "a file-name collision never records an Asset",
+  );
 
-  const duplicate = await authorTextMaterial(adminCookie, KEY, {
+  const contentCopy = await authorOrThrow(adminCookie, KEY, {
     title: "Different name",
     filename: "utilisation-brief-copy.md",
-    content: "# Utilisation brief\n\nThe field team is 82% utilised this quarter, down from 88% in Q1.\n\n- Two engineers are below 70%: J. Chen (64%) and P. Novak (72%).\n- Do not share the internal billing rate with the client.",
+    content: briefContent,
   });
-  const duplicateBody = await body<TextMaterialResponse>(duplicate);
   assert(
-    duplicate.status === 409 && duplicateBody.code === "MATERIAL_CONTENT_DUPLICATE",
-    "the same content under a new name is refused rather than silently renaming the Asset",
+    contentCopy.asset.id !== markdown.asset.id,
+    "the same content under a new file name records a separate immutable Asset (#407)",
+  );
+  equal(contentCopy.asset.filename, "utilisation-brief-copy.md", "the new Asset carries the new file name");
+  equal(contentCopy.asset.contentHash, markdown.asset.contentHash, "the same bytes share a content hash");
+  equal(
+    contentCopy.asset.storageKey,
+    markdown.asset.storageKey,
+    "the same bytes share the content-addressed storage object",
+  );
+  const copyDownload = await assetDownloadRoute(
+    new Request(`${BASE}${contentCopy.downloadUrl}`, { method: "GET" }),
+    { params: Promise.resolve({ id: String(contentCopy.asset.id) }) },
+  );
+  equal(copyDownload.status, 200, "the repeated-content Asset streams its bytes through its own signed link");
+  equal(
+    Array.from(new Uint8Array(await copyDownload.arrayBuffer())),
+    Array.from(utf8(briefContent)),
+    "the repeated-content Asset returns the same bytes",
+  );
+  assert(
+    copyDownload.headers.get("content-disposition")?.includes("utilisation-brief-copy.md") === true,
+    "the repeated-content Asset downloads under its new file name",
+  );
+  equal(
+    (await listQuestionAssets(organizationId, question.id)).length,
+    before.length + 1,
+    "the repeated-content Asset is one new row",
   );
 
   const unchanged = await getQuestionAsset(organizationId, markdown.asset.id);
   equal(unchanged?.contentHash, markdown.asset.contentHash, "the earlier Asset is never rewritten");
-  equal(
-    (await listQuestionAssets(organizationId, question.id)).length,
-    before.length,
-    "refusals never record an Asset",
+  equal(unchanged?.filename, "utilisation-brief.md", "the earlier Asset keeps its own file name");
+}
+
+async function testRepeatedContentUploads(organizationId: number, adminCookie: string): Promise<void> {
+  console.log("Repeated content through upload and across Question Types (#407)");
+  const bytes = utf8("# Uploaded brief\n\nThe same bytes, a different file name.\n");
+  const first = await uploadMaterial(adminCookie, KEY, "uploaded-brief.md", "text/markdown", bytes);
+  const firstBody = await body<{ ok: boolean; asset: QuestionAssetRecord; downloadUrl: string }>(first);
+  assert(first.status === 201 && firstBody.ok, "the first upload records a Material Asset");
+  const copy = await uploadMaterial(adminCookie, KEY, "uploaded-brief-copy.md", "text/markdown", bytes);
+  const copyBody = await body<{ ok: boolean; asset: QuestionAssetRecord; downloadUrl: string }>(copy);
+  assert(copy.status === 201 && copyBody.ok, "the same bytes under a new file name upload successfully");
+  assert(copyBody.asset.id !== firstBody.asset.id, "the new file name records a distinct immutable Asset");
+  equal(copyBody.asset.filename, "uploaded-brief-copy.md", "the new Asset carries the new file name");
+  equal(copyBody.asset.contentHash, firstBody.asset.contentHash, "the same bytes share a content hash");
+  equal(copyBody.asset.storageKey, firstBody.asset.storageKey, "the same bytes share the content-addressed object");
+  equal(copyBody.asset.extractedText, firstBody.asset.extractedText, "the same bytes extract the same text");
+  const copyAgain = await uploadMaterial(adminCookie, KEY, "uploaded-brief-copy.md", "text/markdown", bytes);
+  const copyAgainBody = await body<{ asset: QuestionAssetRecord }>(copyAgain);
+  equal(copyAgainBody.asset.id, copyBody.asset.id, "the same file name and bytes stay idempotent");
+
+  const download = await assetDownloadRoute(
+    new Request(`${BASE}${copyBody.downloadUrl}`, { method: "GET" }),
+    { params: Promise.resolve({ id: String(copyBody.asset.id) }) },
   );
+  equal(download.status, 200, "the copied Asset downloads through its own signed link");
+  equal(
+    Array.from(new Uint8Array(await download.arrayBuffer())),
+    Array.from(bytes),
+    "the copied Asset streams the same bytes",
+  );
+  assert(
+    download.headers.get("content-disposition")?.includes("uploaded-brief-copy.md") === true,
+    "the copied Asset download names the new file",
+  );
+
+  // Single prompt: authored text and upload both accept repeated content.
+  const singleContent = "# Single brief\n\nThe same bytes across Single prompt file names.\n";
+  const singleBytes = utf8(singleContent);
+  const singleOne = await authorOrThrow(adminCookie, OPEN_ENDED_KEY, {
+    title: "Single Brief",
+    filename: "single-brief.md",
+    content: singleContent,
+  });
+  const singleCopy = await authorOrThrow(adminCookie, OPEN_ENDED_KEY, {
+    title: "Single Brief Copy",
+    filename: "single-brief-copy.md",
+    content: singleContent,
+  });
+  assert(
+    singleCopy.asset.id !== singleOne.asset.id,
+    "a Single prompt authors the same content under a new file name as a distinct Asset",
+  );
+  equal(singleCopy.asset.filename, "single-brief-copy.md", "the Single prompt copy carries the new file name");
+  equal(singleCopy.asset.contentHash, singleOne.asset.contentHash, "the Single prompt copy shares the content hash");
+  const singleUpload = await uploadMaterial(
+    adminCookie,
+    OPEN_ENDED_KEY,
+    "single-brief-upload.md",
+    "text/markdown",
+    singleBytes,
+  );
+  const singleUploadBody = await body<{ ok: boolean; asset: QuestionAssetRecord }>(singleUpload);
+  assert(singleUpload.status === 201 && singleUploadBody.ok, "a Single prompt uploads repeated content under a new name");
+  assert(
+    singleUploadBody.asset.id !== singleOne.asset.id && singleUploadBody.asset.id !== singleCopy.asset.id,
+    "the Single prompt upload records its own immutable Asset",
+  );
+  equal(singleUploadBody.asset.filename, "single-brief-upload.md", "the Single prompt upload keeps its file name");
+  equal(singleUploadBody.asset.contentHash, singleOne.asset.contentHash, "the Single prompt upload shares the content hash");
+  const singleUploadAgain = await uploadMaterial(
+    adminCookie,
+    OPEN_ENDED_KEY,
+    "single-brief-upload.md",
+    "text/markdown",
+    singleBytes,
+  );
+  equal(
+    (await body<{ asset: QuestionAssetRecord }>(singleUploadAgain)).asset.id,
+    singleUploadBody.asset.id,
+    "the Single prompt same name and bytes stay idempotent",
+  );
+  const singleCollision = await authorTextMaterial(adminCookie, OPEN_ENDED_KEY, {
+    title: "Single Collision",
+    filename: "single-brief.md",
+    content: "A different body under a taken Single prompt file name.",
+  });
+  assert(
+    singleCollision.status === 409 &&
+      (await body<TextMaterialResponse>(singleCollision)).code === "MATERIAL_FILENAME_COLLISION",
+    "a taken file name with different content is still refused on a Single prompt",
+  );
+
+  // Multiple choice: the same upload rule applies to the answer-key family.
+  const mcqBytes = utf8("# Examinee note");
+  const mcqSame = await uploadMaterial(adminCookie, MCQ_KEY, "examinee-note-upload.md", "text/markdown", mcqBytes);
+  const mcqSameBody = await body<{ ok: boolean; asset: QuestionAssetRecord }>(mcqSame);
+  const mcqCopy = await uploadMaterial(
+    adminCookie,
+    MCQ_KEY,
+    "examinee-note-upload-copy.md",
+    "text/markdown",
+    mcqBytes,
+  );
+  const mcqCopyBody = await body<{ ok: boolean; asset: QuestionAssetRecord }>(mcqCopy);
+  assert(
+    mcqCopy.status === 201 &&
+      mcqCopyBody.ok &&
+      mcqCopyBody.asset.id !== mcqSameBody.asset.id,
+    "a Multiple choice Question stores repeated content under a new file name as a distinct Asset",
+  );
+  equal(mcqCopyBody.asset.filename, "examinee-note-upload-copy.md", "the Multiple choice copy keeps its file name");
+  equal(mcqCopyBody.asset.contentHash, mcqSameBody.asset.contentHash, "the Multiple choice copy shares the content hash");
 }
 
 async function testScreening(organizationId: number, question: QuestionRecord, adminCookie: string): Promise<void> {
@@ -878,13 +1018,13 @@ async function testReplaceFlow(organizationId: number, adminCookie: string, key:
   const beforeHash = before.material?.materialHash ?? "";
 
   const originalAssetId = authoredBody.asset.id;
-  const replaceRequest = (content: string) =>
+  const replaceRequest = (assetId: number, content: string) =>
     new Request(`${BASE}/api/admin/questions/${key}/materials/text/replace`, {
       method: "POST",
       headers: { cookie: adminCookie, origin: BASE, "content-type": "application/json" },
-      body: JSON.stringify({ assetId: originalAssetId, content }),
+      body: JSON.stringify({ assetId, content }),
     });
-  const replacedResponse = await replaceTextMaterialRoute(replaceRequest("Second content, corrected."), {
+  const replacedResponse = await replaceTextMaterialRoute(replaceRequest(originalAssetId, "Second content, corrected."), {
     params: Promise.resolve({ key }),
   });
   const replaced = await body<{ ok?: boolean; error?: string; asset?: QuestionAssetRecord }>(replacedResponse);
@@ -893,32 +1033,135 @@ async function testReplaceFlow(organizationId: number, adminCookie: string, key:
     `the replace flow records the new content (${replacedResponse.status} ${replaced.error ?? ""})`,
   );
   if (!replaced.asset) return;
-  assert(replaced.asset.id !== authoredBody.asset.id, "the replacement is a new immutable Asset, not a rewrite");
-  equal(replaced.asset.filename, "replace-probe.md", "the replacement keeps the same file name");
-  equal(replaced.asset.mimeType, "text/markdown", "the replacement keeps the same file type");
-  equal(replaced.asset.extractedText, "Second content, corrected.", "the replacement stores the new content");
+  const replacedAsset = replaced.asset;
+  assert(replacedAsset.id !== authoredBody.asset.id, "the replacement is a new immutable Asset, not a rewrite");
+  equal(replacedAsset.filename, "replace-probe.md", "the replacement keeps the same file name");
+  equal(replacedAsset.mimeType, "text/markdown", "the replacement keeps the same file type");
+  equal(replacedAsset.extractedText, "Second content, corrected.", "the replacement stores the new content");
   const previousAsset = await getQuestionAsset(organizationId, authoredBody.asset.id);
   equal(previousAsset?.extractedText, "First content.", "the previous immutable Asset still reads its old content");
 
-  const idempotentResponse = await replaceTextMaterialRoute(replaceRequest("Second content, corrected."), {
+  const idempotentResponse = await replaceTextMaterialRoute(
+    replaceRequest(originalAssetId, "Second content, corrected."),
+    { params: Promise.resolve({ key }) },
+  );
+  const idempotent = await body<{ asset?: QuestionAssetRecord }>(idempotentResponse);
+  equal(
+    idempotent.asset?.id,
+    replacedAsset.id,
+    "replacing with content already stored under the same file name reuses that Asset",
+  );
+
+  const intermediateSave = await saveMaterials(
+    adminCookie,
+    await getQuestionByKey(organizationId, key) as QuestionRecord,
+    [{ ...item, assetId: replacedAsset.id }],
+  );
+  equal(intermediateSave.status, 200, "the configuration saves the Material Item pointing at the first replacement");
+  const intermediate = await getQuestionByKey(organizationId, key);
+  if (!intermediate) throw new Error(`Question ${key} disappeared.`);
+  equal(
+    intermediate.materials[0]?.assetId,
+    replacedAsset.id,
+    "the saved configuration references the first replacement Asset",
+  );
+  assert(intermediate.material?.materialHash !== beforeHash, "the first replacement records a new material hash");
+
+  // #407: replacing with bytes that already exist under ANOTHER file name is
+  // accepted. The Material keeps its file name; a new immutable Asset carries the
+  // shared bytes under that name, and the other file's Asset is untouched.
+  const otherContent = "Third content from another file.";
+  const other = await authorOrThrow(adminCookie, key, {
+    title: "Replace Other",
+    filename: "replace-other.md",
+    content: otherContent,
+  });
+  assert(
+    other.asset.id !== originalAssetId &&
+      other.asset.id !== replacedAsset.id &&
+      other.asset.contentHash !== replacedAsset.contentHash,
+    "the other file is a distinct Asset with different content",
+  );
+
+  const crossResponse = await replaceTextMaterialRoute(replaceRequest(originalAssetId, otherContent), {
     params: Promise.resolve({ key }),
   });
-  const idempotent = await body<{ asset?: QuestionAssetRecord }>(idempotentResponse);
-  equal(idempotent.asset?.id, replaced.asset.id, "replacing with the same content reuses the new Asset");
+  const cross = await body<{ ok?: boolean; error?: string; asset?: QuestionAssetRecord }>(crossResponse);
+  assert(
+    crossResponse.status === 200 && cross.ok === true && cross.asset !== undefined,
+    `replacing with bytes that exist under another file name succeeds (${crossResponse.status} ${cross.error ?? ""})`,
+  );
+  if (!cross.asset) return;
+  const crossAsset = cross.asset;
+  assert(
+    crossAsset.id !== originalAssetId &&
+      crossAsset.id !== replacedAsset.id &&
+      crossAsset.id !== other.asset.id,
+    "the cross-file replacement records a new immutable Asset",
+  );
+  equal(crossAsset.filename, "replace-probe.md", "the cross-file replacement keeps the Material's file name");
+  equal(crossAsset.contentHash, other.asset.contentHash, "the cross-file replacement shares the other file's bytes");
+  equal(crossAsset.extractedText, otherContent, "the cross-file replacement stores the shared content");
+  equal(
+    (await getQuestionAsset(organizationId, other.asset.id))?.filename,
+    "replace-other.md",
+    "the other file's Asset keeps its own identity",
+  );
+  equal(
+    (await getQuestionAsset(organizationId, originalAssetId))?.extractedText,
+    "First content.",
+    "the original Asset still reads its old content after the cross-file replacement",
+  );
+  equal(
+    (await getQuestionAsset(organizationId, replacedAsset.id))?.extractedText,
+    "Second content, corrected.",
+    "the earlier replacement Asset still reads its own content",
+  );
+
+  const crossAgainResponse = await replaceTextMaterialRoute(replaceRequest(originalAssetId, otherContent), {
+    params: Promise.resolve({ key }),
+  });
+  const crossAgain = await body<{ asset?: QuestionAssetRecord }>(crossAgainResponse);
+  equal(
+    crossAgain.asset?.id,
+    crossAsset.id,
+    "replacing again with the same file name and content reuses the replacement Asset",
+  );
+  const crossFromReplacedResponse = await replaceTextMaterialRoute(
+    replaceRequest(replacedAsset.id, otherContent),
+    { params: Promise.resolve({ key }) },
+  );
+  const crossFromReplaced = await body<{ asset?: QuestionAssetRecord }>(crossFromReplacedResponse);
+  equal(
+    crossFromReplaced.asset?.id,
+    crossAsset.id,
+    "a replacement whose target file name and content already exist reuses that Asset",
+  );
 
   const afterSave = await saveMaterials(adminCookie, await getQuestionByKey(organizationId, key) as QuestionRecord, [
-    { ...item, assetId: replaced.asset.id },
+    { ...item, assetId: crossAsset.id },
   ]);
-  equal(afterSave.status, 200, "the configuration saves the Material Item pointing at the new Asset");
+  equal(afterSave.status, 200, "the configuration saves the Material Item pointing at the cross-file replacement");
   const after = await getQuestionByKey(organizationId, key);
   if (!after) throw new Error(`Question ${key} disappeared.`);
-  equal(after.materials[0]?.assetId, replaced.asset.id, "the saved configuration references the replacement Asset");
+  equal(after.materials[0]?.assetId, crossAsset.id, "the saved configuration references the new Asset");
   assert(after.material?.materialHash !== beforeHash, "replacing the content records a new material hash");
   const versions = await listQuestionConfigurations(organizationId, after.id);
   const pinnedOld = versions.find((version) =>
     version.snapshot.configuration?.materials.some((material) => material.assetId === originalAssetId),
   );
-  assert(pinnedOld !== undefined, "a pinned configuration version still references the previous immutable Asset");
+  assert(pinnedOld !== undefined, "a pinned configuration version still references the original immutable Asset");
+  const pinnedEarlierReplacement = versions.find((version) =>
+    version.snapshot.configuration?.materials.some((material) => material.assetId === replacedAsset.id),
+  );
+  assert(
+    pinnedEarlierReplacement !== undefined,
+    "a pinned configuration version still references the earlier immutable replacement Asset",
+  );
+  const currentPinned = versions.find((version) =>
+    version.snapshot.configuration?.materials.some((material) => material.assetId === crossAsset.id),
+  );
+  assert(currentPinned !== undefined, "the newest pinned version references the cross-file replacement Asset");
 }
 
 /**
@@ -1037,11 +1280,13 @@ async function main(): Promise<void> {
   const authored = await testAuthoredAsset(organizationId, admin, adminCookie, question);
   await testPromptParity(authored, adminCookie);
   await testIdempotencyAndCollisions(organizationId, question, adminCookie, authored.markdown);
+  await testRepeatedContentUploads(organizationId, adminCookie);
   await testScreening(organizationId, question, adminCookie);
   const current = await getQuestionByKey(organizationId, KEY);
   if (!current) throw new Error(`Question ${KEY} disappeared.`);
   await testLegacyConversion(organizationId, functionId, adminCookie, configurationOf(current));
   await testReplaceFlow(organizationId, adminCookie, KEY);
+  await testReplaceFlow(organizationId, adminCookie, OPEN_ENDED_KEY);
   await testServerTitleUniqueness(organizationId, adminCookie, KEY);
 
   await closeQueueClient().catch(() => undefined);

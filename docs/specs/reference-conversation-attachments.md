@@ -1,7 +1,9 @@
 # Specification: reference conversation attachments (#391)
 
-**Status:** implemented 16 December 2026. Decision:
-[ADR-0068](../adr/0068-reference-conversation-attachments.md).
+**Status:** implemented 16 December 2026; extended 17 December 2026 by Single
+prompt Reference prompt attachments (#410). Decision:
+[ADR-0068](../adr/0068-reference-conversation-attachments.md), amended by
+[ADR-0077](../adr/0077-single-prompt-materials-attachments.md).
 
 ## Contract
 
@@ -24,6 +26,14 @@ reference attachment. Historical saved reference attachments remain readable; re
 replaying through the gate requires Forwardable. The golden-script seed parser accepts forwarded
 materials with explicit disclosure flags.
 
+A Single prompt's **Reference prompt** uses the same attachment shape in
+`QuestionConfigurationDocument.referencePromptAttachments` (#410). It deliberately differs from the
+Reference conversation: it does not require Files In / Images In, enforces the Harness Profile's
+per-Turn file limit, and an image attachment needs a vision-capable Model at save, Ready and
+Validation replay. Its reference-only uploads and forwarded Materials enter the configuration
+fingerprint/material hash, export/import and clone like the Conversation's, and never appear to
+examinees. A blank Reference prompt stays Not Ready for Validation even with attachments.
+
 ## Replay and evidence
 
 `planReferenceTurnAttachments` builds the same text blocks and native image parts as a live Turn and
@@ -32,8 +42,16 @@ turn case and replay log; missing/unclean assets or capability gaps fail the rep
 message. `executionCertificateNotes` omits the ADR-0031 gap only when Files In is on and the
 reference carries a file-bearing Turn.
 
+`planReferencePromptAttachments` does the same for a Single prompt's Reference prompt: Validation
+adds the text/image input to the Agent Under Test input on every Repeat Count run, freezes the
+evidence on the stored case result, and fails the case with a readable error (without running the
+Agent) when an attachment is missing, unclean, ineligible, over the per-Turn limit or an image on
+a non-vision Model. A Single prompt never claims the Conversation Files In certificate gap.
+
 ## Import/export
 
 The configuration file includes attachments and re-parses/normalises them. Import validates the
 source Question and cloned Assets, refuses capability gaps and reports a clear error when the source
-Question is absent. Export/import replay evidence round-trips.
+Question is absent. Export/import replay evidence round-trips. For a Single prompt the same file
+carries `referencePromptAttachments`; a cloned Question remaps reference-only upload Assets to its
+own rows.

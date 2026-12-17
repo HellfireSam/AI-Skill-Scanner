@@ -251,6 +251,7 @@ async function attemptContext(args: {
   dueDateLabel: string | null;
   savedSelection?: number[];
   savedInput?: string | null;
+  savedForwardedIds?: string[];
   savedSessionId?: number | null;
   savedSessionStatus?: "active" | "finished" | null;
 }): Promise<AttemptRunnerContext> {
@@ -278,6 +279,7 @@ async function attemptContext(args: {
     quiz: state.quiz,
     savedSelection: args.savedSelection ?? [],
     savedInput: args.savedInput ?? null,
+    savedForwardedIds: args.savedForwardedIds ?? [],
     savedSessionId: args.savedSessionId ?? null,
     savedSessionStatus: args.savedSessionStatus ?? null,
     questionsDone: state.questionsDone,
@@ -451,6 +453,16 @@ export async function buildEmployeeAttemptTakeView(args: {
     }
     const savedSelection = session?.turns[0]?.selectedOptionIds ?? [];
     const savedInput = session?.turns[0]?.examineeInput ?? null;
+    // A Single prompt's saved answer carries its forwarded Materials by
+    // reference (#409); reopening hydrates them so a change to only the
+    // attachment is saved as a new answer.
+    const savedForwardedIds = [
+      ...new Set(
+        (session?.turns[0]?.inputs ?? [])
+          .filter((input) => input.source === "material" && typeof input.materialItemId === "string")
+          .map((input) => input.materialItemId as string),
+      ),
+    ];
     const savedSessionStatus: "active" | "finished" | null =
       session === null ? null : session.status === "active" ? "active" : "finished";
     const readiness = session
@@ -468,6 +480,7 @@ export async function buildEmployeeAttemptTakeView(args: {
       dueDateLabel,
       savedSelection,
       savedInput,
+      savedForwardedIds,
       savedSessionId: session?.id ?? null,
       savedSessionStatus,
     });

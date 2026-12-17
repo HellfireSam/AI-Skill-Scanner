@@ -15,6 +15,8 @@ import { renderConversationSystemPrompt } from "./conversation-template";
 import type { JudgeLlmConfig, JudgeWorkerRequest, JudgeWorkerRun, RunJudgeWorkerOptions } from "./judge";
 import { aggregateRuns, clampRepeatCount, type RunAggregate } from "./repeat-count";
 import { runHarnessAgent } from "./harness";
+import { singlePromptAgentInput } from "./engine/turn-inputs";
+import type { TurnInputPlan } from "./engine/turn-inputs";
 import type { Provider } from "./provider";
 import type {
   AttemptRunResult,
@@ -41,6 +43,13 @@ export interface RunOpenEndedTurnArgs {
   judgeRunner?: (request: JudgeWorkerRequest) => Promise<JudgeWorkerRun>;
   /** Provider configuration override for the judge (tests, fixtures). */
   judgeLlm?: Partial<JudgeLlmConfig>;
+  /**
+   * Files In (#410): the Reference prompt's attachments resolved into text
+   * blocks and native image parts. Sent alongside the Question's existing agent
+   * input on every Repeat Count run; absent when there are no attachments so a
+   * text-only replay stays byte-identical.
+   */
+  turnInputs?: Pick<TurnInputPlan, "textBlocks" | "imageParts"> | null;
 }
 
 export interface OpenEndedTurnRun {
@@ -58,11 +67,15 @@ export async function runOpenEndedTurn(args: RunOpenEndedTurnArgs): Promise<Open
   );
   const started = Date.now();
   const agentRuns: Array<JudgeAgentOutput & { tokens: TokenUsage; agentDurationMs: number; model: string }> = [];
+  // Reference prompt attachments ride alongside the Question's existing agent
+  // input on every Repeat Count run (#410). No attachment keeps the exact string
+  // input that committed provider fixtures replay.
+  const testCaseInput = singlePromptAgentInput(args.testCase.input, args.turnInputs);
   for (let run = 0; run < runs; run += 1) {
     const agent = await runHarnessAgent({
       harness: args.material.harness,
       examineePrompt: args.prompt,
-      testCaseInput: args.testCase.input,
+      testCaseInput,
       templateVariables: templateValues,
       provider: args.provider,
     });

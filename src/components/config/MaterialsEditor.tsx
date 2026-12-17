@@ -39,9 +39,9 @@ interface Props {
    */
   examineeOnly?: boolean;
   /**
-   * True for a Conversation Question (#399): only a Conversation can attach a
-   * Material to the prompt, so only it exposes the per-item **Attachable to
-   * prompt** toggle.
+   * True for both weighted Question Types (#399, #408): Single prompt and
+   * Conversation expose the per-item **Attachable to prompt** toggle. Answer-key
+   * Questions have no agent and author no Forwardable permission.
    */
   forwardableSupported?: boolean;
   onChange: (items: MaterialItem[]) => void;
@@ -167,9 +167,10 @@ function ChannelToggle({
  * and saving as they are.
  *
  * Each item keeps its title and ordered controls: **Shown to examinee**,
- * **Shared with agent** and the per-item **Allow download** permission (default
- * off, #389); the `{{material_N}}` chip and the View/Preview text affordances are
- * gone, and the one prompt preview lives on the Agent tab.
+ * **Shared with agent** and the per-item **Allow download** and **Attachable to
+ * prompt** permissions (both default off, #389/#399/#408); the `{{material_N}}`
+ * chip and the View/Preview text affordances are gone, and the one prompt
+ * preview lives on the Agent tab.
  */
 export function MaterialsEditor({
   questionKey,

@@ -29,8 +29,8 @@ import { createOwnedMcqQuestion } from "./support/owned-questions";
  *   (no Insights);
  * - home rows simplified to `Assessment · Due …` and `Completed … · Final Score
  *   X · from Attempt N`, the real analytics cards (#397: Fluent at 100, peer
- *   percentiles, Assessment journey; Key takeaways honest empty without stored
- *   feedback) and no Retake;
+ *   percentiles, Assessment journey; Key takeaways general prompting advice
+ *   from scored field outcomes) and no Retake;
  * - no Attempt overview: Start / New attempt / Resume resolve straight into the
  *   current Question (or the report once completed);
  * - the Attempt band (Assessment | name | Question X of Y | Attempt N of M |
@@ -273,8 +273,9 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
 
       // The four analytics cards keep their headings and now show real derived
       // data (#397): Amara's one completed Assessment (Vendor spend audit) is 100,
-      // Fluent, with real peer percentiles and a Using AI Skills breakdown; the
-      // open-ended fixture has no overview/tip so Key takeaways is honest empty.
+      // Fluent, with real peer percentiles and a Using AI Skills breakdown. The
+      // open-ended fixture stores no commentary but its scored field outcomes now
+      // produce general Key takeaways (#412).
       for (const heading of [
         "Your AI fluency",
         "Learning progress",
@@ -288,7 +289,15 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       ).toHaveCount(0);
       const takeaways = employee.getByRole("region", { name: "Key takeaways" });
       await expect(takeaways).toBeVisible();
-      await expect(takeaways.getByText("No feedback yet")).toBeVisible();
+      await expect(takeaways.getByText("No feedback yet")).toHaveCount(0);
+      await expect(
+        takeaways.getByText("You asked the AI to find the real issues.", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        takeaways.getByText("You told the AI to avoid false positives.", { exact: true }),
+      ).toBeVisible();
+      await expect(takeaways.getByText("Discrepancies found", { exact: true })).toHaveCount(0);
+      await expect(takeaways.getByText("No improvements were recorded on this Attempt.")).toBeVisible();
       const fluency = employee.getByRole("region", { name: "Your AI fluency" });
       await expect(fluency.getByText("Fluent", { exact: true }).first()).toBeVisible();
       await expect(
@@ -306,8 +315,8 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(breakdown.getByText("Using AI Skills", { exact: true }).first()).toBeVisible();
       await expect(breakdown.getByText(/above target/).first()).toBeVisible();
       // Learning progress: real Assessment journey (Foundational 0/1, Using 1/2,
-      // Building 0/0); the course journey keeps the static 1/3, 1/5, 0/2 and the
-      // Courses completed counter stays 2 of 10.
+      // Building 0/0); the Courses completed counter stays 2 of 10 and Your
+      // course journey is removed.
       const learning = employee.getByRole("region", { name: "Learning progress" });
       await expect(learning.getByText("Your assessment journey", { exact: true })).toBeVisible();
       for (const [category, count] of [
@@ -320,14 +329,7 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
           learning.getByRole("img", { name: `${category}: ${count} completed` }),
         ).toBeVisible();
       }
-      await expect(learning.getByText("Your course journey", { exact: true })).toBeVisible();
-      for (const [category, count] of [
-        ["Foundational AI Skills", "1 of 3"],
-        ["Using AI Skills", "1 of 5"],
-        ["Building AI Skills", "0 of 2"],
-      ] as const) {
-        await expect(learning.getByRole("img", { name: `${category}: ${count}` })).toBeVisible();
-      }
+      await expect(learning.getByText("Your course journey", { exact: true })).toHaveCount(0);
       const coursesCompleted = learning
         .getByText("Courses completed", { exact: true })
         .locator("..");

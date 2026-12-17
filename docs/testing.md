@@ -437,7 +437,19 @@ provider key, network, Python or sleeping) proving the read-only Session report:
   rejected. In the browser route, an employee visiting `/sessions/[id]` is redirected to
   the Assessment report for its Attempt (or refused for a legacy direct Session); the
   per-Question Session report is an admin surface (#344), proved by the Assessment report
-  e2e spec.
+  e2e spec;
+- the **Single prompt Transcript** (#411, ADR-0078): a Single prompt report exposes its
+  transcript evidence without fabricating Conversation evidence; a scored record opens on
+  **Scoring** and renders **Scoring · Transcript · Interrupted attempts · Session details**
+  with no **Deliverable** tab, the Scoring section no longer repeats the Agent output
+  panel, every Repeat Count run is shown separately with its own reply, tokens, latency
+  and model (the per-run tokens sum to the stored aggregate), attached and forwarded file
+  inputs and generated Artifacts are linked to their Turn, and guardrail warnings/blocks,
+  refused attempts and interrupted attempts appear in Event order; a Preview Run exposes
+  its stored Turn evidence; historical records with only a stored result-level Agent
+  output still show it without inventing run evidence, records with no frozen Turn or
+  Agent-output evidence show the honest no-transcript note, and the rendered report tests
+  cover the default section, tab set and absence of the moved Agent output panel.
 
 ```bash
 npm run test:peer-comparison        # pure: the org/Question aggregate and the track formatter
@@ -459,16 +471,20 @@ npm run test:assessment-attempts       # DB: Assessment-level Attempt domain and
 The fast suites need no database, browser or network; `test:assessment-attempts` is a real-Postgres
 suite (described under the persistence foundation above).
 
-- **`test:employee-home`** (`src/components/employee-home/presentation.ts`, #345; T-005/#365/#368):
+- **`test:employee-home`** (`src/components/employee-home/presentation.ts`, #345; T-005/#365/#368; #412):
   the settled employee navigation (Insights removed, Assessments and Course Library present), the
   next-work action, each delivered row's state / Questions done of N / Attempts used / Final Score
   with its Attempt context / muted display-only due date, the Start, Resume and View report hrefs
   (no Retake, no per-Question report link), the page-head status strip and the empty state; the
   approved static figures carry no client-facing provenance label; the four learner labels
   (`STANDING_BANDS`/`FLUENCY.level = Practicing`, four ladder segments and definitions) and the three
-  learning categories whose totals derive from the ten-course catalogue (`1 of 3`, `1 of 5`, `0 of 2`;
-  `(of 10 in the library)`); the Admin Organisation overview's four bands and 64-dot distribution; and
-  a whole-`src` scan that no old five-label name survives outside the seeded rubric label.
+  Assessment types whose names and totals derive from the ten-course catalogue (`(of 10 in the
+  library)`); the **Your course journey** static data and section are gone while **Your assessment
+  journey** and the Courses-completed stat remain; **Key takeaways** render the shared general
+  prompting advice catalogue (up to two strengths and two improvements, de-duplicated by advice,
+  behaviour fallback for custom fields, safe fallback, and the honest empty state only when no scored
+  field outcomes exist); the Admin Organisation overview's four bands and 64-dot distribution; and a
+  whole-`src` scan that no old five-label name survives outside the seeded rubric label.
 - **`test:employee-assessments-list`** (`src/lib/employee-assessments-list.ts`, #342): state labels,
   Questions done and Attempts used wording (including Unlimited), Final Score always labelled with its
   Attempt context and never fabricated while scoring, the actions per state (Start, Resume, View report,
@@ -476,43 +492,49 @@ suite (described under the persistence foundation above).
   display-only due date, `?expanded=<assessmentId>` parsing, and the absence of "demo" or "Assessment
   result" from the view text.
 - **`test:employee-assessment-report`** (`src/lib/employee-assessment-report.ts`, #344; canonical
-  result #357; #365/#367): the canonical `assessment-attempt-result.ts` computation — composition,
+  result #357; #365/#367; #406): the canonical `assessment-attempt-result.ts` computation — composition,
   weights, per-question contribution, 0-rule/zero flags, dimensions and cohort parity — then the T-002
   worked examples (mixed 74.4, zero 49.4, MCQ-only 66.7, weighted-only 78.2, weighted zero 40.7),
   including a proof that the report renders the canonical result rather than re-deriving it; the
   `scoring`, `incomplete` and completed states; the Assessment comparison thresholds (peer average and percentile at ≥1 peer Attempt,
   zero-peer fallback only, self excluded, strict-lower percentile); the four-band Learner
   label (Foundational/Emerging/Practicing/Fluent, ranges and T-005 definitions) only with a weighted
-  Question; **field-level feedback from Rubric Field outcomes** — a short Instruction Structure
-  field cannot be averaged away by other fields or Questions, a field met in full is never wrongly
-  a gap, points name the field and Question, grouped occurrences are counted, and the stored
-  employee-facing overview and general prompting tip word the gap (missing commentary falls back to
-  the label and status); the explicit behaviour/course mapping and the unclassified state (including
-  the bank guard that every authored field key is mapped or explicitly Unclassified), the authored
-  Deliverable Behaviour tag override, **Next steps** (up to three Course Library links with category
-  and length, and the fallback title/note), feedback coverage facts and honest empty states
-  (not-elicited, missing outcome, no field outcomes, counted-as-zero Questions), and zero-weight
-  dimensions removed from rows, points and courses (Deliverable 50 / Prompting 50 / Token Efficiency
-  0); the employee client view stripping coverage diagnostics, field keys and behaviour tags; the
-  0-rule wording; the context line with Final Score and source Attempt; and the report actions (no
-  Retake).
+  Question; **general prompting advice from the code-owned catalogue** (#406, ADR-0075) — a short
+  Instruction Structure field cannot be averaged away by other fields or Questions, a field met in
+  full is never wrongly a gap, repeated occurrences and fields sharing one advice collapse to one
+  item while the model keeps every contributing key/behaviour for **Next steps**, advice is ordered
+  best-first / worst-first with no em-dash, no Rubric Field label or key / Question detail / stored
+  overview / prompting-tip line / met-or-not-met status reaches the cards, missing stored commentary
+  still yields advice from scored field outcomes, and the inventory guard fails when any seeded-bank
+  field (the `questions/*/rubric.json` and seed-content keys, the default five Conversation rubrics
+  and the default Single prompt fields) lacks an explicit catalogue entry; the explicit
+  behaviour/course mapping and the unclassified state (including the bank guard that every authored
+  field key is mapped or explicitly Unclassified), the authored Deliverable Behaviour tag override
+  and its advice fallback, **Next steps** (up to three Course Library links with category and
+  length, and the fallback title/note), feedback coverage facts and plain-language honest empty
+  states (not-elicited, missing outcome, no field outcomes, counted-as-zero Questions), and
+  zero-weight dimensions removed from rows, points and courses (Deliverable 50 / Prompting 50 /
+  Token Efficiency 0); the employee client view stripping coverage diagnostics, field keys and
+  behaviour tags and carrying only the rendered advice sentence; the 0-rule wording; the context
+  line with Final Score and source Attempt; and the report actions (no Retake).
 - **`test:assessment-preview`** (`src/lib/assessment-preview.ts`, #346; canonical result #357): the
   material-valid preview gate (Ready never gates an admin preview, empty Assessments block, the first
   blocker's reason word for word); the in-memory preview report input from Preview Sessions through the
   same `computeAttemptResult` and report computation, carrying the canonical `result`; no
   cohort/peers/percentiles, no Final Score and no Attempt context; no fabricated figures while scoring
-  or incomplete; a mixed preview's score, dimensions, four-band learner label, field-level
-  feedback and Next steps anchors; and the never-published Draft snapshot.
-- **`test:assessment-report-body`** (`scripts/test-assessment-report-body.ts`, #358; #367): renders the
+  or incomplete; a mixed preview's score, dimensions, four-band learner label, general
+  prompting-advice feedback and Next steps anchors; and the never-published Draft snapshot.
+- **`test:assessment-report-body`** (`scripts/test-assessment-report-body.ts`, #358; #367; #406): renders the
   shared Report body and both Assessment report page frames through `react-dom/server` (no database,
   browser or network). It pins the **Dossier C** body — score/comparison/label rail, Next steps,
-  Result breakdown and two-up feedback, the Attempts selector, the four learner labels and
-  Next-step links/fallback — in the employee Attempt and Preview Run contexts; the scoring, incomplete
-  and answer-key-only not-applicable panels with Preview Run wording and actions from the
-  presentation context; notes from the model or the preview presentation context with the report
-  computation read-only and no rewrite shim; each coaching card capped at three points while the
-  model keeps every point; and the preview frame with no second card implementation, copied
-  report-card CSS or note rewrite.
+  Result breakdown and two-up coaching cards rendering one-sentence general prompting advice (no
+  field labels, Question detail, stored overview, prompting-tip line or met / not-met status),
+  the Attempts selector, the four learner labels and Next-step links/fallback — in the employee
+  Attempt and Preview Run contexts; the scoring, incomplete and answer-key-only not-applicable
+  panels with Preview Run wording and actions from the presentation context; notes from the model or
+  the preview presentation context with the report computation read-only and no rewrite shim; each
+  coaching card capped at three advice items while the model keeps every point; and the preview
+  frame with no second card implementation, copied report-card CSS or note rewrite.
 - **`test:assessment-attempts`** (`scripts/test-assessment-attempts.ts`, #338; canonical result #357;
   deferred scoring #366): see the persistence section for the full scenario list (lifecycle, deadline,
   policy across versions, Submit/auto-submit, equal-question@1, Final Score, read models and Ready
@@ -595,7 +617,11 @@ A fast, framework-free suite covering the two pure authoring draft modules:
   validate with the shared task-scope, goal/limit and configuration-normaliser
   contracts (an unapproved Model returns the server normaliser's own message),
   and build the one workbench save payload — shell, normalised configuration,
-  Materials and the answer-key `materials` slot. Imported-configuration
+  Materials and the answer-key `materials` slot. It also loads/edits a Single prompt's
+  Reference prompt attachments and Forwardable Material permission, checks that
+  adding/removing an attachment dirties the draft signature, builds the save payload
+  with (or omits, for a text-only prompt) `referencePromptAttachments`, and imports a
+  configuration carrying them (#408/#410). Imported-configuration
   application and the New question defaults/type change/create payload round out
   the two entry points, with `importedConfigurationValues` as the shared mapping.
 - **Assessment draft** (`src/lib/assessment-draft.ts`): record ↔ draft mapping,
@@ -806,7 +832,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
-- **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
+- **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave (including the Question + content hash + file name unique index for repeated Material content, #407), boot configuration is read, and `GET /api/health` reports the database up.
 - **`test:assessments`** proves the Assessment entity, rules and repository: the seeded six demo Assessments, the draft round-trip (ordered Questions owned by that Assessment, explicit named-Examinee membership, weights, Attempt policy, time limit and due date), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the answer-key-only no-weights snapshot, the publish gate, Organization scoping, and deletion: an Assessment with no recorded history deletes safely, one with recorded Attempts/Sessions refuses until forced, and the forced delete removes its Attempts, Sessions, versions and memberships while leaving unrelated Sessions untouched. A historical snapshot that still carries the retired report-granularity value resolves inert (T-20261214-003).
 - **`test:assessment-delivery`** proves the #334 delivery contract under the Assessment-level model: a Session started inside a delivered Attempt links its Attempt and pinned published version, runs with that version's weights and the remaining Attempt seconds as its Session limit, and its Session record stores the effective weights/policy snapshot and Assessment/version link; a later draft edit never rewrites it; the Assessment policy gates new Attempts (delivery-scoped) while legacy direct Sessions keep their stored behaviour; strict Question ownership (#394) refuses sharing a Question across Assessments and refuses detaching an owned Question with recorded history; and old Sessions/records without an Assessment link stay readable. It also proves the canonical employee read models (`buildEmployeeAssessmentsList`, `buildAssessmentAttemptEntry`) list the delivered Assessments and resolve their attempted counts, Final Score, live Session and delivery refusals, and that a Question outside the pinned version is refused on the canonical take path.
 - **`test:assessment-attempts`** proves the #338 Assessment-level Attempt domain against real Postgres with a scripted clock: one in-progress Attempt with a deadline and pinned policy/version, idempotent Start/Resume, a second in-progress Attempt refused; the Attempt Policy counting finished Attempts across versions, an in-progress Attempt never consuming one, Retake starting the next numbered Attempt, a republish mid-Attempt keeping the pinned version without resetting used Attempts; Sessions linking `sessions.assessment_attempt_id`, carrying the remaining Attempt seconds, enforcing snapshot order and one Session per Question, and refused/expired past the deadline; explicit idempotent Submit refused while any Question is unfinished; deadline auto-submit with a zero-Turn Session abandoned and unanswered Questions counted 0; the equal-question@1 Attempt score and Final Score per aggregation (`first`/`latest`/`highest`/`average`); the list, Attempt-state, entry, result-input, home and monitoring read models (Preview Runs excluded from counts and peers); the Ready gate inside an Attempt; and Organization/employee scoping.
@@ -879,7 +905,7 @@ The worker process itself is started with `npm run worker`; it exposes `GET /hea
 
 ```bash
 npm run test:assessor-context            # per-field assessor context, Deliverable Ready gate, weighted arithmetic — pure/offline
-npm run test:materials-files             # authored-text lifecycle: conversion, replace flow, server-side title uniqueness (real Postgres, in-memory store)
+npm run test:materials-files             # authored-text lifecycle: conversion, replace flow, server-side title uniqueness, repeated content under new file names (#407) (real Postgres, in-memory store)
 npm run test:material-workspace          # viewer pure helpers: tabs, CSV/XLSX parsing, image zoom, grid range-to-TSV, paging
 npm run test:reseed-conversation-rubrics # grandfather/reseed policy: pinned versions readable, fixed five + Deliverable, idempotent (real Postgres)
 npm run test:ship-gate                   # offline: ship-gate argv + worker/web protocol ordering (#290)
@@ -1099,7 +1125,10 @@ historical Forwardable fallback and the version/Ready drop on a change); the see
 byte-identical rendered `{{materials}}` and a still-Ready certificate; the admin
 upload route's authentication, CSRF, role, `FILE_CAPABILITIES_ENABLED` flag,
 validation, scan-before-record (including EICAR), extraction (including the
-needs-OCR rejection) and content-addressed immutable Asset row; short-lived signed
+needs-OCR rejection) and content-addressed immutable Asset row; repeated content
+under a new file name records a separate immutable Asset sharing the
+content-addressed storage object, while the same file name and bytes stay
+idempotent (#407, ADR-0076); short-lived signed
 downloads with the resource-type discriminator and the clean-scan rule; the
 workbench save workflow (file items, missing-Asset rejection, Ready invalidation
 whose reason names the changed material in words with no hash fragment, rollback); the problem-screen derivation;
@@ -1171,6 +1200,24 @@ and the explicit refusals (non-forwardable, hidden, Images In off, Files In off,
 attachments use the same Forwardable eligibility regardless of Allow download,
 remain admin-only, stay readable when historical, and require Forwardable on
 re-save/replay (#399).
+
+The Single prompt batch (#408–#410, ADR-0077) adds: Single prompt Materials author
+**Attachable to prompt** and round-trip it through save, workbench read, PATCH and
+export/import while entering the fingerprint and appending a configuration version
+(historical snapshots without Forwardable still resolve from Allow download);
+forwarding a Single prompt Material by reference succeeds without authored Files
+In / Images In, reaches the Agent Under Test on every Repeat Count run alongside the
+existing agent input and separate from the examinee's prompt text, records its input
+evidence on the Turn and is restored by the projection rebuild; uploaded
+`attachmentIds` on a Single prompt and non-Forwardable, hidden, non-file, unclean,
+deployment-gate-off and non-vision image forwards are refused with typed errors and
+nothing runs; Reference prompt attachments (local reference uploads and forwarded
+Materials) round-trip through save/PATCH/export/import and cloning, never appear in
+the examinee Materials view, append a version and enter the configuration/material
+fingerprints; Validation replays them into the Agent input on every Repeat Count run,
+records the input evidence on the case, claims no text-only Files In certificate gap,
+refuses an ineligible/over-limit attachment, keeps a blank Reference prompt Not Ready,
+and gates an image attachment on a vision-capable Model at save, Ready and replay.
 
 ## Skills (G8)
 
@@ -1487,7 +1534,15 @@ New-question Import clone keeping the full configuration (Reference, agent docum
 fields/guidance and the Deliverable Behaviour tag, Materials with new Asset rows cloned from the
 source Question), and
 the export route's flag-before-role, Admin and Organization-scope behaviour, the disabled
-Export action's stated reason, and the hostile-key header hardening.
+Export action's stated reason, and the hostile-key header hardening. It also covers the
+Single prompt Reference prompt attachments (#410): reference-only uploads and forwarded
+Materials normalise, enter the configuration fingerprint, round-trip through save, workbench
+read, PATCH, export/import and the New-question clone (the clone owns its own reference-only
+Assets), and malformed/unknown attachments are refused with readable reasons; an empty list is
+omitted so a text-only Reference prompt hashes exactly as before. The Single prompt draft
+(#408/#410) loads/edits those attachments and the Forwardable permission and builds the save
+payload; the Single prompt Session runner hydrates `savedForwardedIds` so an attachment-only
+change counts as a new saved answer.
 
 ## G5 — Playwright acceptance journey
 
@@ -1509,7 +1564,7 @@ seeded database in a single worker and mutate durable state, so per-file databas
 used: testing the whole suite starts from one fresh pilot seed, while most specs still create their
 own Questions, Assessments and employees and the rest restore what they change. The specs are:
 
-- `e2e/pilot.spec.ts` — the end-to-end acceptance journey (below);
+- `e2e/pilot.spec.ts` — the end-to-end acceptance journey (below), including the seeded Single prompt Session report opening on **Scoring** with its **Transcript** tab, the removed Agent output panel, the stored per-run evidence and the `#evidence-transcript` deep link (#411);
 - `e2e/rubric-config.spec.ts` (#288, #390) — the editable Conversation Prompting rubrics
   (full editor, guidance save, add/remove/reorder and Add default rubrics), the
   zero-Deliverable Ready block, creating a new owned Conversation inside an Assessment,
@@ -1536,11 +1591,14 @@ own Questions, Assessments and employees and the rest restore what they change. 
   enabled on one of two uploaded files): both controls are enforced in the shared Examinee View for
   an Admin Preview Run and the employee Attempt, while the admin Config View still downloads both
   files for authoring and the Configuration save round-trips the settings;
-- `e2e/forwardable-materials.spec.ts` (#399) — the **Attachable to prompt** label and its info
-  tooltip beside **Allow download** on a Conversation Question, independent Attach to prompt /
+- `e2e/forwardable-materials.spec.ts` (#399; #408–#410) — the **Attachable to prompt** label and its
+  info tooltip beside **Allow download** on a Conversation Question, independent Attach to prompt /
   Download actions in the Examinee View and Admin Preview (a forwardable non-downloadable Material
   attaches without downloading, a downloadable non-forwardable one downloads without attaching), and
-  the seeded Meeting notes Material attaching without a download action;
+  the seeded Meeting notes Material attaching without a download action; the Single prompt leg
+  authors **Attachable to prompt**, attaches a local reference-only file and a forwarded Material
+  to the **Reference prompt**, persists and reloads them, and offers **Attach to prompt** plus the
+  attached-file chip in the Admin Preview without any Files In / Images In capability;
 - `e2e/session-workspace.spec.ts` (#288) — the three-column workspace: file rows and tabs,
   ×/middle-click close, pointer reorder (focusing a non-focused tab), the centred
   two-column collapse and reopen, persisted split widths with a double-click reset, the
@@ -1553,23 +1611,27 @@ own Questions, Assessments and employees and the rest restore what they change. 
   under **Foundational AI Skills** (3), **Using AI Skills** (5) and **Building AI Skills** (2) with
   Course/Length/Behaviour rows, group counts, stable anchors, no per-course detail page, employee
   navigation (Insights removed) and the absence of client-facing "demo" wording;
-- `e2e/employee-home.spec.ts` (#345; #365/#368) — the Employee home's real identity, settled
-  navigation, four-band **Practicing** ladder, the three learning-category journey counts, the
-  Courses-completed **2 of 10 in the library** stat, unlabelled static cards, live Outstanding work
-  (state, progress, Attempts, muted display-only due date, Start/Resume, Completed Final Score
-  context and View report), the matching next-work action and the empty state;
+- `e2e/employee-home.spec.ts` (#345; #365/#368; #412) — the Employee home's real identity, settled
+  navigation, four-band **Practicing** ladder, the three Assessment types' real assessment-journey
+  counts, the removed **Your course journey** section, the Courses-completed **2 of 10 in the
+  library** stat, the static course counters, live Outstanding work (state, progress, Attempts,
+  muted display-only due date, Start/Resume, Completed Final Score context and View report), the
+  matching next-work action, the honest empty Key takeaways state when no scored field outcomes
+  exist, and general prompting advice in Key takeaways with no field names or stored commentary;
 - `e2e/employee-assessments-list.spec.ts` (#342; #366) — the Assessments list rows, Start/Resume/
   Retake/View report actions, Final Score with Attempt context, the Attempts expansion (including
   the `?expanded=<id>#assessment-<id>` View Attempts target, keyboard toggle and Escape),
   publishing a new version without resetting used Attempts, the one **Submit assessment** with no
   score before it, and no per-Question scores, "demo" wording or "Assessment result" naming;
-- `e2e/employee-assessment-report.spec.ts` (#344; #367) — the per-Attempt **Dossier C** Assessment
-  report states (incomplete with Continue assessment, completed with the score/comparison/label
-  rail, four learner labels and definitions, **Next steps** course links and fallback, Result
-  breakdown with peer value/marker/legend, two-up feedback, no Retake), the 1440×900 single-screen
-  fit, the Final Score context when viewing an earlier Attempt, the bare route opening the latest
-  Attempt, the employee's `/sessions/[id]` redirect to the Assessment report versus the admin
-  Session report, and the 404 boundaries;
+- `e2e/employee-assessment-report.spec.ts` (#344; #367; #406) — the per-Attempt **Dossier C**
+  Assessment report states (incomplete with Continue assessment, completed with the
+  score/comparison/label rail, four learner labels and definitions, **Next steps** course links and
+  fallback, Result breakdown with peer value/marker/legend, the two coaching cards rendering only
+  general prompting advice with no field names/keys, Question detail, stored overview, prompting-tip
+  line or met / not-met status, no Retake), the 1440×900 single-screen fit, the Final Score context
+  when viewing an earlier Attempt, the bare route opening the latest Attempt, the employee's
+  `/sessions/[id]` redirect to the Assessment report versus the admin Session report, and the 404
+  boundaries;
 - `e2e/employee-multi-question-journey.spec.ts` (#369; #372) — the MCQ quiz walkthrough: a fresh
   employee, two deterministic Multiple-choice Questions and a published 2-Question Assessment; entry
   from the home Outstanding work row with no overview; the quiz **Previous/Next** arrows with no
@@ -1620,15 +1682,16 @@ own Questions, Assessments and employees and the rest restore what they change. 
   no `assessment_attempts`/Attempt/monitoring/count write, Preview Runs in the Session register's
   Preview Runs section only, and the material-valid gate agreeing across the Session
   register, Examinee preview page, builder, Assessments list and preview page;
-- `e2e/employee-walkthrough.spec.ts` (#348; #365–#369; #372) — the issued journey on a fresh pilot
-  seed: the seeded outstanding Assessment entered from the home outstanding card and the Assessments
-  tab, a deterministic Multiple-choice Attempt (the quiz journey) in the Attempt shell with Expected
-  output throughout and no score/result before Submit, the one **Submit assessment** landing on the
-  per-Attempt Dossier C **Assessment report** (score, Attempt/Final Score context, Next steps,
-  actions, no Retake), the updated four-band/category home, the muted overdue due date and Final
-  Score row, Retake as Attempt 2 and `ATTEMPT_LIMIT_REACHED` once the policy is exhausted; no
-  client-facing "demo" or "Assessment result", and no employee link to the admin per-Question
-  Session report.
+- `e2e/employee-walkthrough.spec.ts` (#348; #365–#369; #372; #412) — the issued journey on a fresh
+  pilot seed: the seeded outstanding Assessment entered from the home outstanding card and the
+  Assessments tab, a deterministic Multiple-choice Attempt (the quiz journey) in the Attempt shell
+  with Expected output throughout and no score/result before Submit, the one **Submit assessment**
+  landing on the per-Attempt Dossier C **Assessment report** (score, Attempt/Final Score context,
+  Next steps, actions, no Retake), the updated four-band/category home (Key takeaways showing
+  general prompting advice from the scored field outcomes, no field names, and the removed **Your
+  course journey** section), the muted overdue due date and Final Score row, Retake as Attempt 2 and
+  `ATTEMPT_LIMIT_REACHED` once the policy is exhausted; no client-facing "demo" or "Assessment
+  result", and no employee link to the admin per-Question Session report.
 
 The Playwright config's default test timeout is 300 s with a 20 s expect timeout; the longer
 multi-role journeys set their own budget where needed (up to 600 s for the Assessment report and

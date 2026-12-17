@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { countAttempts } from "@/lib/repository";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { approvedAgentModels } from "@/lib/operator-console";
+import { findCatalogModel, resolveProviderCatalog } from "@/lib/provider/catalog";
 import { isPromptingCustomisationEnabled } from "@/lib/feature-flags";
 import { buildConfigurationWorkbench } from "@/lib/configuration-service";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
@@ -38,6 +39,11 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const attempts = await countAttempts(organizationId, workbench.question.id);
   const { question, readiness, validation, latestRun } = workbench;
   const structuralOk = isAnswerKeyQuestionType(question.type) ? false : readiness.hasMaterial;
+  const approvedModels = approvedAgentModels();
+  const catalog = resolveProviderCatalog();
+  const visionModels = approvedModels.filter(
+    (modelId) => findCatalogModel(catalog, modelId)?.capabilities.vision === true,
+  );
   const structuralReason = structuralOk ? "" : readiness.reason;
   const workbenchRevision = `${question.configurationVersion ?? "none"}-${validation?.id ?? "none"}-${readiness.status}`;
   // Export config (#208/#319): the page-head icon downloads the saved version. The
@@ -119,7 +125,8 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
       <ConfigEditor
         key={workbenchRevision}
         workbench={workbench}
-        approvedModels={approvedAgentModels()}
+        approvedModels={approvedModels}
+        visionModels={visionModels}
         promptingCustomisationEnabled={isPromptingCustomisationEnabled()}
       >
         <ValidatePanel

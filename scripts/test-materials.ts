@@ -92,6 +92,7 @@ import type { Provider, ProviderRequest } from "../src/lib/provider";
 import {
   createQuestion,
   findQuestionAssetByHash,
+  findQuestionAssetByHashAndFilename,
   getLatestValidation,
   getQuestionAsset,
   getQuestionByKey,
@@ -784,6 +785,45 @@ async function testUploadAndDownload(
   const duplicate = await uploadMaterial(adminCookie, key, "notes.txt", "text/plain", fixtureBytes("sample.txt"));
   const duplicateBody = await body<{ asset: { id: number } }>(duplicate);
   equal(duplicateBody.asset.id, uploadedBody.asset.id, "an identical upload reuses the immutable Asset");
+
+  // #407: the same bytes under a new file name are a separate immutable Asset,
+  // sharing the content-addressed storage object; the same name + bytes stays
+  // idempotent.
+  const repeated = await uploadMaterial(adminCookie, key, "notes-copy.txt", "text/plain", fixtureBytes("sample.txt"));
+  const repeatedBody = await body<{
+    ok: boolean;
+    asset: { id: number; filename: string; contentHash: string; storageKey: string };
+  }>(repeated);
+  assert(
+    repeated.status === 201 && repeatedBody.ok && repeatedBody.asset.id !== uploadedBody.asset.id,
+    "the same bytes under a new file name record a separate immutable Asset",
+  );
+  equal(repeatedBody.asset.filename, "notes-copy.txt", "the new Asset carries the new file name");
+  equal(repeatedBody.asset.contentHash, uploadedBody.asset.contentHash, "the same bytes share a content hash");
+  assert(
+    repeatedBody.asset.storageKey.includes(uploadedBody.asset.contentHash),
+    "the same bytes share the content-addressed storage key",
+  );
+  const byFilename = await findQuestionAssetByHashAndFilename(
+    organizationId,
+    storedAsset?.questionId ?? 0,
+    uploadedBody.asset.contentHash,
+    "notes-copy.txt",
+  );
+  equal(byFilename?.id, repeatedBody.asset.id, "the content + file name lookup finds the named Asset");
+  const earliestByHash = await findQuestionAssetByHash(
+    organizationId,
+    storedAsset?.questionId ?? 0,
+    uploadedBody.asset.contentHash,
+  );
+  equal(
+    earliestByHash?.id,
+    uploadedBody.asset.id,
+    "the content-only lookup deterministically returns the earliest-recorded Asset",
+  );
+  const repeatedAgain = await uploadMaterial(adminCookie, key, "notes-copy.txt", "text/plain", fixtureBytes("sample.txt"));
+  const repeatedAgainBody = await body<{ asset: { id: number } }>(repeatedAgain);
+  equal(repeatedAgainBody.asset.id, repeatedBody.asset.id, "the same file name and bytes stay idempotent");
 
   const blocked = await uploadMaterial(
     adminCookie,

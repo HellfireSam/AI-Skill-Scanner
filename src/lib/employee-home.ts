@@ -10,9 +10,11 @@
  * in-progress Attempt resume or the next not-started Assessment). Nothing here
  * recomputes a score, state or route: the read model owns them.
  *
- * The four analytics cards keep their approved static figures in
- * `src/components/employee-home/static-figures.ts`; the employee's own identity
- * in the page head is real. Nothing here writes.
+ * The analytics cards derive their real figures through
+ * `src/lib/employee-dashboard.ts`; only the course counters keep the approved
+ * static figures in `src/components/employee-home/static-figures.ts`. Key
+ * takeaways render the shared code-owned general prompting advice (#412).
+ * Nothing here writes.
  *
  * Server-only: it reads Postgres through the Assessment Attempt read models.
  */
@@ -100,20 +102,20 @@ function fieldOutcomesFromResultJson(resultJson: string | null): DashboardFieldO
     ...(Array.isArray(raw.fieldResults) ? raw.fieldResults : []),
     ...(Array.isArray(raw.promptFieldResults) ? raw.promptFieldResults : []),
   ] as Array<Record<string, unknown>>;
-  const byKey = new Map<string, DashboardFieldOutcome>();
+  const outcomes: DashboardFieldOutcome[] = [];
   for (const row of rows) {
     if (typeof row.key !== "string" || typeof row.label !== "string") continue;
-    if (byKey.has(row.key)) continue;
-    byKey.set(row.key, {
+    outcomes.push({
       key: row.key,
       label: row.label,
       dimension: row.dimension === "prompt" ? "prompt" : "output",
       score: typeof row.score === "number" && Number.isFinite(row.score) ? row.score : null,
       overview: typeof row.overview === "string" ? row.overview : null,
       tip: typeof row.tip === "string" ? row.tip : null,
+      behaviour: typeof row.behaviour === "string" ? row.behaviour : null,
     });
   }
-  return [...byKey.values()];
+  return outcomes;
 }
 
 /**

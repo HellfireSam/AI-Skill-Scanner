@@ -15,12 +15,14 @@
  * stays free of server-only signing code.
  *
  * Readers arrive with a question ("why this score?", "what did I write?", "which
- * guardrails fired?"), so the record is sectioned rather than one long scroll:
- * **Scoring · Transcript · Deliverable · Interrupted attempts · Session details**,
- * with only the sections that apply rendered. Scoring opens by default on a
- * scored record (a record with no score opens on its first available section);
- * the Overview, its measurement certificate, dimension strip and conversation
- * facts strip are retired (#178).
+ * guardrails fired?"), so the record is sectioned rather than one long scroll.
+ * A Conversation renders **Scoring · Transcript · Deliverable · Interrupted
+ * attempts · Session details**, and a Single prompt renders **Scoring ·
+ * Transcript · Interrupted attempts · Session details** (#411) — with only the
+ * sections that apply rendered. Scoring opens by default on a scored record (a
+ * record with no score opens on its first available section); the Overview, its
+ * measurement certificate, dimension strip and conversation facts strip are
+ * retired (#178).
  */
 
 import {
@@ -40,14 +42,20 @@ import {
 import { ReportSections, type ReportSectionDefinition } from "@/components/report/ReportSections";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { ChatMarkdown } from "@/components/examinee/ChatMarkdown";
-import type { SessionReport as SessionReportModel } from "@/lib/engine/session-report";
+import type {
+  SessionReport as SessionReportModel,
+  SinglePromptTranscript,
+  SinglePromptTranscriptTurn,
+} from "@/lib/engine/session-report";
 import type { PeerComparison, PeerTrackView } from "@/lib/peer-comparison";
 import { peerTrackFor } from "@/lib/peer-comparison";
 import { relatedCourseNamesForBehaviour, type FeedbackBehaviour } from "@/lib/classification-taxonomy";
 import type {
   ConversationTurnEvidence,
+  InterruptedAttemptState,
   RecordedGuardrailVerdict,
   RefusedAttemptState,
+  TurnInputEvidence,
 } from "@/lib/engine/types";
 import { reportTranscriptEntries } from "@/lib/report-transcript";
 import { formatBytes, formatScore, formatUtcTimestamp } from "@/lib/format";
@@ -166,7 +174,7 @@ function ArtifactRows({
     return <p className="text-[12px] text-muted">{emptyLabel}</p>;
   }
   return (
-    <ul className="divide-y divide-rule border border-rule">
+    <ul className="divide-y divide-rule border border-hairline">
       {artifacts.map((artifact) => (
         <li key={artifact.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
           <span className="min-w-0">
@@ -178,7 +186,7 @@ function ArtifactRows({
           </span>
           {artifactUrls[artifact.id] ? (
             <a
-              className="text-[13px] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
+              className="text-[13px] text-orange underline decoration-orange/40 underline-offset-[3px] hover:decoration-orange"
               href={artifactUrls[artifact.id]}
             >
               Download
@@ -215,7 +223,7 @@ export function InlineGuardrailNotice({ verdict }: { verdict: RecordedGuardrailV
       {categories.length > 0 ? (
         <p className="text-[11.5px] leading-relaxed text-faint">{categories.join(", ")}</p>
       ) : null}
-      <p className="text-[12.5px] leading-relaxed text-graphite">{verdict.reason}</p>
+      <p className="text-[12.5px] leading-relaxed text-text">{verdict.reason}</p>
       {verdict.source ? (
         <p className="mt-1 text-[11.5px] text-faint">Source: {verdict.source.label}</p>
       ) : null}
@@ -236,9 +244,9 @@ export function InlineGuardrailNotice({ verdict }: { verdict: RecordedGuardrailV
 export function RefusedPromptInline({ attempt }: { attempt: RefusedAttemptState }) {
   const notice = blockedMessageNotice(attempt);
   return (
-    <div className="report-blocked border-b border-rule px-4 py-3 last:border-b-0">
+    <div className="report-blocked border-b border-hairline px-4 py-3 last:border-b-0">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <span className="text-field-label font-bold text-signal">Examinee · Blocked message</span>
+        <span className="text-field-label font-bold text-error">Examinee · Blocked message</span>
       </div>
       <p className="mt-1 whitespace-pre-wrap text-table-row leading-relaxed text-ink">
         {attempt.input.trim() === "" ? "(no text)" : attempt.input}
@@ -246,11 +254,35 @@ export function RefusedPromptInline({ attempt }: { attempt: RefusedAttemptState 
       <div className="note note-danger mt-2">
         <span className="note-title">{notice.title}</span>
         {notice.lines.map((line) => (
-          <p key={line.label} className="text-helper leading-relaxed text-graphite">
+          <p key={line.label} className="text-helper leading-relaxed text-text">
             <strong>{line.label}:</strong> {line.text}
           </p>
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * One interrupted attempt read inline in the Single prompt Transcript where it
+ * happened (#411, #108): the input verbatim, how long it ran and the certainty
+ * that no reply was stored and it was not counted.
+ */
+export function InterruptedPromptInline({ attempt }: { attempt: InterruptedAttemptState }) {
+  return (
+    <div className="report-blocked border-b border-hairline px-4 py-3 last:border-b-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <span className="text-field-label font-bold text-muted">Examinee · Interrupted attempt</span>
+        <span className="text-[12px] text-faint">
+          stopped after {formatDuration(attempt.elapsedMs)} · not counted toward the Attempt
+        </span>
+      </div>
+      <p className="mt-1 whitespace-pre-wrap text-table-row leading-relaxed text-ink">
+        {attempt.input.trim() === "" ? "(no text)" : attempt.input}
+      </p>
+      <p className="mt-1 text-[12px] leading-relaxed text-muted">
+        The examinee stopped this reply. No reply was recorded and the Session stayed active.
+      </p>
     </div>
   );
 }
@@ -294,6 +326,57 @@ export function InterruptedAttemptsSection({ attempts }: { attempts: SessionRepo
   );
 }
 
+/** File-input rows (attached uploads and forwarded Materials), with signed links when minted. */
+function TurnInputsBlock({
+  inputs,
+  artifactUrls,
+  assetUrls,
+}: {
+  inputs: TurnInputEvidence[];
+  artifactUrls: Record<number, string>;
+  assetUrls: Record<number, string>;
+}) {
+  if (inputs.length === 0) return null;
+  return (
+    <div className="mt-2 border border-hairline bg-white px-3 py-2">
+      <span className="text-[13px] text-faint">File inputs</span>
+      <ul className="mt-1.5 space-y-1.5">
+        {inputs.map((input, inputIndex) => {
+          const url =
+            input.artifactId !== null
+              ? artifactUrls[input.artifactId]
+              : input.questionAssetId !== null
+                ? assetUrls[input.questionAssetId]
+                : undefined;
+          return (
+            <li key={`${input.filename}:${inputIndex}`} className="flex flex-wrap items-center gap-2">
+              {input.kind === "image" && url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={url} alt={input.filename} className="h-12 w-12 border border-hairline object-cover" />
+              ) : null}
+              <span className="text-[13px] text-muted">
+                {input.source === "material" ? "MATERIAL" : "ATTACHED"} · {input.filename} · {input.mimeType} ·{" "}
+                {formatBytes(input.sizeBytes)}
+                {input.extractedCharacterCount !== null
+                  ? ` · ${input.extractedCharacterCount.toLocaleString()} chars extracted`
+                  : " · native image part"}
+              </span>
+              {url ? (
+                <a
+                  className="text-[13px] text-orange underline decoration-orange/40 underline-offset-[3px] hover:decoration-orange"
+                  href={url}
+                >
+                  Download
+                </a>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /** One recorded Turn: the examinee's input, the Agent's reply and the measures. */
 function TurnRecord({
   report,
@@ -309,53 +392,16 @@ function TurnRecord({
   assetUrls: Record<number, string>;
 }) {
   return (
-    <div className="border-b border-rule px-4 py-3 last:border-b-0">
+    <div className="border-b border-hairline px-4 py-3 last:border-b-0">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-field-label font-bold text-measure">Examinee · Turn {turnNumber}</span>
+        <span className="text-field-label font-bold text-orange">Examinee · Turn {turnNumber}</span>
         <span className="text-micro text-faint">#{turn.turnId}</span>
       </div>
       <p className="mt-1 whitespace-pre-wrap text-table-row leading-relaxed text-ink">
         {turn.examineeInput ?? "—"}
       </p>
-      {turn.inputs.length > 0 ? (
-        <div className="mt-2 border border-rule bg-paper px-3 py-2">
-          <span className="text-[13px] text-faint">File inputs</span>
-          <ul className="mt-1.5 space-y-1.5">
-            {turn.inputs.map((input, inputIndex) => {
-              const url =
-                input.artifactId !== null
-                  ? artifactUrls[input.artifactId]
-                  : input.questionAssetId !== null
-                    ? assetUrls[input.questionAssetId]
-                    : undefined;
-              return (
-                <li key={`${input.filename}:${inputIndex}`} className="flex flex-wrap items-center gap-2">
-                  {input.kind === "image" && url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={url} alt={input.filename} className="h-12 w-12 border border-rule object-cover" />
-                  ) : null}
-                  <span className="text-[13px] text-muted">
-                    {input.source === "material" ? "MATERIAL" : "ATTACHED"} · {input.filename} · {input.mimeType} ·{" "}
-                    {formatBytes(input.sizeBytes)}
-                    {input.extractedCharacterCount !== null
-                      ? ` · ${input.extractedCharacterCount.toLocaleString()} chars extracted`
-                      : " · native image part"}
-                  </span>
-                  {url ? (
-                    <a
-                      className="text-[13px] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
-                      href={url}
-                    >
-                      Download
-                    </a>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : null}
-      <div className="mt-2 border-t border-rule pt-2">
+      <TurnInputsBlock inputs={turn.inputs} artifactUrls={artifactUrls} assetUrls={assetUrls} />
+      <div className="mt-2 border-t border-hairline pt-2">
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-field-label font-bold text-muted">Agent</span>
           <span className="text-micro tabular-nums text-faint">
@@ -364,11 +410,11 @@ function TurnRecord({
             {turn.modelId ? ` · ${turn.modelId}` : ""}
           </span>
         </div>
-        <div className="mt-1 text-graphite">
+        <div className="mt-1 text-text">
           <ChatMarkdown className="report-md">{turn.agentOutput ?? "No reply recorded."}</ChatMarkdown>
         </div>
         {turn.artifactIds.length > 0 ? (
-          <div className="mt-2 border-t border-rule pt-2">
+          <div className="mt-2 border-t border-hairline pt-2">
             <span className="text-[13px] text-faint">Turn Artifacts</span>
             <ArtifactRows
               report={report}
@@ -441,12 +487,17 @@ function ActivePathSection({
           }
           if (entry.kind === "notice") {
             return (
-              <div key={entry.key} className="border-b border-rule px-4 py-3 last:border-b-0">
+              <div key={entry.key} className="border-b border-hairline px-4 py-3 last:border-b-0">
                 <InlineGuardrailNotice verdict={entry.verdict} />
               </div>
             );
           }
-          return <RefusedPromptInline key={entry.key} attempt={entry.attempt} />;
+          if (entry.kind === "refused") {
+            return <RefusedPromptInline key={entry.key} attempt={entry.attempt} />;
+          }
+          // A Conversation never places interrupted attempts inline (#108 keeps its
+          // own section), so this branch renders nothing for it.
+          return null;
         })}
       </div>
       {conversation.displacedTurnIds.length > 0 ? (
@@ -458,6 +509,201 @@ function ActivePathSection({
           </p>
         </div>
       ) : null}
+    </section>
+  );
+}
+
+/** One recorded Single prompt Turn: prompt, file inputs, Agent runs and Artifacts. */
+function SinglePromptTurnRecord({
+  report,
+  turn,
+  turnNumber,
+  artifactUrls,
+  assetUrls,
+}: {
+  report: SessionReportModel;
+  turn: SinglePromptTranscriptTurn;
+  turnNumber: number;
+  artifactUrls: Record<number, string>;
+  assetUrls: Record<number, string>;
+}) {
+  return (
+    <div className="border-b border-hairline px-4 py-3 last:border-b-0">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-field-label font-bold text-orange">Examinee · Turn {turnNumber}</span>
+        <span className="text-micro text-faint">#{turn.turnId}</span>
+      </div>
+      <p className="mt-1 whitespace-pre-wrap text-table-row leading-relaxed text-ink">
+        {turn.examineeInput ?? "—"}
+      </p>
+      <TurnInputsBlock inputs={turn.inputs} artifactUrls={artifactUrls} assetUrls={assetUrls} />
+      <div className="mt-2 border-t border-hairline pt-2">
+        {turn.runs.length > 0 ? (
+          turn.runs.map((run, index) => (
+            <div
+              key={`${turn.turnId}:run:${run.run}:${index}`}
+              className="mt-2 border-t border-hairline pt-2 first:border-t-0 first:pt-0"
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-field-label font-bold text-muted">Agent · Run {run.run + 1}</span>
+                <span className="text-micro tabular-nums text-faint">
+                  {run.tokens ? `${run.tokens.total.toLocaleString()} tok` : "— tok"}
+                  {run.latencyMs !== null ? ` · ${formatDuration(run.latencyMs)}` : ""}
+                  {run.modelId ? ` · ${run.modelId}` : ""}
+                </span>
+              </div>
+              <div className="mt-1 text-text">
+                <ChatMarkdown className="report-md">
+                  {run.agentOutput.length > 0 ? run.agentOutput : "No reply recorded."}
+                </ChatMarkdown>
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-field-label font-bold text-muted">Agent</span>
+          </div>
+        )}
+        {turn.runs.length === 0 ? (
+          <div className="mt-1 text-text">
+            <ChatMarkdown className="report-md">{turn.aggregatedReply ?? "No reply recorded."}</ChatMarkdown>
+          </div>
+        ) : null}
+        {turn.artifactIds.length > 0 ? (
+          <div className="mt-2 border-t border-hairline pt-2">
+            <span className="text-[13px] text-faint">Turn Artifacts</span>
+            <ArtifactRows
+              report={report}
+              artifactIds={turn.artifactIds}
+              artifactUrls={artifactUrls}
+              emptyLabel="No Artifact metadata available."
+            />
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** The historical result-level prompt/reply when no Turn row was kept (never fabricated). */
+function SinglePromptStoredResult({ transcript }: { transcript: SinglePromptTranscript }) {
+  return (
+    <div className="border-b border-hairline px-4 py-3 last:border-b-0">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-field-label font-bold text-orange">Examinee · Stored prompt</span>
+        <span className="text-micro text-faint">Stored result</span>
+      </div>
+      <p className="mt-1 whitespace-pre-wrap text-table-row leading-relaxed text-ink">
+        {transcript.resultPrompt ?? "—"}
+      </p>
+      <div className="mt-2 border-t border-hairline pt-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-field-label font-bold text-muted">Agent</span>
+          <span className="text-micro text-faint">Stored aggregate reply</span>
+        </div>
+        <div className="mt-1 text-text">
+          <ChatMarkdown className="report-md">{transcript.resultAgentOutput ?? "No reply recorded."}</ChatMarkdown>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The Single prompt Transcript (#411): the recorded Turn with its submitted
+ * prompt, every Agent Under Test run (or the stored aggregate reply when per-run
+ * evidence is unavailable), file inputs, generated Artifacts and the guardrail,
+ * refused and interrupted facts in Event order. A record that stored no Turn or
+ * result evidence prints the honest no-transcript note instead.
+ */
+export function SinglePromptTranscriptSection({
+  report,
+  artifactUrls,
+  assetUrls,
+  turnEventSeqs,
+}: {
+  report: SessionReportModel;
+  artifactUrls: Record<number, string>;
+  assetUrls: Record<number, string>;
+  turnEventSeqs?: Record<number, number>;
+}) {
+  const transcript = report.singlePromptTranscript;
+  const turns = transcript?.turns ?? [];
+  const entries = reportTranscriptEntries({
+    turns,
+    verdicts: report.guardrailVerdicts,
+    refusedAttempts: report.refusedAttempts,
+    interruptedAttempts: report.interruptedAttempts,
+    ...(turnEventSeqs ? { turnEventSeqs } : {}),
+  });
+  const storedResult =
+    transcript !== null &&
+    turns.length === 0 &&
+    (transcript.resultPrompt !== null || transcript.resultAgentOutput !== null)
+      ? transcript
+      : null;
+  const unlinkedArtifactIds = transcript?.artifactIds ?? [];
+  const hasEvidence =
+    turns.length > 0 || storedResult !== null || unlinkedArtifactIds.length > 0 || entries.length > 0;
+  if (!hasEvidence) {
+    return (
+      <div className="note note-warn">
+        <span className="note-title">No transcript evidence</span>
+        This Single prompt Session stored no frozen Turn or Agent output evidence.
+      </div>
+    );
+  }
+  const turnNumbers = new Map(turns.map((turn, index) => [turn.turnId, index + 1]));
+  const runCount = turns.reduce((total, turn) => total + turn.runs.length, 0);
+  return (
+    <section className="plate-focus" aria-label="Single prompt transcript">
+      <div className="plate-head">
+        <SectionHeading title="Transcript" />
+        {runCount > 0 ? (
+          <Stamp tone="neutral">
+            {runCount} Agent run{runCount === 1 ? "" : "s"}
+          </Stamp>
+        ) : null}
+      </div>
+      <div>
+        {storedResult ? <SinglePromptStoredResult transcript={storedResult} /> : null}
+        {entries.map((entry) => {
+          if (entry.kind === "turn") {
+            return (
+              <SinglePromptTurnRecord
+                key={entry.key}
+                report={report}
+                turn={entry.turn}
+                turnNumber={turnNumbers.get(entry.turn.turnId) ?? 1}
+                artifactUrls={artifactUrls}
+                assetUrls={assetUrls}
+              />
+            );
+          }
+          if (entry.kind === "notice") {
+            return (
+              <div key={entry.key} className="border-b border-hairline px-4 py-3 last:border-b-0">
+                <InlineGuardrailNotice verdict={entry.verdict} />
+              </div>
+            );
+          }
+          if (entry.kind === "interrupted") {
+            return <InterruptedPromptInline key={entry.key} attempt={entry.attempt} />;
+          }
+          return <RefusedPromptInline key={entry.key} attempt={entry.attempt} />;
+        })}
+        {unlinkedArtifactIds.length > 0 ? (
+          <div className="border-b border-hairline px-4 py-3 last:border-b-0">
+            <span className="text-[13px] text-faint">Generated artifacts</span>
+            <ArtifactRows
+              report={report}
+              artifactIds={unlinkedArtifactIds}
+              artifactUrls={artifactUrls}
+              emptyLabel="No Artifact metadata available."
+            />
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -488,7 +734,7 @@ function SubmissionSection({
           ) : (
             <p className="text-[12.5px] text-muted">No final reply was stored.</p>
           )}
-          <div className="mt-3 border-t border-rule pt-3">
+          <div className="mt-3 border-t border-hairline pt-3">
             <span className="text-[13px] text-muted">Generated files</span>
             <div className="mt-2">
               <ArtifactRows
@@ -500,7 +746,7 @@ function SubmissionSection({
             </div>
           </div>
           {report.artifacts.some((artifact) => !attachmentIds.includes(artifact.id)) ? (
-            <div className="mt-3 border-t border-rule pt-3">
+            <div className="mt-3 border-t border-hairline pt-3">
               <span className="text-[13px] text-muted">Other Session Artifacts</span>
               <div className="mt-2">
                 <ArtifactRows
@@ -607,11 +853,14 @@ function NonConversationScoring({
   tokenGoal,
   peerTracks,
   fieldAids,
+  showAgentOutput = true,
 }: {
   result: EvaluationResult;
   tokenGoal: number | null;
   peerTracks: ReportPeerTracks;
   fieldAids: Record<string, ReportFieldAids>;
+  /** Single prompt moves the stored Agent output to its Transcript (#411). */
+  showAgentOutput?: boolean;
 }) {
   return (
     <div className="space-y-6">
@@ -624,7 +873,7 @@ function NonConversationScoring({
         peerTracks={peerTracks}
         fieldAids={fieldAids}
       />
-      {result.agentOutput ? <AgentOutputPanel agentOutput={result.agentOutput} /> : null}
+      {showAgentOutput && result.agentOutput ? <AgentOutputPanel agentOutput={result.agentOutput} /> : null}
       <ResultWarnings warnings={result.warnings} />
     </div>
   );
@@ -662,6 +911,7 @@ export function SessionReport({
   fieldBehaviours?: Record<string, FeedbackBehaviour | null | undefined>;
 }) {
   const conversation = report.questionType === "conversation";
+  const singlePrompt = report.questionType === "open_ended";
   const result = report.result;
   const derived = result ? reportPeerTracks(result, peerComparison) : null;
   const peerTracks = derived?.peers ?? null;
@@ -715,6 +965,34 @@ export function SessionReport({
       id: "deliverable",
       label: "Deliverable",
       content: <SubmissionSection report={report} artifactUrls={artifactUrls} />,
+    });
+  } else if (singlePrompt) {
+    if (result && peerTracks) {
+      sections.push({
+        id: "scoring",
+        label: "Scoring",
+        content: (
+          <NonConversationScoring
+            result={result}
+            tokenGoal={report.tokenGoal}
+            peerTracks={peerTracks}
+            fieldAids={fieldAids}
+            showAgentOutput={false}
+          />
+        ),
+      });
+    }
+    sections.push({
+      id: "transcript",
+      label: "Transcript",
+      content: (
+        <SinglePromptTranscriptSection
+          report={report}
+          artifactUrls={artifactUrls}
+          assetUrls={assetUrls}
+          turnEventSeqs={turnEventSeqs}
+        />
+      ),
     });
   } else if (result && peerTracks) {
     sections.push({

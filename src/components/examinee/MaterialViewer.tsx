@@ -63,6 +63,13 @@ interface MaterialViewerProps {
   filesIn: boolean;
   /** Images In: an image Material needs this capability as well as Files In and Forwardable. */
   imagesIn?: boolean;
+  /**
+   * Which forwarding rule applies (#409): a Conversation needs the authored
+   * Files In / Images In capabilities; a Single prompt forwards an eligible
+   * Material (shown, Forwardable, clean Asset, deployment gate) without them;
+   * an answer-key Question accepts no file inputs, so it offers no attach action.
+   */
+  forwardingMode?: "conversation" | "single_prompt" | "none";
   forwardedIds: string[];
   onToggleForward: (materialItemId: string) => void;
   /** Narrow screens: the viewer is a full-screen sheet opened from the header. */
@@ -116,6 +123,7 @@ export function MaterialViewer({
   copyAllowed,
   filesIn,
   imagesIn = false,
+  forwardingMode = "conversation",
   forwardedIds,
   onToggleForward,
   open = false,
@@ -381,13 +389,19 @@ export function MaterialViewer({
   const viewerKind = activeMaterial ? materialViewerKind(activeMaterial) : null;
   const downloadUrl = activeMaterial?.downloadUrl;
   const forwarded = activeMaterial ? forwardedIds.includes(activeMaterial.id) : false;
-  // Attach to prompt is independent of Allow download (#399): it follows the
-  // item's resolved Forwardable permission plus the Files In / Images In capability.
+  // Attach to prompt is independent of Allow download (#399): a Conversation
+  // follows the item's resolved Forwardable permission plus the Files In /
+  // Images In capability; a Single prompt follows Forwardable plus the shown,
+  // clean and deployment gates the Examinee View already folded into
+  // `forwardable` (#409). An image there is gated by the server Turn input's
+  // vision-capability check.
   const canAttach =
     activeMaterial !== null &&
-    filesIn &&
+    forwardingMode !== "none" &&
     activeMaterial.forwardable === true &&
-    (viewerKind === "image" ? imagesIn : true);
+    (forwardingMode === "single_prompt"
+      ? true
+      : filesIn && (viewerKind === "image" ? imagesIn : true));
 
   return (
     <section

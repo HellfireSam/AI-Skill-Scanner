@@ -84,6 +84,41 @@ async function createConversation(page: Page): Promise<string> {
   return key;
 }
 
+
+/** Creates a structurally valid Single prompt Question and returns its key. */
+async function createSinglePrompt(page: Page): Promise<string> {
+  await page.goto("/admin/assessments");
+  await page.getByRole("link", { name: "Q3 customer insight", exact: true }).click();
+  await page.getByRole("tab", { name: /^Questions/ }).click();
+  await page.getByLabel("New question type").selectOption("open_ended");
+  await page.getByRole("button", { name: "New question", exact: true }).click();
+  await page.waitForURL(/\/admin\/questions\/([^/]+)\/config/, { timeout: 120_000 });
+  const key = page.url().match(/\/admin\/questions\/([^/]+)\/config/)?.[1] ?? "";
+  expect(key).not.toBe("");
+
+  await page.getByRole("textbox", { name: "Problem statement", exact: true }).fill(
+    "Attach the supporting briefs to the prompt and draft the team update.",
+  );
+  await page.getByRole("tab", { name: "Reference prompt", exact: true }).click();
+  await page.locator("#reference-prompt-input").fill("Draft the team update from the attached brief.");
+  await save(page, key);
+  await page.goto(`/admin/questions/${key}/config?settled=${Date.now()}`);
+  await expect(page.locator("#validation")).toBeVisible({ timeout: 120_000 });
+
+  await page.getByRole("tab", { name: "Rubric fields", exact: true }).click();
+  const rubric = page.locator("#rubric");
+  await rubric.getByRole("tab", { name: /^Deliverable \(0\)$/ }).click();
+  await rubric.getByRole("button", { name: "Add field" }).click();
+  await page
+    .getByRole("textbox", { name: /assessment criteria$/ })
+    .fill("The submission delivers the requested team update in the requested form.");
+  await page.getByRole("textbox", { name: / title$/ }).fill("Team update");
+  await save(page, key);
+  await page.goto(`/admin/questions/${key}/config?settled=${Date.now()}`);
+  await expect(page.locator("#validation")).toBeVisible({ timeout: 120_000 });
+  return key;
+}
+
 test("forwardable Materials: config tooltips and independent Attach to prompt / Download actions (#399)", async ({
   page,
 }) => {
@@ -211,4 +246,97 @@ test("seeded Meeting notes Material is Forwardable on with Allow download off (#
   await page.locator(".file-row-open").filter({ hasText: /m1-meeting-notes\.md/ }).click();
   await expect(viewer.getByRole("button", { name: "Attach to prompt", exact: true })).toBeVisible();
   await expect(viewer.getByRole("link", { name: "Download", exact: true })).toHaveCount(0);
+});
+
+test("Single prompt Materials: Forwardable authoring, Reference prompt attachments and Attach to prompt (#408/#409/#410)", async ({
+  page,
+}) => {
+  test.setTimeout(480_000);
+  await signIn(page);
+  const key = await createSinglePrompt(page);
+
+  // A Single prompt Material exposes the same Attachable to prompt permission.
+  await page.getByRole("tab", { name: "Question design", exact: true }).click();
+  const materials = page.locator("#materials");
+  await expect(materials).toBeVisible();
+  for (const file of [
+    { name: "single-attach.md", body: "# Single attach brief\n\nAttachable to the prompt.\n" },
+  ]) {
+    const upload = page.waitForResponse(
+      (candidate) =>
+        candidate.url().includes(`/questions/${key}/materials/assets`) &&
+        candidate.request().method() === "POST",
+      { timeout: 180_000 },
+    );
+    await materials.locator('input[type="file"]').setInputFiles({
+      name: file.name,
+      mimeType: "text/markdown",
+      buffer: Buffer.from(file.body, "utf8"),
+    });
+    expect([200, 201], `upload ${file.name}`).toContain((await upload).status());
+    await expect(materials.getByText(file.name)).toBeVisible();
+  }
+  // The upload titles the Material from its file name; give it the readable
+  // title the Reference prompt and attached-file chip use.
+  await materials.getByLabel("Material item 1 title").fill("Single attach brief");
+  const singleForward = materials.getByRole("checkbox", { name: "Attachable to prompt" });
+  await expect(singleForward).toHaveCount(1);
+  await expect(singleForward).not.toBeChecked();
+  // No Files In capability is authored on a Single prompt; Forwardable alone
+  // offers Attach to prompt (#409).
+  await expect(page.getByRole("tab", { name: "Capabilities", exact: true })).toHaveCount(0);
+  await singleForward.check();
+  await save(page, key);
+  await page.goto(`/admin/questions/${key}/config?settled=${Date.now()}`);
+  await expect(page.locator("#validation")).toBeVisible({ timeout: 120_000 });
+  await page.getByRole("tab", { name: "Question design", exact: true }).click();
+  await expect(
+    page.locator("#materials").getByRole("checkbox", { name: "Attachable to prompt" }),
+  ).toBeChecked();
+
+  // The Single prompt Reference prompt accepts a local reference-only upload and
+  // an Attach to prompt Material, both removable and persisted (#410).
+  await page.getByRole("tab", { name: "Reference prompt", exact: true }).click();
+  const referencePrompt = page.locator("#reference-prompt");
+  const referenceUpload = page.waitForResponse(
+    (candidate) =>
+      candidate.url().includes(`/questions/${key}/materials/assets`) &&
+      candidate.request().method() === "POST",
+    { timeout: 180_000 },
+  );
+  await referencePrompt.getByLabel("Attach file to the Reference prompt").setInputFiles({
+    name: "single-reference-only.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("# Reference only\n", "utf8"),
+  });
+  expect([200, 201], "upload reference prompt file").toContain((await referenceUpload).status());
+  await expect(referencePrompt.getByText("single-reference-only.md")).toBeVisible();
+  const attachReferenceButton = referencePrompt.getByRole("button", {
+    name: "Attach Single attach brief to the Reference prompt",
+  });
+  await attachReferenceButton.click();
+  await expect(attachReferenceButton).toBeDisabled();
+  await save(page, key);
+  await page.goto(`/admin/questions/${key}/config?settled=${Date.now()}`);
+  await expect(page.locator("#validation")).toBeVisible({ timeout: 120_000 });
+  await page.getByRole("tab", { name: "Reference prompt", exact: true }).click();
+  await expect(page.locator("#reference-prompt").getByText("single-reference-only.md")).toBeVisible();
+  await expect(page.locator("#reference-prompt").getByText("Single attach brief")).toBeVisible();
+
+  // Admin Preview: the viewer offers Attach to prompt and the answer shows the
+  // attached-file chip without any Files In capability (#409).
+  await page.goto(`/admin/questions/${key}/examinee`);
+  await expect(page.locator(".chat-shell")).toBeVisible({ timeout: 180_000 });
+  const viewer = page.locator('section[aria-label="Material viewer"]');
+  await page.locator(".file-row-open").filter({ hasText: "single-attach.md" }).click();
+  await expect(viewer.getByRole("button", { name: "Attach to prompt", exact: true })).toBeVisible();
+  await viewer.getByRole("button", { name: "Attach to prompt", exact: true }).click();
+  await expect(viewer.getByRole("button", { name: "Attached to prompt", exact: true })).toBeVisible();
+  await expect(
+    page.locator(".composer-attachments").getByText(/Attached to prompt · Single attach brief/),
+  ).toBeVisible();
+  // Removing the chip restores the viewer's Attach action.
+  await page.locator(".composer-attachments").getByRole("button", { name: /Remove Single attach brief/ }).click();
+  await expect(page.locator(".composer-attachments")).toHaveCount(0);
+  await expect(viewer.getByRole("button", { name: "Attach to prompt", exact: true })).toBeVisible();
 });

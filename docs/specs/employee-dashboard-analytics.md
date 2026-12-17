@@ -1,7 +1,9 @@
 # Specification: Employee dashboard analytics (#397)
 
-**Status:** implemented 16 December 2026. Decision:
-[ADR-0071](../adr/0071-employee-dashboard-analytics.md).
+**Status:** implemented 16 December 2026; Key takeaways wording and the Learning progress
+course-journey removal updated 17 December 2026. Decisions:
+[ADR-0071](../adr/0071-employee-dashboard-analytics.md) and
+[ADR-0075](../adr/0075-general-prompting-advice.md).
 
 ## Inputs
 
@@ -30,8 +32,10 @@ peerCount)`, `null` when `peerCount = 0`. One peer is enough (percentile 0 or 10
 
 Real: `assessmentsCompleted` (completed delivered Assessments), `assessmentsDelivered`, and
 `byType` for the three Assessment types with delivered/completed counts. Static (approved,
-unlabelled): course counter 2 of 10 and course journey 1/3, 1/5, 0/2. Static figures live in
-`src/components/employee-home/static-figures.ts`.
+unlabelled): the Courses completed counter, 2 of 10. Static figures live in
+`src/components/employee-home/static-figures.ts`. The static course journey (1/3, 1/5, 0/2) was
+removed from Learning progress because it does not fit the layout; `Your assessment journey` and
+the Courses completed stat remain.
 
 ## Score breakdown
 
@@ -43,13 +47,18 @@ averages and available peer averages.
 ## Key takeaways
 
 From the most recent completed Attempt (by submission time, then attempt number) that yields at
-least one item from stored field outcomes: strengths = up to two fields with score ≥100, text =
-stored overview else tip; improvements = up to two fields with score <100, text = stored tip else
-overview; fields without stored wording are skipped. No coaching copy is invented; none → honest
-empty state. The latest Attempt with feedback supplies the source label; it is rendered copy only.
+least one item from scored field outcomes: strengths = up to two items from fields with score ≥100,
+using the shared code-owned general prompting advice strength sentence; improvements = up to two
+items from fields with score <100, using the shared improvement sentence. The same catalogue,
+explicit field-key mapping and behaviour fallback as the Assessment report apply
+(`src/lib/prompting-advice.ts`), and items are de-duplicated by advice so repeated occurrences or
+fields sharing one advice yield one takeaway. Stored commentary (overview/tip) is not required and
+is not rendered; a field with a numeric outcome still produces general advice. No takeaway is
+invented when an Attempt has no scored field outcomes; none → honest empty state. The latest
+feedback-bearing Attempt supplies the source label; it is rendered copy only.
 
 ## Payload
 
-`EmployeeHomeModel.dashboard` carries only rendered data (fluency, learning counts/type journey,
-breakdown, takeaways); no coverage diagnostics or scoring internals. Admin Organisation overview
-remains static.
+`EmployeeHomeModel.dashboard` carries only rendered data (fluency, learning counts/Assessment
+journey, breakdown, takeaways); each takeaway item is `{ text }` only, with no coverage diagnostics,
+field keys, labels or scoring internals. Admin Organisation overview remains static.

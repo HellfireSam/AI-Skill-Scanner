@@ -31,11 +31,17 @@ import { closeQueueClient } from "../src/lib/queue/client";
 import { POST as turnInputRoute } from "../src/app/api/sessions/[id]/turn-inputs/route";
 import { POST as submissionArtifactRoute } from "../src/app/api/sessions/[id]/artifacts/route";
 import { POST as materialAssetRoute } from "../src/app/api/admin/questions/[key]/materials/assets/route";
+import { PATCH as patchQuestionRoute } from "../src/app/api/questions/[key]/route";
 import { GET as artifactDownloadRoute } from "../src/app/api/artifacts/[id]/download/route";
 import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
 import { authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
-import { configurationHistory, saveQuestionConfiguration } from "../src/lib/configuration-service";
+import {
+  buildConfigurationWorkbench,
+  configurationHistory,
+  ConfigurationSaveError,
+  saveQuestionConfiguration,
+} from "../src/lib/configuration-service";
 import {
   finishSession,
   getSession,
@@ -47,18 +53,26 @@ import {
   startSession,
   submitTurn,
 } from "../src/lib/engine";
-import type { ConversationAgentRunner, ConversationAgentRunnerArgs } from "../src/lib/engine/ports";
+import type {
+  AgentRunner,
+  AgentRunnerArgs,
+  ConversationAgentRunner,
+  ConversationAgentRunnerArgs,
+} from "../src/lib/engine/ports";
 import { SESSION_ENGINE_ERROR_STATUS } from "../src/lib/engine/types";
 import { DEFAULT_MATERIAL_DISCLOSURE } from "../src/lib/material-items";
 import {
+  DEFAULT_CAPABILITIES,
   HARNESS_LIMIT_DEFAULTS,
   type HarnessLimits,
   type MaterialItem,
   type QuestionConfigurationDocument,
   type QuestionRecord,
+  type ValidationRecord,
 } from "../src/lib/types";
 import {
   assertTurnInputCapability,
+  planTurnInputs,
   turnInputTextBlock,
   turnUserMessageContent,
 } from "../src/lib/engine/turn-inputs";
@@ -72,9 +86,13 @@ import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { executionCertificateNotes } from "../src/lib/validation-report";
 import { evaluateQuestionPipeline } from "../src/lib/validation";
-import { ConfigurationSaveError } from "../src/lib/configuration-service";
 import { examineeMaterials } from "../src/lib/examinee-view";
 import { referenceConversationHasFileTurn } from "../src/lib/reference-attachments";
+import { checkReadiness, materialGate } from "../src/lib/readiness";
+import { fullMarksFieldValue } from "../src/lib/scoring-rules";
+import type { JudgeWorkerRequest, JudgeWorkerRun } from "../src/lib/judge";
+import type { Provider, ProviderRequest } from "../src/lib/provider";
+import { InMemoryObjectStorage } from "../src/lib/storage/memory";
 import { defaultQuestionConfiguration } from "../src/lib/question-configuration";
 import { suite, assert, equal, database, withEnvAsync, startStubProvider } from "../tests/harness/index";
 
@@ -1679,6 +1697,1066 @@ async function testReferenceConversationAttachments(
   );
 }
 
+
+/* -------------------------------------------------------------------------- */
+/* Single prompt forwarding (#408/#409) and Reference prompt attachments (#410) */
+/* -------------------------------------------------------------------------- */
+
+/** A scripted provider that records each request and returns a deterministic reply. */
+function singlePromptProvider(requests: ProviderRequest[] = []): Provider {
+  return {
+    async *stream(request): AsyncIterable<import("../src/lib/provider").ProviderEvent> {
+      requests.push(structuredClone(request));
+      const output = "Recorded Single prompt output.";
+      yield { type: "token", text: output };
+      yield {
+        type: "done",
+        output,
+        usage: { input: 12, output: 4, total: 16 },
+        model: request.model ?? "deepseek-flash",
+        steps: 1,
+        finishReason: "stop",
+      };
+    },
+  };
+}
+
+/** A judge seam returning full marks for every field, offline. */
+function singlePromptPerfectJudge(request: JudgeWorkerRequest): Promise<JudgeWorkerRun> {
+  const outputValues = Object.fromEntries(
+    request.outputFields.map((field) => [
+      field.key,
+      { value: fullMarksFieldValue(field.kind, field.target), evidence: "recorded evidence" },
+    ]),
+  );
+  const promptValues = Object.fromEntries(
+    request.promptFields.map((field) => [
+      field.key,
+      { value: fullMarksFieldValue(field.kind, field.target), evidence: "recorded evidence" },
+    ]),
+  );
+  return Promise.resolve({
+    response: {
+      protocolVersion: 2,
+      ok: true,
+      judged: request.agentOutputs.map((output) => ({
+        run: output.run,
+        outputValues,
+        promptValues,
+        judgeTokens: { input: 3, output: 3, total: 6 },
+        judgeDurationMs: 1,
+      })),
+      warnings: [],
+    },
+    warnings: [],
+    wallMs: 1,
+    stderr: "",
+  });
+}
+
+/** A Single prompt Agent runner that records the arguments each Repeat Count run receives. */
+function capturedAgentRunner(): {
+  runner: AgentRunner;
+  captured: AgentRunnerArgs[];
+} {
+  const captured: AgentRunnerArgs[] = [];
+  const runner: AgentRunner = async (args) => {
+    captured.push(structuredClone(args));
+    return {
+      agentOutput: `Single prompt reply ${args.run + 1}`,
+      tokens: { input: 30, output: 10, total: 40 },
+      agentDurationMs: 5,
+      model: "deepseek-flash",
+    };
+  };
+  return { runner, captured };
+}
+
+async function questionByKey(organizationId: number, key: string): Promise<QuestionRecord> {
+  const question = await getQuestionByKey(organizationId, key);
+  if (!question) throw new Error(`Question ${key} disappeared.`);
+  return question;
+}
+
+async function uploadQuestionAssetFor(
+  adminCookie: string,
+  key: string,
+  filename: string,
+  mimeType: string,
+  bytes: Uint8Array,
+): Promise<number> {
+  const upload = await materialAssetRoute(
+    multipartRequest(
+      adminCookie,
+      `${BASE}/api/admin/questions/${key}/materials/assets`,
+      filename,
+      mimeType,
+      bytes,
+    ),
+    { params: Promise.resolve({ key }) },
+  );
+  const parsed = await body<{ asset?: { id: number }; error?: string }>(upload);
+  if (!parsed.asset) {
+    throw new Error(`the ${filename} upload failed: ${parsed.error ?? upload.status}`);
+  }
+  return parsed.asset.id;
+}
+
+async function createSinglePromptQuestion(
+  organizationId: number,
+  key: string,
+  options: { nRuns?: number; model?: string; referencePrompt?: string; maxFilesPerTurn?: number } = {},
+): Promise<QuestionRecord> {
+  const configuration = defaultQuestionConfiguration({
+    type: "open_ended",
+    defaultModel: options.model ?? "deepseek-flash",
+  });
+  if (!configuration) throw new Error("An Open-Ended default configuration is required.");
+  configuration.referencePrompt = options.referencePrompt ?? "Summarise the forwarded brief.";
+  configuration.harness.limits.maxFilesPerTurn = options.maxFilesPerTurn ?? 3;
+  const created = await createQuestion(
+    organizationId,
+    {
+      key,
+      functionId: null,
+      title: "Single prompt probe",
+      type: "open_ended",
+      statement: "Use the forwarded Materials to answer the prompt.",
+      desiredAnswer: "",
+      timeLimitSeconds: 600,
+      nRuns: options.nRuns ?? 2,
+      dimensionWeights: { output: 50, prompt: 35, token_efficiency: 15 },
+      capabilities: { ...DEFAULT_CAPABILITIES, filesIn: false, imagesIn: false },
+      maxAttempts: 1,
+      attemptAggregation: "highest",
+      fields: [
+        {
+          key: "deliverable_quality",
+          label: "Deliverable quality",
+          description: "The deliverable answers the prompt.",
+          kind: "boolean",
+          target: 1,
+          weight: 1,
+          dimension: "output",
+          guidance: null,
+          sortOrder: 0,
+        },
+      ],
+      configuration,
+    },
+    { actor: { userId: null, name: "operator" } },
+  );
+  return created;
+}
+
+/** Save a Single prompt question's Materials with the pinned shell. */
+async function saveSinglePromptMaterials(
+  organizationId: number,
+  key: string,
+  materials: MaterialItem[],
+  patch?: (configuration: QuestionConfigurationDocument) => void,
+): Promise<QuestionRecord> {
+  const current = await questionByKey(organizationId, key);
+  const base = withCapabilities(current, false, false);
+  base.configuration.materials = materials;
+  patch?.(base.configuration);
+  await saveQuestionConfiguration(
+    organizationId,
+    key,
+    { userId: null, name: "operator" },
+    { shell: base.shell as never, configuration: base.configuration },
+  );
+  return questionByKey(organizationId, key);
+}
+
+/** Direct configuration write for historical/grandfathered/negative fixtures. */
+async function writeSinglePromptConfiguration(
+  organizationId: number,
+  key: string,
+  patch: (configuration: QuestionConfigurationDocument) => void,
+): Promise<void> {
+  const current = await questionByKey(organizationId, key);
+  const configuration = configurationOf(current);
+  patch(configuration);
+  await updateQuestion(
+    organizationId,
+    key,
+    { configuration },
+    { actor: { userId: null, name: "operator" } },
+  );
+}
+
+function singlePromptFileItem(
+  id: string,
+  title: string,
+  assetId: number,
+  disclosure: Partial<MaterialItem["disclosure"]> = {},
+): MaterialItem {
+  return {
+    id,
+    kind: "file",
+    title,
+    assetId,
+    disclosure: {
+      ...DEFAULT_MATERIAL_DISCLOSURE,
+      shownToExaminee: true,
+      inAgentContext: false,
+      downloadable: false,
+      forwardable: true,
+      ...disclosure,
+    },
+  };
+}
+
+/** #408: Single prompt Materials author Forwardable and round-trip it. */
+async function testSinglePromptForwardableAuthoring(
+  organizationId: number,
+  adminCookie: string,
+): Promise<void> {
+  console.log("Single prompt Material Forwardable authoring and round trip (#408)");
+  const key = "single-prompt-forwardable-probe";
+  const created = await createSinglePromptQuestion(organizationId, key);
+  const assetId = await uploadQuestionAssetFor(
+    adminCookie,
+    key,
+    "single-authoring-brief.md",
+    "text/markdown",
+    new TextEncoder().encode("# Single prompt brief\n\nAttachable to the prompt.\n"),
+  );
+  const fileItem = singlePromptFileItem("single-authoring-brief", "Single briefing", assetId, {
+    downloadable: false,
+    forwardable: true,
+  });
+  const beforeSave = await questionByKey(organizationId, key);
+  const saved = await saveSinglePromptMaterials(organizationId, key, [fileItem]);
+  equal(saved.materials[0]?.disclosure.forwardable, true, "a Single prompt Material stores Forwardable on (#408)");
+  equal(saved.materials[0]?.disclosure.downloadable, false, "Forwardable is independent of Allow download off (#408)");
+  assert(
+    (saved.configurationVersion ?? 0) > (created.configurationVersion ?? 0),
+    "authoring Forwardable on a Single prompt appends a configuration version (#408)",
+  );
+  assert(
+    saved.material?.materialHash !== beforeSave.material?.materialHash,
+    "Forwardable enters the Single prompt material fingerprint (#408)",
+  );
+  const workbench = await buildConfigurationWorkbench(organizationId, key);
+  equal(
+    workbench?.question.materials[0]?.disclosure.forwardable,
+    true,
+    "the Single prompt workbench read returns Forwardable (#408)",
+  );
+
+  const patchResponse = await patchQuestionRoute(
+    new Request(`${BASE}/api/questions/${key}`, {
+      method: "PATCH",
+      headers: { cookie: adminCookie, origin: BASE, "content-type": "application/json" },
+      body: JSON.stringify({ title: "Single prompt probe patched" }),
+    }),
+    { params: Promise.resolve({ key }) },
+  );
+  assert(patchResponse.status === 200, `the Single prompt PATCH succeeds (${patchResponse.status})`);
+  const afterPatch = await questionByKey(organizationId, key);
+  assert(
+    afterPatch.configurationVersion === saved.configurationVersion &&
+      afterPatch.materials[0]?.disclosure.forwardable === true &&
+      afterPatch.materials[0]?.disclosure.downloadable === false,
+    "a PATCH preserves the Single prompt Forwardable and Allow download permissions (#408)",
+  );
+
+  const [latest] = await configurationHistory(organizationId, saved.id);
+  if (!latest) throw new Error("the Single prompt has no configuration version to export");
+  const exported = serialiseQuestionConfigFile(
+    buildQuestionConfigFile({
+      questionKey: saved.key,
+      questionType: saved.type,
+      version: latest.version,
+      createdAt: latest.createdAt,
+      actor: { userId: latest.actorUserId, name: latest.actorName },
+      hashes: {
+        configHash: latest.configHash,
+        harnessHash: latest.harnessHash,
+        materialHash: latest.materialHash,
+      },
+      snapshot: latest.snapshot,
+    }),
+  );
+  const parsed = parseQuestionConfigFile(exported, { questionKey: key, questionType: "open_ended" });
+  assert(parsed.ok, "a Single prompt export carrying Forwardable parses cleanly (#408)");
+  if (!parsed.ok) return;
+  equal(
+    parsed.file.snapshot.configuration?.materials[0]?.disclosure.forwardable,
+    true,
+    "the Single prompt export keeps the explicit Forwardable permission (#408)",
+  );
+  const cloned = await createQuestion(
+    organizationId,
+    {
+      key: "single-prompt-forwardable-clone",
+      functionId: null,
+      title: "Single prompt forwardable clone",
+      type: "open_ended",
+      statement: saved.statement,
+      desiredAnswer: saved.desiredAnswer,
+      timeLimitSeconds: saved.timeLimitSeconds,
+      nRuns: saved.nRuns,
+      dimensionWeights: saved.dimensionWeights,
+      capabilities: saved.capabilities,
+      maxAttempts: saved.maxAttempts,
+      unlimitedAttempts: saved.unlimitedAttempts,
+      attemptAggregation: saved.attemptAggregation,
+      fields: saved.fields,
+      configuration: parsed.file.snapshot.configuration ?? undefined,
+    },
+    { cloneMaterialAssetsFromQuestionId: saved.id, actor: { userId: null, name: "operator" } },
+  );
+  equal(
+    cloned.materials[0]?.disclosure.forwardable,
+    true,
+    "export/import round-trips Single prompt Forwardable (#408)",
+  );
+
+  // Historical Single prompt configurations without Forwardable resolve it from
+  // Allow download without rewriting the stored version (#408).
+  await writeSinglePromptConfiguration(organizationId, key, (configuration) => {
+    configuration.materials = configuration.materials.map((item) => {
+      const legacy = { ...item.disclosure, downloadable: true };
+      delete legacy.forwardable;
+      return { ...item, disclosure: legacy };
+    });
+  });
+  const historicalRaw = (await configurationHistory(organizationId, saved.id))[0]?.snapshot.configuration;
+  const rawDisclosure = historicalRaw?.materials[0]?.disclosure ?? {};
+  assert(
+    !("forwardable" in rawDisclosure),
+    "a historical Single prompt snapshot is not rewritten with Forwardable (#408)",
+  );
+  const historicalRead = await questionByKey(organizationId, key);
+  equal(
+    historicalRead.materials[0]?.disclosure.forwardable,
+    true,
+    "a historical Single prompt Material resolves Forwardable from Allow download on (#408)",
+  );
+  const historicalParsed = parseQuestionConfigFile(
+    serialiseQuestionConfigFile({
+      format: "pfe-question-config/1",
+      questionKey: key,
+      questionType: "open_ended",
+      version: 1,
+      createdAt: "2026-12-17T09:00:00.000Z",
+      actor: { userId: 1, name: "Admin" },
+      hashes: { configHash: "c", harnessHash: "h", materialHash: "m" },
+      snapshot: {
+        shell: shellFrom(historicalRead, historicalRead.capabilities) as never,
+        configuration: historicalRaw,
+      },
+    }),
+    { questionKey: key, questionType: "open_ended" },
+  );
+  assert(historicalParsed.ok, "a historical Single prompt export without Forwardable still parses (#408)");
+}
+
+/** #409: forwarding Single prompt Materials end-to-end through the Session Engine. */
+async function testSinglePromptForwarding(
+  organizationId: number,
+  adminCookie: string,
+): Promise<void> {
+  console.log("Single prompt Attach to prompt runtime (#409)");
+  const key = "single-prompt-forwarding-probe";
+  await createSinglePromptQuestion(organizationId, key, { nRuns: 2 });
+  const fileAssetId = await uploadQuestionAssetFor(
+    adminCookie,
+    key,
+    "single-forward.csv",
+    "text/csv",
+    new TextEncoder().encode("name,value\nrenewal,high\n"),
+  );
+  const imageAssetId = await uploadQuestionAssetFor(
+    adminCookie,
+    key,
+    "single-chart.png",
+    "image/png",
+    PNG_1X1,
+  );
+  const fileItem = singlePromptFileItem("single-forward", "Single forward brief", fileAssetId);
+  const secondFileItem = singlePromptFileItem("single-forward-two", "Second brief", fileAssetId);
+  const imageItem = singlePromptFileItem("single-chart", "Single chart", imageAssetId);
+  const saved = await saveSinglePromptMaterials(organizationId, key, [fileItem, imageItem]);
+  assert(
+    saved.configuration?.materials.every((item) => item.disclosure.forwardable === true),
+    "the Single prompt fixture Materials are Forwardable",
+  );
+
+  const { runner, captured } = capturedAgentRunner();
+  const openSession = async () =>
+    startSession(organizationId, { questionKey: key, origin: "preview" }, { agentRunner: runner });
+
+  // Every Repeat Count run receives the forwarded document text alongside the
+  // existing agent input, separate from the examinee's prompt text.
+  const session = await openSession();
+  const promptText = "Use the forwarded brief to write the renewal update.";
+  await submitTurn(
+    organizationId,
+    session.id,
+    { examineeInput: promptText, forwardedMaterialIds: ["single-forward"] },
+    { agentRunner: runner },
+  );
+  equal(captured.length, 2, "both Repeat Count runs execute for a forwarded Single prompt Turn");
+  for (const [index, args] of captured.entries()) {
+    equal(
+      args.turnInputs?.textBlocks.length,
+      1,
+      `run ${index + 1} receives one forwarded text block`,
+    );
+    assert(
+      (args.turnInputs?.textBlocks[0] ?? "").includes("--- Forwarded material: single-forward.csv (text/csv) ---"),
+      `run ${index + 1} forwards the Material's extracted text`,
+    );
+    equal(args.prompt, promptText, `run ${index + 1} keeps the examinee prompt separate from forwarded content`);
+  }
+  const state = await getSession(organizationId, session.id);
+  equal(state.turns[0]?.inputs.length, 1, "the Turn evidence records the forwarded input");
+  equal(state.turns[0]?.inputs[0]?.source, "material", "the evidence names the forwarded Material source");
+  equal(state.turns[0]?.inputs[0]?.materialItemId, "single-forward", "the evidence names the Material Item");
+  equal(state.turns[0]?.examineeInput, promptText, "the recorded examinee prompt stays just the typed prompt");
+
+  // Success through the default runner: the provider receives the forwarded text
+  // in the agent's user content while the examinee prompt stays the system role.
+  const stub = await startStubProvider({
+    fallback: () => ({
+      model: "deepseek-flash",
+      choices: [{ index: 0, message: { role: "assistant", content: "ok" }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+    }),
+  });
+  try {
+    await withEnvAsync(
+      {
+        PFE_PROVIDER_MODE: "live",
+        LLM_BASE_URL: stub.baseUrl,
+        LLM_API_KEY: "single-prompt-forwarding-test-key",
+        LLM_MODEL: "deepseek-flash",
+      },
+      async () => {
+        resetProviderCatalogCache();
+        const providerSession = await startSession(organizationId, {
+          questionKey: key,
+          origin: "preview",
+        });
+        stub.respond([
+          () => ({
+            model: "deepseek-flash",
+            choices: [{ index: 0, message: { role: "assistant", content: "ok" }, finish_reason: "stop" }],
+            usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+          }),
+          () => ({
+            model: "deepseek-flash",
+            choices: [{ index: 0, message: { role: "assistant", content: "ok" }, finish_reason: "stop" }],
+            usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+          }),
+        ]);
+        await submitTurn(
+          organizationId,
+          providerSession.id,
+          { examineeInput: promptText, forwardedMaterialIds: ["single-forward"] },
+          {},
+        );
+        equal(stub.requests.length, 2, "the default runner makes one call per Repeat Count run");
+        for (const request of stub.requests) {
+          const body = request.body as {
+            messages?: { role?: string; content?: unknown }[];
+          };
+          const messages = body.messages ?? [];
+          const system = messages.find((message) => message.role === "system");
+          assert(
+            typeof system?.content === "string" && system.content === promptText,
+            "the examinee prompt remains the system message",
+          );
+          const flattened = JSON.stringify(messages);
+          assert(
+            flattened.includes("Forwarded material: single-forward.csv"),
+            "the forwarded Material text reaches the provider outside the examinee prompt",
+          );
+        }
+      },
+    );
+  } finally {
+    resetProviderCatalogCache();
+    await stub.close();
+  }
+
+  const attempt = async (
+    action: () => Promise<unknown>,
+  ): Promise<{ code: string | null; message: string; ran: number }> => {
+    const before = captured.length;
+    try {
+      await action();
+      return { code: null, message: "", ran: captured.length - before };
+    } catch (error) {
+      return {
+        code: (error as { code?: string }).code ?? null,
+        message: (error as Error).message,
+        ran: captured.length - before,
+      };
+    }
+  };
+
+  // Refuse a non-Forwardable Material even when it is downloadable.
+  await saveSinglePromptMaterials(
+    organizationId,
+    key,
+    [{ ...fileItem, disclosure: { ...fileItem.disclosure, downloadable: true, forwardable: false } }],
+  );
+  const nonForwardableSession = await openSession();
+  const nonForwardable = await attempt(() =>
+    submitTurn(
+      organizationId,
+      nonForwardableSession.id,
+      { examineeInput: promptText, forwardedMaterialIds: ["single-forward"] },
+      { agentRunner: runner },
+    ),
+  );
+  equal(nonForwardable.code, "CAPABILITY_DISABLED", "a non-Forwardable Single prompt Material is refused");
+  equal(nonForwardable.ran, 0, "a refused forward runs no Agent call");
+
+  // Refuse a hidden Material.
+  await saveSinglePromptMaterials(
+    organizationId,
+    key,
+    [{ ...fileItem, disclosure: { ...fileItem.disclosure, shownToExaminee: false, forwardable: true } }],
+  );
+  const hiddenSession = await openSession();
+  const hidden = await attempt(() =>
+    submitTurn(
+      organizationId,
+      hiddenSession.id,
+      { examineeInput: promptText, forwardedMaterialIds: ["single-forward"] },
+      { agentRunner: runner },
+    ),
+  );
+  equal(hidden.code, "CAPABILITY_DISABLED", "a hidden Single prompt Material is refused");
+
+  // Refuse an uploaded attachment on a Single prompt.
+  await saveSinglePromptMaterials(organizationId, key, [fileItem]);
+  const uploadSession = await openSession();
+  const uploaded = await attempt(() =>
+    submitTurn(
+      organizationId,
+      uploadSession.id,
+      { examineeInput: promptText, attachmentIds: [1] },
+      { agentRunner: runner },
+    ),
+  );
+  equal(uploaded.code, "INVALID_INPUT", "a Single prompt Turn refuses uploaded attachmentIds");
+  assert(uploaded.message.includes("uploaded file inputs"), "the upload refusal is readable");
+
+  // Refuse a non-file Material (grandfathered text Material).
+  await writeSinglePromptConfiguration(organizationId, key, (configuration) => {
+    configuration.materials = [
+      fileItem,
+      {
+        id: "single-text",
+        kind: "text",
+        title: "Single notes",
+        text: "Read me.",
+        disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, forwardable: true, shownToExaminee: true, inAgentContext: false },
+      },
+    ];
+  });
+  const nonFileSession = await openSession();
+  const nonFile = await attempt(() =>
+    submitTurn(
+      organizationId,
+      nonFileSession.id,
+      { examineeInput: promptText, forwardedMaterialIds: ["single-text"] },
+      { agentRunner: runner },
+    ),
+  );
+  equal(nonFile.code, "INVALID_INPUT", "a non-file Single prompt Material cannot be forwarded");
+
+  // Refuse a missing Asset on the request boundary.
+  const missingQuestion = await questionByKey(organizationId, key);
+  const missingStorage = new InMemoryObjectStorage();
+  let missingCode: string | null = null;
+  try {
+    await planTurnInputs({
+      question: {
+        ...missingQuestion,
+        materials: [{ ...fileItem, assetId: 999_999 }],
+        materialAssets: missingQuestion.materialAssets,
+      },
+      artifacts: [],
+      attachmentIds: [],
+      forwardedMaterialIds: ["single-forward"],
+      maxFilesPerTurn: 3,
+      storage: missingStorage,
+    });
+  } catch (error) {
+    missingCode = (error as { code?: string }).code ?? null;
+  }
+  equal(missingCode, "QUESTION_ASSET_NOT_FOUND", "a missing forward Material Asset is refused");
+
+  // Refuse an unclean Asset.
+  const infectedAsset = await insertQuestionAsset({
+    organizationId,
+    questionId: missingQuestion.id,
+    storageKey: `org/${organizationId}/question-assets/single-prompt-infected`,
+    filename: "single-infected.txt",
+    mimeType: "text/plain",
+    sizeBytes: 5,
+    contentHash: "single-prompt-infected-content",
+    scanStatus: "infected",
+    extractedText: "bad",
+    extraction: null,
+    createdByUserId: null,
+    createdByName: "test",
+    createdAt: new Date().toISOString(),
+  });
+  await writeSinglePromptConfiguration(organizationId, key, (configuration) => {
+    configuration.materials = [singlePromptFileItem("single-infected", "Infected", infectedAsset.id)];
+  });
+  const infectedSession = await openSession();
+  const infected = await attempt(() =>
+    submitTurn(
+      organizationId,
+      infectedSession.id,
+      { examineeInput: promptText, forwardedMaterialIds: ["single-infected"] },
+      { agentRunner: runner },
+    ),
+  );
+  equal(infected.code, "QUESTION_ASSET_NOT_CLEAN", "an unclean Single prompt Material Asset is refused");
+
+  // Refuse when the deployment file-capability gate is off.
+  await saveSinglePromptMaterials(organizationId, key, [fileItem]);
+  const flagOffSession = await openSession();
+  const flagOff = await attempt(() =>
+    withEnvAsync({ FILE_CAPABILITIES_ENABLED: "false" }, () =>
+      submitTurn(
+        organizationId,
+        flagOffSession.id,
+        { examineeInput: promptText, forwardedMaterialIds: ["single-forward"] },
+        { agentRunner: runner },
+      ),
+    ),
+  );
+  equal(flagOff.code, "CAPABILITY_DISABLED", "the deployment file gate refuses a Single prompt forward");
+
+  // Refuse over the per-Turn file limit.
+  await saveSinglePromptMaterials(organizationId, key, [fileItem, secondFileItem], (configuration) => {
+    configuration.harness.limits.maxFilesPerTurn = 1;
+  });
+  const limitSession = await openSession();
+  const overLimit = await attempt(() =>
+    submitTurn(
+      organizationId,
+      limitSession.id,
+      { examineeInput: promptText, forwardedMaterialIds: ["single-forward", "single-forward-two"] },
+      { agentRunner: runner },
+    ),
+  );
+  equal(overLimit.code, "ARTIFACT_LIMIT_REACHED", "the per-Turn file limit refuses an over-limit forward");
+
+  // Refuse an image forward when the pinned Model does not declare vision.
+  await saveSinglePromptMaterials(organizationId, key, [imageItem], (configuration) => {
+    configuration.harness.model.id = "deepseek-chat";
+    configuration.harness.limits.maxFilesPerTurn = 3;
+  });
+  const nonVisionSession = await openSession();
+  const nonVision = await attempt(() =>
+    submitTurn(
+      organizationId,
+      nonVisionSession.id,
+      { examineeInput: promptText, forwardedMaterialIds: ["single-chart"] },
+      { agentRunner: runner },
+    ),
+  );
+  equal(nonVision.code, "VISION_UNSUPPORTED", "a forwarded image needs a vision-capable pinned Model");
+  const nonVisionQuestion = await getQuestionByKey(organizationId, key);
+  equal(
+    nonVisionQuestion
+      ? examineeMaterials(nonVisionQuestion, organizationId).find((item) => item.id === "single-chart")
+          ?.forwardable
+      : undefined,
+    false,
+    "the Examinee View offers no Attach to prompt for an image on a non-vision Model (#409)",
+  );
+
+  // A vision-capable pinned Model accepts the image and records it as evidence.
+  await saveSinglePromptMaterials(organizationId, key, [imageItem], (configuration) => {
+    configuration.harness.model.id = "deepseek-flash";
+    configuration.harness.limits.maxFilesPerTurn = 3;
+  });
+  const visionQuestion = await getQuestionByKey(organizationId, key);
+  equal(
+    visionQuestion
+      ? examineeMaterials(visionQuestion, organizationId).find((item) => item.id === "single-chart")
+          ?.forwardable
+      : undefined,
+    true,
+    "the Examinee View offers Attach to prompt for an image on a vision-capable Model (#409)",
+  );
+  const visionSession = await openSession();
+  const visionBefore = captured.length;
+  await submitTurn(
+    organizationId,
+    visionSession.id,
+    { examineeInput: promptText, forwardedMaterialIds: ["single-chart"] },
+    { agentRunner: runner },
+  );
+  const imageRun = captured[visionBefore];
+  equal(imageRun?.turnInputs?.imageParts.length, 1, "a forwarded image becomes one native image part");
+  const imageState = await getSession(organizationId, visionSession.id);
+  equal(imageState.turns[0]?.inputs[0]?.kind, "image", "the evidence records the forwarded image");
+  equal(imageState.artifacts.length, 0, "forwarding by reference duplicates no Artifact");
+
+  // An answer-key Question type accepts no file inputs of either kind.
+  const mcQuestion = await getQuestionByKey(organizationId, "it-json-incident-extraction");
+  if (mcQuestion) {
+    const mcSession = await startSession(
+      organizationId,
+      { questionKey: mcQuestion.key, origin: "preview" },
+      { agentRunner: runner },
+    );
+    const mcForwarded = await attempt(() =>
+      submitTurn(
+        organizationId,
+        mcSession.id,
+        { examineeInput: "", forwardedMaterialIds: ["single-forward"], selectedOptionIds: [] },
+        { agentRunner: runner },
+      ),
+    );
+    equal(mcForwarded.code, "INVALID_INPUT", "an answer-key Question refuses forwarded Materials");
+  }
+}
+
+
+/** #410: Single prompt Reference prompt attachments (save, privacy, replay, gates). */
+async function testSinglePromptReferencePromptAttachments(
+  organizationId: number,
+  adminCookie: string,
+): Promise<void> {
+  console.log("Single prompt Reference prompt attachments (#410)");
+  const key = "single-prompt-reference-probe";
+  await createSinglePromptQuestion(organizationId, key, {
+    nRuns: 2,
+    referencePrompt: "Summarise the attached files.",
+  });
+  const materialAssetId = await uploadQuestionAssetFor(
+    adminCookie,
+    key,
+    "single-ref-material.csv",
+    "text/csv",
+    new TextEncoder().encode("material,body\nforwarded,source\n"),
+  );
+  const referenceAssetId = await uploadQuestionAssetFor(
+    adminCookie,
+    key,
+    "single-reference-only.csv",
+    "text/csv",
+    new TextEncoder().encode("reference,only\nuploaded,source\n"),
+  );
+  const materialItem = singlePromptFileItem("single-ref-material", "Reference material", materialAssetId);
+  const actor = { userId: null, name: "operator" };
+  const before = await questionByKey(organizationId, key);
+  const base = withCapabilities(before, false, false);
+  base.configuration.materials = [materialItem];
+  base.configuration.referencePrompt = "Summarise the attached files.";
+  base.configuration.referencePromptAttachments = [
+    { id: `upload:${referenceAssetId}`, source: "upload", assetId: referenceAssetId },
+    { id: "material:single-ref-material", source: "material", materialItemId: "single-ref-material" },
+  ];
+  await saveQuestionConfiguration(organizationId, key, actor, {
+    shell: base.shell as never,
+    configuration: base.configuration,
+  });
+  const saved = await questionByKey(organizationId, key);
+  equal(saved.configuration?.referencePromptAttachments?.length, 2, "the Single prompt stores both Reference prompt attachments");
+  assert(
+    (saved.configurationVersion ?? 0) > (before.configurationVersion ?? 0),
+    "Reference prompt attachments append a configuration version",
+  );
+  assert(
+    saved.material?.materialHash !== before.material?.materialHash &&
+      saved.configHash !== before.configHash,
+    "Reference prompt attachments enter the configuration and material fingerprints",
+  );
+  const workbench = await buildConfigurationWorkbench(organizationId, key);
+  equal(
+    workbench?.question.configuration?.referencePromptAttachments?.length,
+    2,
+    "the workbench read returns the Reference prompt attachments",
+  );
+  assert(
+    !workbench?.question.materials.some((item) => item.kind === "file" && item.assetId === referenceAssetId),
+    "the reference-only upload is never a Material Item",
+  );
+  const views = examineeMaterials(saved, organizationId);
+  assert(
+    !views.some((item) => (item.filename ?? "").includes("single-reference-only")),
+    "Reference prompt attachments never appear in the examinee Materials view",
+  );
+
+  const patchResponse = await patchQuestionRoute(
+    new Request(`${BASE}/api/questions/${key}`, {
+      method: "PATCH",
+      headers: { cookie: adminCookie, origin: BASE, "content-type": "application/json" },
+      body: JSON.stringify({ title: "Single prompt reference probe patched" }),
+    }),
+    { params: Promise.resolve({ key }) },
+  );
+  assert(patchResponse.status === 200, `the Single prompt Reference prompt PATCH succeeds (${patchResponse.status})`);
+  const afterPatch = await questionByKey(organizationId, key);
+  equal(
+    afterPatch.configuration?.referencePromptAttachments?.map((attachment) => attachment.id).join(","),
+    `upload:${referenceAssetId},material:single-ref-material`,
+    "a PATCH preserves the Reference prompt attachments",
+  );
+
+  const [latest] = await configurationHistory(organizationId, saved.id);
+  if (!latest) throw new Error("the Single prompt Reference prompt question has no version to export");
+  const exported = serialiseQuestionConfigFile(
+    buildQuestionConfigFile({
+      questionKey: saved.key,
+      questionType: saved.type,
+      version: latest.version,
+      createdAt: latest.createdAt,
+      actor: { userId: latest.actorUserId, name: latest.actorName },
+      hashes: {
+        configHash: latest.configHash,
+        harnessHash: latest.harnessHash,
+        materialHash: latest.materialHash,
+      },
+      snapshot: latest.snapshot,
+    }),
+  );
+  const parsed = parseQuestionConfigFile(exported, { questionKey: key, questionType: "open_ended" });
+  assert(parsed.ok, "an exported Single prompt file carrying Reference prompt attachments parses");
+  if (!parsed.ok) return;
+  equal(
+    parsed.file.snapshot.configuration?.referencePromptAttachments?.length,
+    2,
+    "export/import preserves the Reference prompt attachments",
+  );
+  const cloned = await createQuestion(
+    organizationId,
+    {
+      key: "single-prompt-reference-clone",
+      functionId: null,
+      title: "Single prompt reference clone",
+      type: "open_ended",
+      statement: saved.statement,
+      desiredAnswer: saved.desiredAnswer,
+      timeLimitSeconds: saved.timeLimitSeconds,
+      nRuns: saved.nRuns,
+      dimensionWeights: saved.dimensionWeights,
+      capabilities: saved.capabilities,
+      maxAttempts: saved.maxAttempts,
+      unlimitedAttempts: saved.unlimitedAttempts,
+      attemptAggregation: saved.attemptAggregation,
+      fields: saved.fields,
+      configuration: parsed.file.snapshot.configuration ?? undefined,
+    },
+    { cloneMaterialAssetsFromQuestionId: saved.id, actor },
+  );
+  const clonedUpload = cloned.configuration?.referencePromptAttachments?.find(
+    (attachment) => attachment.source === "upload",
+  );
+  assert(
+    clonedUpload?.assetId !== undefined && clonedUpload.assetId !== referenceAssetId,
+    "the cloned Single prompt owns its own Reference prompt upload Asset",
+  );
+  assert(
+    cloned.materialAssets.some((asset) => asset.id === clonedUpload?.assetId),
+    "the cloned Reference prompt upload Asset resolves on the new Question",
+  );
+  assert(
+    !cloned.materials.some((item) => item.kind === "file" && item.assetId === clonedUpload?.assetId),
+    "the cloned Reference prompt upload is never a Material Item",
+  );
+
+  // Validation replay: the Agent receives both attachment texts on every Repeat
+  // Count run, the evidence is frozen, and the examinee prompt stays the system role.
+  const requests: ProviderRequest[] = [];
+  const outcome = await evaluateQuestionPipeline(saved, {
+    provider: singlePromptProvider(requests),
+    judgeRunner: singlePromptPerfectJudge,
+  });
+  assert(outcome.passed, `the Single prompt Reference prompt replay passes (${outcome.error ?? ""})`);
+  const caseResult = outcome.results[0];
+  equal(caseResult?.inputs?.length, 2, "the Validation case records both Reference prompt attachments");
+  equal(
+    caseResult?.inputs?.map((input) => input.source).join(","),
+    "upload,material",
+    "the evidence keeps the upload and forwarded-Material provenance",
+  );
+  assert(
+    (caseResult?.inputs?.[0]?.extractedCharacterCount ?? 0) > 0,
+    "the document evidence records the extracted character count",
+  );
+  equal(requests.length, 2, "the replay sends the Reference prompt attachments on every Repeat Count run");
+  for (const request of requests) {
+    assert(
+      request.systemPrompt === "Summarise the attached files.",
+      "the Reference prompt remains the examinee system prompt",
+    );
+    const flattened = JSON.stringify(request.messages);
+    assert(
+      flattened.includes("--- Attachment: single-reference-only.csv (text/csv) ---"),
+      "the replay sends the uploaded Reference prompt attachment to the Agent",
+    );
+    assert(
+      flattened.includes("--- Forwarded material: single-ref-material.csv (text/csv) ---"),
+      "the replay sends the forwarded Material Reference prompt attachment to the Agent",
+    );
+  }
+  equal(
+    executionCertificateNotes("open_ended", { filesIn: true, skills: [] }),
+    [],
+    "a Single prompt Reference prompt with attachments claims no Files In certificate gap",
+  );
+
+  // An ineligible attachment records a readable case error and does not run the Agent.
+  const goodConfig = configurationOf(await questionByKey(organizationId, key));
+  await writeSinglePromptConfiguration(organizationId, key, (configuration) => {
+    configuration.materials = configuration.materials.map((item) =>
+      item.kind === "file"
+        ? { ...item, disclosure: { ...item.disclosure, forwardable: false } }
+        : item,
+    );
+  });
+  const failedRequests: ProviderRequest[] = [];
+  const failedOutcome = await evaluateQuestionPipeline(await questionByKey(organizationId, key), {
+    provider: singlePromptProvider(failedRequests),
+    judgeRunner: singlePromptPerfectJudge,
+  });
+  assert(!failedOutcome.passed, "an ineligible Reference prompt attachment fails Validation");
+  assert(
+    (failedOutcome.results[0]?.error ?? "").includes("not attachable to the prompt"),
+    `the failed case records a readable eligibility error (${failedOutcome.results[0]?.error ?? ""})`,
+  );
+  equal(failedRequests.length, 0, "an ineligible attachment runs no Agent call");
+  const ineligibleReadiness = checkReadiness(await questionByKey(organizationId, key), null);
+  assert(
+    ineligibleReadiness.status === "not_ready" &&
+      ineligibleReadiness.reason.includes("not attachable to the prompt"),
+    "Ready refuses an ineligible Reference prompt attachment",
+  );
+
+  // Restore the eligible configuration and check the server-side per-Turn limit.
+  const restored = await questionByKey(organizationId, key);
+  await saveQuestionConfiguration(organizationId, key, actor, {
+    shell: shellFrom(restored, restored.capabilities) as never,
+    configuration: goodConfig,
+  });
+  const limitSave = await saveQuestionConfiguration(organizationId, key, actor, {
+    shell: shellFrom(restored, restored.capabilities) as never,
+    configuration: {
+      ...goodConfig,
+      harness: { ...goodConfig.harness, limits: { ...goodConfig.harness.limits, maxFilesPerTurn: 1 } },
+    },
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert(
+    limitSave instanceof ConfigurationSaveError && limitSave.message.includes("at most 1 file"),
+    "saving more Reference prompt attachments than the per-Turn limit is refused",
+  );
+  await writeSinglePromptConfiguration(organizationId, key, (configuration) => {
+    configuration.harness.limits.maxFilesPerTurn = 1;
+  });
+  const limitRequests: ProviderRequest[] = [];
+  const limitOutcome = await evaluateQuestionPipeline(await questionByKey(organizationId, key), {
+    provider: singlePromptProvider(limitRequests),
+    judgeRunner: singlePromptPerfectJudge,
+  });
+  assert(
+    !limitOutcome.passed && (limitOutcome.results[0]?.error ?? "").includes("at most 1 file"),
+    "Validation replay refuses an over-limit Reference prompt attachment list",
+  );
+  equal(limitRequests.length, 0, "the over-limit replay runs no Agent call");
+  const overLimitReadiness = checkReadiness(await questionByKey(organizationId, key), null);
+  assert(
+    overLimitReadiness.status === "not_ready" && overLimitReadiness.reason.includes("at most 1 file"),
+    "Ready refuses an over-limit Reference prompt attachment list",
+  );
+  await writeSinglePromptConfiguration(organizationId, key, (configuration) => {
+    configuration.harness.limits.maxFilesPerTurn = 3;
+  });
+
+  // A blank Reference prompt stays Not Ready for Validation even with attachments.
+  const blankConfig = configurationOf(await questionByKey(organizationId, key));
+  const blankSaved = await saveQuestionConfiguration(organizationId, key, actor, {
+    shell: shellFrom(await questionByKey(organizationId, key), (await questionByKey(organizationId, key)).capabilities) as never,
+    configuration: { ...blankConfig, referencePrompt: "   " },
+  });
+  const blankGate = materialGate(blankSaved);
+  assert(
+    !blankGate.ok && blankGate.reason.includes("No Reference Answer"),
+    "a blank Reference prompt keeps the Question Not Ready even with attachments",
+  );
+  assert(!blankGate.ok && blankGate.material !== null, "the blank Reference prompt still resolves its material");
+  // Restore the eligible Reference prompt for the vision gate below.
+  const restorePromptQuestion = await questionByKey(organizationId, key);
+  await saveQuestionConfiguration(organizationId, key, actor, {
+    shell: shellFrom(restorePromptQuestion, restorePromptQuestion.capabilities) as never,
+    configuration: { ...configurationOf(restorePromptQuestion), referencePrompt: "Summarise the attached files." },
+  });
+
+  // An image Reference prompt attachment needs a vision-capable Model at save,
+  // Ready and Validation replay.
+  const imageAssetId = await uploadQuestionAssetFor(
+    adminCookie,
+    key,
+    "single-reference-image.png",
+    "image/png",
+    PNG_1X1,
+  );
+  const imageConfig = configurationOf(await questionByKey(organizationId, key));
+  imageConfig.harness.model.id = "deepseek-chat";
+  imageConfig.referencePromptAttachments = [
+    { id: `upload:${imageAssetId}`, source: "upload", assetId: imageAssetId },
+  ];
+  const visionQuestion = await questionByKey(organizationId, key);
+  const visionSave = await saveQuestionConfiguration(organizationId, key, actor, {
+    shell: shellFrom(visionQuestion, visionQuestion.capabilities) as never,
+    configuration: imageConfig,
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert(
+    visionSave instanceof ConfigurationSaveError && visionSave.message.includes("vision-capable"),
+    "saving an image Reference prompt attachment with a non-vision Model is refused",
+  );
+  await writeSinglePromptConfiguration(organizationId, key, (configuration) => {
+    configuration.harness.model.id = "deepseek-chat";
+    configuration.referencePromptAttachments = [
+      { id: `upload:${imageAssetId}`, source: "upload", assetId: imageAssetId },
+    ];
+  });
+  const visionQuestionStored = await questionByKey(organizationId, key);
+  const visionReadiness = checkReadiness(visionQuestionStored, null);
+  assert(
+    visionReadiness.status === "not_ready" && /vision-capable Model/.test(visionReadiness.reason),
+    `an image Reference prompt attachment keeps Ready blocked without vision (${visionReadiness.reason})`,
+  );
+  const visionRequests: ProviderRequest[] = [];
+  let visionValidationError: string | null = null;
+  try {
+    await evaluateQuestionPipeline(visionQuestionStored, {
+      provider: singlePromptProvider(visionRequests),
+      judgeRunner: singlePromptPerfectJudge,
+    });
+  } catch (error) {
+    visionValidationError = (error as Error).message;
+  }
+  assert(
+    visionValidationError !== null && visionValidationError.includes("vision-capable Model"),
+    "Validation refuses an image Reference prompt attachment without a vision-capable Model",
+  );
+  equal(visionRequests.length, 0, "the non-vision image replay runs no Agent call");
+}
+
 async function main(): Promise<void> {
   console.log("Files In / Images In Turn inputs (ticket #35, ADR-0031)\n");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
@@ -1739,6 +2817,9 @@ async function main(): Promise<void> {
   await testForwardedImage(organizationId, imageAssetId);
   await testForwardableIndependence(organizationId, adminCookie, assetId);
   await testReferenceConversationAttachments(organizationId, adminCookie, assetId);
+  await testSinglePromptForwardableAuthoring(organizationId, adminCookie);
+  await testSinglePromptForwarding(organizationId, adminCookie);
+  await testSinglePromptReferencePromptAttachments(organizationId, adminCookie);
 
   await closeQueueClient().catch(() => undefined);
   await closeDb();

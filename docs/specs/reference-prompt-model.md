@@ -3,7 +3,9 @@
 **Status:** **accepted** · 14 December 2026 · related UIUX ticket **T-20261214-001** (Question
 configuration — page cleanup and the app-wide drag-to-reorder interaction). Accepted with the
 confirmation of T-20261214-001 and implemented in the same change; the durable decision is recorded
-in [ADR-0064](../adr/0064-one-reference-prompt.md).
+in [ADR-0064](../adr/0064-one-reference-prompt.md). Amended 17 December 2026 by
+[ADR-0077](../adr/0077-single-prompt-materials-attachments.md): the Reference prompt may carry
+reference-only attachments (#410).
 
 ## Decision
 
@@ -23,6 +25,17 @@ the agent response against the Question's rubric. The configuration document gai
   field: the derived case's input material is the Question's authored Materials text
   (`agentMaterialText`), which is also what the harness receives. A Question with no Materials still
   fails readiness as before.
+- **The Reference prompt may carry reference-only attachments (#410).**
+  `QuestionConfigurationDocument.referencePromptAttachments` holds the same
+  `ReferenceTurnAttachment` entries as a Reference conversation Turn: reference-only uploads and
+  Forwardable file Materials forwarded by Material Item id. They enter the configuration
+  fingerprint/material hash, round-trip through save/PATCH/workbench read/export-import, are
+  replayed into the Agent Under Test input on every Repeat Count run with evidence stored on the
+  Validation case, and never appear in the examinee Materials list or Examinee View. Eligibility
+  follows the Single prompt forwarding rule (clean, shown-to-examinee, Forwardable file Material,
+  deployment file gate) without requiring Files In / Images In; an image needs a vision-capable
+  Model at save, Ready and replay. A blank Reference prompt still leaves the Question Not Ready for
+  Validation even when attachments exist.
 - **Legacy documents are untouched until re-saved.** A configuration document without
   `referencePrompt` keeps its authored `testCases` and `testCases[0]/live` Reference Answer exactly
   as it was; the editor shows that live/first Reference Answer as the Reference prompt. The first
@@ -79,5 +92,8 @@ the same surface the judge already scores and the same prompt the examinee write
   and keeps the legacy Test Case state only for import compatibility.
 - Validation reports keep the per-case shape with one case; any future simplification of the report
   shape is a separate decision.
+- The Reference prompt's attachments are replayed by `planReferencePromptAttachments` and recorded
+  as `ValidationCaseResult.inputs`; a Single prompt never claims the Conversation Files In
+  certificate gap. See [ADR-0077](../adr/0077-single-prompt-materials-attachments.md).
 - Open follow-up: whether the per-case wrapper should later be dropped from the Validation report
   and the exported file entirely once no legacy documents remain.

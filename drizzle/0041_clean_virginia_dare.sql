@@ -1,0 +1,2 @@
+DROP INDEX "question_assets_question_content_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "question_assets_question_content_filename_unique" ON "question_assets" USING btree ("question_id","content_hash","filename");

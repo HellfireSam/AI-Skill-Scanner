@@ -74,6 +74,8 @@ interface Props {
   workbench: ConfigurationWorkbench;
   /** Deployment allowlist; the Agent section may only choose from these models. */
   approvedModels: string[];
+  /** Approved models that declare vision; an image Reference prompt attachment needs one. */
+  visionModels?: string[];
   /** Deployment kill switch for Conversation Prompting customisation (#390). */
   promptingCustomisationEnabled?: boolean;
   /** The Validation rail, rendered in the sticky third column. */
@@ -88,6 +90,7 @@ interface SectionRequest {
 export function ConfigEditor({
   workbench,
   approvedModels,
+  visionModels = [],
   promptingCustomisationEnabled = true,
   children,
 }: Props) {
@@ -157,7 +160,7 @@ export function ConfigEditor({
     if (activeSection === "agent-configuration" || activeSection === "limits") {
       return <AgentSection draft={draft} approvedModels={approvedModels} section={activeSection} />;
     }
-    return <ReferenceSection draft={draft} section={activeSection} />;
+    return <ReferenceSection draft={draft} section={activeSection} visionModels={visionModels} />;
   })();
 
   const messageBlock = draft.message ? <DraftMessageBlock message={draft.message} /> : null;

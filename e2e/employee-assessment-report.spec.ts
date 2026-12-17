@@ -617,28 +617,32 @@ test("seeded completed Assessment report: peer values, markers, legend and 1440Ã
     await expect(employee.locator("[data-legend-peer]")).toContainText("Peer average");
     await expect(employee.getByText("Result breakdown", { exact: true })).toBeVisible();
 
-    // Two-up feedback: the seeded 100-scoring Attempt met every scored Rubric
-    // Field in full, so "What you did well" shows its three highest-priority
-    // points and "What to work on" shows the honest full-marks note (no em-dash
-    // in either). The Single prompt records no overviews, so the coverage note
-    // explains the label-only wording; no generated prompting tip is invented
-    // for a met field.
+    // Two-up feedback: the seeded 100-scoring Attempt met every scored field,
+    // so "What you did well" shows its three highest-priority general advice
+    // sentences and "What to work on" shows the honest no-gap note (no em-dash
+    // in either). No field names, keys, Question wording, stored commentary,
+    // Prompting tip line or met / not-met status appears.
     const wellCard = employee.locator('section[aria-labelledby="result-well-title"]');
     const workCard = employee.locator('section[aria-labelledby="result-work-title"]');
     await expect(wellCard.getByRole("heading", { name: "What you did well" })).toBeVisible();
     await expect(workCard.getByRole("heading", { name: "What to work on" })).toBeVisible();
     await expect(wellCard.locator("li")).toHaveCount(3);
-    for (const label of ["Context", "Format violations", "Output Format"]) {
-      await expect(wellCard.getByText(label, { exact: true })).toBeVisible();
+    for (const advice of [
+      "You assigned the AI a role in your prompts.",
+      "You included the context in your prompts.",
+      "You specified the output format in your prompts.",
+    ]) {
+      await expect(wellCard.getByText(advice, { exact: true })).toBeVisible();
     }
-    await expect(employee.getByText("Discrepancies found", { exact: true })).toHaveCount(0);
+    for (const label of ["Context", "Format violations", "Output Format", "Role", "Discrepancies found"]) {
+      await expect(wellCard.getByText(label, { exact: true })).toHaveCount(0);
+    }
     await expect(workCard.locator("li")).toHaveCount(0);
     await expect(
-      employee.getByText("Every scored Rubric Field was met in full in this Attempt.", {
-        exact: true,
-      }),
+      employee.getByText("No gap was recorded in this Attempt.", { exact: true }),
     ).toBeVisible();
-    await expect(employee.getByText(/Rubric Field results have no stored explanation/)).toBeVisible();
+    await expect(employee.getByText(/Rubric Field/)).toHaveCount(0);
+    await expect(employee.getByText(/no stored explanation/)).toHaveCount(0);
     await expect(employee.getByText("Prompting tip:")).toHaveCount(0);
     await expect(employee.getByText("Refine your prompting structures")).toHaveCount(0);
 

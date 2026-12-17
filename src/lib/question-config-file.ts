@@ -195,6 +195,22 @@ function isUnitNumber(value: unknown): value is number {
   return isFiniteNumber(value) && value >= 0 && value <= 1;
 }
 
+/** One reference attachment list (#391/#410): upload Asset id or Material Item id. */
+function referenceAttachmentsShapeError(value: unknown): string | null {
+  if (!Array.isArray(value)) return INVALID_CONFIGURATION;
+  for (const attachment of value) {
+    if (!isRecord(attachment)) return INVALID_CONFIGURATION;
+    if (attachment.source !== "upload" && attachment.source !== "material") return INVALID_CONFIGURATION;
+    if (attachment.id !== undefined && !isNonEmptyString(attachment.id)) return INVALID_CONFIGURATION;
+    if (attachment.source === "upload") {
+      if (!Number.isInteger(attachment.assetId) || (attachment.assetId as number) <= 0) return INVALID_CONFIGURATION;
+    } else if (!isNonEmptyString(attachment.materialItemId)) {
+      return INVALID_CONFIGURATION;
+    }
+  }
+  return null;
+}
+
 /** A saved Test Case: the fields the Validation replay reads. */
 function testCaseShapeError(value: unknown): string | null {
   if (!isRecord(value)) return INVALID_CONFIGURATION;
@@ -289,6 +305,15 @@ function configurationShapeError(configuration: unknown, questionType: QuestionT
   if (configuration.referencePrompt !== undefined && typeof configuration.referencePrompt !== "string") {
     return invalid;
   }
+  // Reference prompt attachments (#410): optional on a text-only Reference
+  // prompt; each entry is an upload Asset id or a forwarded Material Item id.
+  if (
+    configuration.referencePromptAttachments !== undefined &&
+    configuration.referencePromptAttachments !== null &&
+    referenceAttachmentsShapeError(configuration.referencePromptAttachments) !== null
+  ) {
+    return invalid;
+  }
   if (!Array.isArray(configuration.testCases)) return invalid;
   for (const testCase of configuration.testCases) {
     if (testCaseShapeError(testCase) !== null) return invalid;
@@ -302,17 +327,7 @@ function configurationShapeError(configuration: unknown, questionType: QuestionT
     // Material Item id. The save/import path checks capabilities and ownership.
     for (const turn of reference.turns as Record<string, unknown>[]) {
       if (turn.attachments === undefined || turn.attachments === null) continue;
-      if (!Array.isArray(turn.attachments)) return invalid;
-      for (const attachment of turn.attachments) {
-        if (!isRecord(attachment)) return invalid;
-        if (attachment.source !== "upload" && attachment.source !== "material") return invalid;
-        if (attachment.id !== undefined && !isNonEmptyString(attachment.id)) return invalid;
-        if (attachment.source === "upload") {
-          if (!Number.isInteger(attachment.assetId) || (attachment.assetId as number) <= 0) return invalid;
-        } else if (!isNonEmptyString(attachment.materialItemId)) {
-          return invalid;
-        }
-      }
+      if (referenceAttachmentsShapeError(turn.attachments) !== null) return invalid;
     }
   }
 

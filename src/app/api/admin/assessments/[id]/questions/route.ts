@@ -8,6 +8,7 @@ import { parseQuestionBody } from "@/lib/question-input";
 import {
   ConfigurationSaveError,
   prepareImportedQuestionConfiguration,
+  referenceAttachmentGateError,
 } from "@/lib/configuration-service";
 import { parseQuestionConfigFile } from "@/lib/question-config-file";
 import { defaultQuestionConfiguration } from "@/lib/question-configuration";
@@ -15,8 +16,7 @@ import { conversationInstrumentDefaults } from "@/lib/conversation-instrument";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
 import {
   configurationReferenceAssetIds,
-  referenceAttachmentCapabilityError,
-  referenceConversationAttachments,
+  configurationReferenceAttachments,
 } from "@/lib/reference-attachments";
 import { isPromptingCustomisationEnabled } from "@/lib/feature-flags";
 import { withFixedConversationRubrics } from "@/lib/conversation-fixed-rubrics";
@@ -140,20 +140,20 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         }
         cloneMaterialAssetsFromQuestionId = source.id;
         if (prepared.configuration) {
-          const attachments = referenceConversationAttachments(prepared.configuration.referenceConversation);
+          const attachments = configurationReferenceAttachments(prepared.configuration);
           if (attachments.length > 0) {
             const assets = await getQuestionAssetsByIds(organizationId, source.id, importedAssetIds);
-            const attachmentError = referenceAttachmentCapabilityError({
-              attachments,
+            const attachmentError = referenceAttachmentGateError({
+              questionType: parsed.value.type,
+              configuration: prepared.configuration,
               capabilities: parsed.value.capabilities,
-              materialItems: prepared.configuration.materials,
               assets,
             });
             if (attachmentError !== null) return invalidInput(attachmentError);
           }
         }
       } else if (prepared.configuration) {
-        const attachments = referenceConversationAttachments(prepared.configuration.referenceConversation);
+        const attachments = configurationReferenceAttachments(prepared.configuration);
         if (attachments.length > 0) {
           return invalidInput(
             "Reference attachments need their source Question's Assets; the file does not name an importable source Question.",

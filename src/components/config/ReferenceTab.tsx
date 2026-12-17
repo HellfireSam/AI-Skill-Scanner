@@ -30,10 +30,12 @@ import {
 import type { ConfigSectionId } from "@/lib/question-config";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
 import {
+  addEditablePromptAttachment,
   addEditableTurn,
   addEditableTurnAttachment,
   addQuestionDraftMaterialAsset,
   moveEditableTurn,
+  removeEditablePromptAttachment,
   removeEditableTurn,
   removeEditableTurnAttachment,
   updateEditableTurn,
@@ -48,43 +50,222 @@ interface Props {
   draft: ConfigurationDraft;
   /** The section the workbench Index has open (T-R1-273 #318). */
   section: ConfigSectionId;
+  /** Approved models that declare vision; an image Reference attachment needs one. */
+  visionModels?: string[];
 }
 
 /** The Reference surface; the workbench Index mounts exactly one section (#318). */
-export function ReferenceSection({ draft, section }: Props) {
+export function ReferenceSection({ draft, section, visionModels = [] }: Props) {
   const type = draft.question.type;
   if (isAnswerKeyQuestionType(type)) return null;
 
   return (
     <div className="space-y-6">
       {section === "reference-prompt" && type === "open_ended" ? (
-        <section className="plate scroll-mt-20" id="reference-prompt">
-          <div className="plate-head">
-            <SectionHeading title={REFERENCE_PROMPT_LABEL} subtitle={REFERENCE_PROMPT_DESCRIPTION} />
-          </div>
-          <div className="plate-body">
-            <div>
-              <label className="label" htmlFor="reference-prompt-input">
-                {REFERENCE_PROMPT_LABEL}
-              </label>
-              <p className="hint mb-2">{REFERENCE_PROMPT_HINT}</p>
-              <textarea
-                id="reference-prompt-input"
-                className="textarea min-h-[240px] text-[12.5px]"
-                value={draft.referencePrompt}
-                onChange={(event) =>
-                  draft.updateDraft((current) => ({ ...current, referencePrompt: event.target.value }))
-                }
-              />
-            </div>
-          </div>
-        </section>
+        <ReferencePromptSection draft={draft} visionModels={visionModels} />
       ) : null}
 
       {section === "reference-conversation" && type === "conversation" ? (
         <ReferenceConversationSection draft={draft} />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The Single prompt Reference prompt (#410): the one prompt plus its
+ * reference-only attachments. Attachments are reference uploads or forwarded
+ * eligible Materials; they never appear in the examinee Materials list. A Single
+ * prompt has no Files In / Images In capability to author, so eligibility is the
+ * Material's shown + Forwardable + clean Asset + deployment gate (the server
+ * additionally enforces the vision requirement for images, the per-Turn file
+ * limit and the save/Validation gates).
+ */
+function ReferencePromptSection({ draft, visionModels }: { draft: ConfigurationDraft; visionModels: readonly string[] }) {
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const assetsById = new Map(draft.materialAssets.map((asset) => [asset.id, asset]));
+  const maxFiles = draft.limits.maxFilesPerTurn;
+  const attachments = draft.referencePromptAttachments;
+  const atLimit = attachments.length >= maxFiles;
+  const modelSupportsVision = visionModels.includes(draft.modelId);
+  const materialAttachOptions: { item: MaterialItem; asset: QuestionAssetRecord }[] = draft.materialItems.flatMap((item) => {
+    // Attach to prompt follows Forwardable (#399), not Allow download. Single
+    // prompt eligibility does not require Files In / Images In (#410), but the
+    // deployment file gate still applies and an image needs a vision-capable
+    // pinned Model, so ineligible Materials are not offered.
+    if (
+      !draft.question.fileCapabilitiesEnabled ||
+      item.kind !== "file" ||
+      item.assetId === undefined ||
+      !item.disclosure.shownToExaminee ||
+      !resolveMaterialForwardable(item.disclosure)
+    ) {
+      return [];
+    }
+    const asset = assetsById.get(item.assetId);
+    if (!asset || asset.scanStatus !== "clean") return [];
+    if (isImageMimeType(asset.mimeType) && !modelSupportsVision) return [];
+    return [{ item, asset }];
+  });
+  const attachmentLabel = (attachment: ReferenceTurnAttachment): string => {
+    if (attachment.source === "upload") {
+      return assetsById.get(attachment.assetId ?? -1)?.filename ?? `Asset ${attachment.assetId ?? "(missing)"}`;
+    }
+    return draft.materialItems.find((item) => item.id === attachment.materialItemId)?.title ?? attachment.materialItemId ?? "Material";
+  };
+  const addAttachment = (attachment: ReferenceTurnAttachment) => {
+    if (atLimit) {
+      setUploadError(`A Reference prompt can carry at most ${maxFiles} file${maxFiles === 1 ? "" : "s"}.`);
+      return;
+    }
+    setUploadError(null);
+    draft.updateDraft((current) => addEditablePromptAttachment(current, attachment));
+  };
+  const uploadReferenceFile = async (file: File) => {
+    setUploadError(null);
+    if (!draft.question.fileCapabilitiesEnabled) {
+      setUploadError("File Material Items are disabled for this deployment (FILE_CAPABILITIES_ENABLED).");
+      return;
+    }
+    if (isImageMimeType(file.type) && !modelSupportsVision) {
+      setUploadError("An image Reference prompt attachment needs a vision-capable Model.");
+      return;
+    }
+    if (attachments.length >= maxFiles) {
+      setUploadError(`A Reference prompt can carry at most ${maxFiles} file${maxFiles === 1 ? "" : "s"}.`);
+      return;
+    }
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const response = await fetch(
+        `/api/admin/questions/${encodeURIComponent(draft.question.key)}/materials/assets`,
+        { method: "POST", body: form },
+      );
+      const body = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        asset?: QuestionAssetRecord;
+        downloadUrl?: string;
+      };
+      if (!response.ok || !body.ok || !body.asset) {
+        throw new Error(body.error ?? "The file could not be uploaded.");
+      }
+      const asset = body.asset;
+      draft.updateDraft((current) => {
+        const withAsset = addQuestionDraftMaterialAsset(current, asset, body.downloadUrl);
+        return addEditablePromptAttachment(withAsset, {
+          id: referenceAttachmentId("upload", asset.id),
+          source: "upload",
+          assetId: asset.id,
+        });
+      });
+    } catch (error) {
+      setUploadError((error as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <section className="plate scroll-mt-20" id="reference-prompt">
+      <div className="plate-head">
+        <SectionHeading title={REFERENCE_PROMPT_LABEL} subtitle={REFERENCE_PROMPT_DESCRIPTION} />
+      </div>
+      <div className="plate-body">
+        <div>
+          <label className="label" htmlFor="reference-prompt-input">
+            {REFERENCE_PROMPT_LABEL}
+          </label>
+          <p className="hint mb-2">{REFERENCE_PROMPT_HINT}</p>
+          <textarea
+            id="reference-prompt-input"
+            className="textarea min-h-[240px] text-[12.5px]"
+            value={draft.referencePrompt}
+            onChange={(event) =>
+              draft.updateDraft((current) => ({ ...current, referencePrompt: event.target.value }))
+            }
+          />
+          <div className="mt-3 space-y-2">
+            <span className="label">Attachments</span>
+            {attachments.length === 0 ? (
+              <p className="hint">No attachments on this Reference prompt.</p>
+            ) : (
+              <ul className="space-y-1">
+                {attachments.map((attachment) => (
+                  <li
+                    key={attachment.id}
+                    className="flex items-center justify-between gap-2 border border-hairline bg-panel px-2 py-1.5 text-[12px] text-text"
+                  >
+                    <span className="min-w-0 truncate">{attachmentLabel(attachment)}</span>
+                    <button
+                      type="button"
+                      className="btn btn-quiet btn-sm"
+                      aria-label={`Remove attachment ${attachmentLabel(attachment)} from the Reference prompt`}
+                      onClick={() => draft.updateDraft((current) => removeEditablePromptAttachment(current, attachment.id))}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {draft.question.fileCapabilitiesEnabled ? (
+                <label className="btn btn-secondary btn-sm cursor-pointer">
+                  {uploading ? "Uploading…" : "Attach file"}
+                  <input
+                    type="file"
+                    className="sr-only"
+                    disabled={uploading || atLimit}
+                    aria-label="Attach file to the Reference prompt"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (file) void uploadReferenceFile(file);
+                    }}
+                  />
+                </label>
+              ) : null}
+              {materialAttachOptions.map(({ item }) => {
+                const attached = attachments.some(
+                  (attachment) => attachment.source === "material" && attachment.materialItemId === item.id,
+                );
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    aria-label={`Attach ${item.title} to the Reference prompt`}
+                    disabled={attached || atLimit}
+                    onClick={() =>
+                      addAttachment({
+                        id: referenceAttachmentId("material", item.id),
+                        source: "material",
+                        materialItemId: item.id,
+                      })
+                    }
+                  >
+                    {attached ? "Attached" : "Attach to prompt"}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="hint">
+              Up to {maxFiles} file{maxFiles === 1 ? "" : "s"} per Reference prompt. Attachments are replayed by
+              Validation and are never shown to examinees.
+            </p>
+            {uploadError === null ? null : (
+              <p role="alert" className="note note-danger micro">
+                {uploadError}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -225,7 +406,7 @@ function ReferenceConversationSection({ draft }: { draft: ConfigurationDraft }) 
                           {turn.attachments.map((attachment) => (
                             <li
                               key={attachment.id}
-                              className="flex items-center justify-between gap-2 border border-rule bg-panel px-2 py-1.5 text-[12px] text-graphite"
+                              className="flex items-center justify-between gap-2 border border-hairline bg-panel px-2 py-1.5 text-[12px] text-text"
                             >
                               <span className="min-w-0 truncate">{attachmentLabel(attachment)}</span>
                               <button

@@ -55,6 +55,12 @@ export interface AttemptRunnerContext {
   savedSelection: number[];
   /** The Single prompt already recorded for this Question; null when unanswered. */
   savedInput: string | null;
+  /**
+   * The forwarded Material Item ids recorded with the saved Single prompt answer
+   * (#409). Empty when the answer carried no attachments; reopening hydrates
+   * these so an attachment-only edit is recognised as a changed answer.
+   */
+  savedForwardedIds: string[];
   /** The latest Session for this Question, active or finished; null when unanswered. */
   savedSessionId: number | null;
   /** Whether that Session is still live or already holds the recorded answer. */

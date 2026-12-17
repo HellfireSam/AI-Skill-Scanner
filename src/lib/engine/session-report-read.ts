@@ -207,6 +207,10 @@ export async function loadSessionReportReadModel(
       deliveryFunctionName(deliveryContext, employee?.id ?? null, question.functionName),
     employee: employee ? { id: employee.id, name: employee.name, jobTitle: employee.jobTitle } : null,
     conversation,
+    // The raw projected Turn rows carry the Single prompt per-run (runsJson) and
+    // file-input (inputsJson) evidence; the report derives its transcript from them
+    // without fabricating a Conversation evidence record (#411).
+    turns: projection.turns,
     // The pinned version's Materials, exactly as the Session resolved them: a
     // later edit or rollback cannot rewrite what this evidence prints. Every Type
     // can carry examinee-shown items now (#265); a weighted Question may also have

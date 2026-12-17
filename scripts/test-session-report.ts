@@ -27,7 +27,7 @@
  * Run with: npm run test:session-report
  */
 import { closeDb, getDb } from "../src/lib/db/client";
-import { attempts, sessions } from "../src/lib/db/schema";
+import { artifacts, attempts, sessions, turns } from "../src/lib/db/schema";
 import { and, eq } from "drizzle-orm";
 import { closeQueueClient } from "../src/lib/queue/client";
 import {
@@ -45,13 +45,20 @@ import {
   submitTurn,
 } from "../src/lib/engine";
 import { reportTranscriptEntries, turnEventSeqsFromEvents } from "../src/lib/report-transcript";
+import { SessionReport, SinglePromptTranscriptSection } from "../src/components/report/SessionReport";
+import React, { createElement, type ReactElement } from "react";
 import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "../src/lib/judge";
 import { peerTrackFor, type PeerComparison } from "../src/lib/peer-comparison";
 import { resolveFieldBehaviour } from "../src/lib/classification-taxonomy";
-import type { ConversationAgentRunner } from "../src/lib/engine";
+import type { AgentRunner, ConversationAgentRunner } from "../src/lib/engine";
 import type { JudgeDispatcher } from "../src/lib/engine";
 import type { JudgeJobData } from "../src/lib/queue/judge";
-import { SessionEngineError } from "../src/lib/engine/types";
+import {
+  SessionEngineError,
+  type InterruptedAttemptState,
+  type RecordedGuardrailVerdict,
+  type RefusedAttemptState,
+} from "../src/lib/engine/types";
 import { canReadSession } from "../src/lib/engine/http";
 import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
 import {
@@ -66,7 +73,11 @@ import {
 } from "../src/lib/configuration-service";
 import { ATTEMPT_AGGREGATION_LABELS, type QuestionRecord } from "../src/lib/types";
 import type { AuthIdentity } from "../src/lib/auth/identity";
-import { suite, assert, equal, database, makeClock } from "../tests/harness/index";
+import { suite, assert, equal, database, makeClock, renderToStaticMarkup } from "../tests/harness/index";
+
+// The Session report render assertions run under the default test tsconfig, whose
+// classic JSX transform expects React on the global object.
+(globalThis as unknown as { React?: typeof React }).React = React;
 
 suite("session-report", async () => {
 
@@ -134,6 +145,20 @@ function configurationShell(question: QuestionRecord) {
       isCorrect: option.isCorrect,
     })),
   };
+}
+
+/** The rendered text of a shipping component, with React's SSR comments removed. */
+function renderedText(element: ReactElement): string {
+  return renderToStaticMarkup(element)
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 async function main(): Promise<void> {
@@ -848,12 +873,553 @@ async function main(): Promise<void> {
     "abandoned Sessions are absent from the admin Session register",
   );
   const financeQuestion = await getQuestionByKey(organizationId, "finance-vendor-invoice-audit");
-  const financeRegister = await listTerminalSessions(organizationId, { questionId: financeQuestion?.id ?? -1 });
+  if (!financeQuestion) throw new Error("The seeded Finance Single prompt Question is missing.");
+  const financeRegister = await listTerminalSessions(organizationId, { questionId: financeQuestion.id });
   assert(financeRegister.length > 0, "the Finance Question has seeded evidence rows");
   assert(
     financeRegister.every((row) => row.questionKey === "finance-vendor-invoice-audit"),
     "the Session register is scoped to the requested Question",
   );
+
+  console.log("Single prompt transcript evidence is exposed without a Conversation record (#411)");
+  {
+    const transcript = oeReport.singlePromptTranscript;
+    assert(transcript !== null, "a Single prompt report exposes transcript evidence");
+    equal(oeReport.conversation, null, "a Single prompt never fabricates conversation evidence");
+    equal(transcript?.turns.length, 1, "the seeded Single prompt Session carries its recorded Turn");
+    const turn = transcript?.turns[0];
+    if (!turn) throw new Error("The Single prompt transcript Turn is missing.");
+    equal(turn.examineeInput, oeReport.result?.prompt, "the Transcript exposes the examinee's submitted prompt");
+    equal(turn.runs.length, oeQuestion.nRuns, "every recorded Repeat Count run is exposed separately");
+    assert(
+      turn.runs.every(
+        (run) =>
+          run.agentOutput.length > 0 &&
+          run.tokens !== null &&
+          run.tokens.total > 0 &&
+          run.latencyMs !== null &&
+          run.modelId !== null,
+      ),
+      "every Single prompt run carries its reply, tokens, latency and model",
+    );
+    equal(turn.aggregatedReply, null, "per-run evidence suppresses the stored aggregate reply");
+    equal(turn.inputs, [], "a seeded Single prompt invents no file inputs");
+    equal(turn.artifactIds, [], "a seeded Single prompt invents no generated Artifacts");
+    equal(transcript?.resultPrompt, null, "a Turn-backed report does not duplicate the result prompt fallback");
+    equal(transcript?.resultAgentOutput, null, "a Turn-backed report does not duplicate the result reply fallback");
+    equal(transcript?.artifactIds, [], "a Turn-backed report invents no unlinked generated Artifacts");
+  }
+
+  console.log("Single prompt Repeat Count runs stay separate in the Transcript (#411)");
+  {
+    const financeScoredRow = financeRegister.find(
+      (row) => row.origin === "examinee" && row.attemptStatus === "scored",
+    );
+    if (!financeScoredRow) throw new Error("A seeded scored Single prompt Attempt is missing.");
+    const financeReport = await getSessionReport(organizationId, financeScoredRow.sessionId);
+    const financeTurn = financeReport.singlePromptTranscript?.turns[0];
+    if (!financeTurn) throw new Error("The multi-run Single prompt Turn is missing.");
+    equal(financeTurn.runs.length, 2, "both Repeat Count runs are exposed");
+    equal(financeTurn.runs.map((run) => run.run), [0, 1], "the runs keep their recorded Repeat Count order");
+    assert(
+      financeTurn.runs.every(
+        (run) =>
+          run.agentOutput.length > 0 &&
+          run.tokens !== null &&
+          run.tokens.total > 0 &&
+          run.latencyMs !== null &&
+          run.modelId === "deepseek-flash",
+      ),
+      "each Repeat Count run keeps its own reply, tokens, latency and model",
+    );
+    const runsTotal = financeTurn.runs.reduce((total, run) => total + (run.tokens?.total ?? 0), 0);
+    equal(
+      runsTotal,
+      financeReport.result?.tokens?.total ?? -1,
+      "the per-run tokens sum to the stored aggregate Agent tokens",
+    );
+  }
+
+  console.log("Single prompt Preview Runs expose stored Turn evidence and file inputs (#411)");
+  const singlePromptClock = makeClock("2026-04-07T09:00:00.000Z");
+  const singlePromptRuns: { run: number; output: string }[] = [];
+  const singlePromptAgentRunner: AgentRunner = async ({ run }) => {
+    const output = `Single prompt preview reply ${run + 1}.`;
+    singlePromptRuns.push({ run, output });
+    return {
+      agentOutput: output,
+      tokens: { input: 50 + run, output: 70 + run, total: 120 + run * 2 },
+      agentDurationMs: 1_200 + run * 300,
+      model: "deepseek-flash",
+    };
+  };
+  const singlePromptJobs: JudgeJobData[] = [];
+  const singlePromptDispatcher: JudgeDispatcher = {
+    async enqueue(_tx, job) {
+      singlePromptJobs.push(job);
+    },
+  };
+  const singlePromptOptions = {
+    clock: singlePromptClock.clock,
+    agentRunner: singlePromptAgentRunner,
+    judgeDispatcher: singlePromptDispatcher,
+  };
+  const singlePromptPrompt =
+    "You are an auditor. Report every discrepancy between the AI summary and the invoice lines in the required format.";
+  const singlePromptPreview = await startSession(
+    organizationId,
+    { questionKey: financeQuestion.key, origin: "preview" },
+    singlePromptOptions,
+  );
+  singlePromptClock.advance(1_000);
+  await submitTurn(
+    organizationId,
+    singlePromptPreview.id,
+    { examineeInput: singlePromptPrompt, clientRequestId: "single-prompt-preview-turn" },
+    singlePromptOptions,
+  );
+  singlePromptClock.advance(1_000);
+  await expectEngineError(
+    "GUARDRAIL_BLOCKED",
+    () =>
+      submitTurn(
+        organizationId,
+        singlePromptPreview.id,
+        { examineeInput: "A second Single prompt submission.", clientRequestId: "single-prompt-preview-refused" },
+        singlePromptOptions,
+      ),
+    "a Single prompt refuses a second Turn input as guarded evidence",
+  );
+  singlePromptClock.advance(1_000);
+  await finishSession(organizationId, singlePromptPreview.id, singlePromptOptions);
+  equal(singlePromptJobs.length, 1, "the open-ended Preview queues its one judge job");
+  equal(singlePromptRuns.length, 2, "the Preview ran both Repeat Count Agent runs");
+  const singlePromptProjection = await getSessionProjectionSnapshot(organizationId, singlePromptPreview.id);
+  const singlePromptTurnRow = singlePromptProjection.turns[0];
+  if (!singlePromptTurnRow) throw new Error("The Single prompt Preview has no Turn row.");
+  const inputContentHash = "single-prompt-test-input-artifact-hash";
+  const generatedContentHash = "single-prompt-test-generated-artifact-hash";
+  const forwardedAssetId = financeQuestion.materialAssets[0]?.id ?? 987_654;
+  const singlePromptInputArtifactId = (
+    await getDb()
+      .insert(artifacts)
+      .values({
+        organizationId,
+        sessionId: singlePromptPreview.id,
+        questionId: financeQuestion.id,
+        employeeId: null,
+        kind: "turn_input",
+        turnId: singlePromptTurnRow.id,
+        toolCallId: null,
+        filename: "invoice-lines.csv",
+        mimeType: "text/csv",
+        sizeBytes: 128,
+        contentHash: inputContentHash,
+        storageKey: "single-prompt/test-input.csv",
+        scanStatus: "clean",
+        scanDetail: null,
+        extractedText: null,
+        extractionJson: null,
+        createdAt: "2026-04-07T09:05:00.000Z",
+      })
+      .returning({ id: artifacts.id })
+  )[0]?.id;
+  const singlePromptGeneratedArtifactId = (
+    await getDb()
+      .insert(artifacts)
+      .values({
+        organizationId,
+        sessionId: singlePromptPreview.id,
+        questionId: financeQuestion.id,
+        employeeId: null,
+        kind: "generated",
+        turnId: singlePromptTurnRow.id,
+        toolCallId: "call-single-prompt-generated",
+        filename: "discrepancy-report.csv",
+        mimeType: "text/csv",
+        sizeBytes: 256,
+        contentHash: generatedContentHash,
+        storageKey: "single-prompt/generated-report.csv",
+        scanStatus: "clean",
+        scanDetail: null,
+        extractedText: null,
+        extractionJson: null,
+        createdAt: "2026-04-07T09:06:00.000Z",
+      })
+      .returning({ id: artifacts.id })
+  )[0]?.id;
+  if (singlePromptInputArtifactId === undefined || singlePromptGeneratedArtifactId === undefined) {
+    throw new Error("The Single prompt test Artifacts were not recorded.");
+  }
+  await getDb()
+    .update(turns)
+    .set({
+      inputsJson: JSON.stringify([
+        {
+          source: "upload",
+          artifactId: singlePromptInputArtifactId,
+          questionAssetId: null,
+          materialItemId: null,
+          kind: "document",
+          filename: "invoice-lines.csv",
+          mimeType: "text/csv",
+          sizeBytes: 128,
+          contentHash: inputContentHash,
+          extractedCharacterCount: 96,
+        },
+        {
+          source: "material",
+          artifactId: null,
+          questionAssetId: forwardedAssetId,
+          materialItemId: "finance-audit-pack",
+          kind: "document",
+          filename: "audit-pack.md",
+          mimeType: "text/markdown",
+          sizeBytes: 256,
+          contentHash: "single-prompt-test-forwarded-material",
+          extractedCharacterCount: 204,
+        },
+      ]),
+    })
+    .where(and(eq(turns.organizationId, organizationId), eq(turns.id, singlePromptTurnRow.id)));
+  const singlePreviewReport = await getSessionReport(organizationId, singlePromptPreview.id);
+  assert(singlePreviewReport.preview === true, "the Single prompt report flags a Preview Run");
+  equal(singlePreviewReport.result, null, "the open-ended Preview awaits judging and fabricates no result");
+  const singlePreviewTranscript = singlePreviewReport.singlePromptTranscript;
+  assert(singlePreviewTranscript !== null, "a Single prompt Preview exposes its transcript evidence");
+  equal(singlePreviewTranscript?.turns.length, 1, "the Preview Transcript carries its recorded Turn");
+  const singlePreviewTurn = singlePreviewTranscript?.turns[0];
+  if (!singlePreviewTurn) throw new Error("The Single prompt Preview Turn is missing.");
+  equal(singlePreviewTurn.examineeInput, singlePromptPrompt, "the Preview Transcript keeps the submitted prompt");
+  equal(singlePreviewTurn.runs.length, 2, "the Preview Transcript shows each recorded run");
+  equal(
+    singlePreviewTurn.runs.map((run) => run.agentOutput),
+    ["Single prompt preview reply 1.", "Single prompt preview reply 2."],
+    "every Repeat Count run reply is exposed separately",
+  );
+  equal(
+    singlePreviewTurn.runs.map((run) => run.tokens?.total),
+    [120, 122],
+    "every run keeps its own token figure",
+  );
+  equal(
+    singlePreviewTurn.runs.map((run) => run.latencyMs),
+    [1_200, 1_500],
+    "every run keeps its own latency",
+  );
+  equal(
+    singlePreviewTurn.runs.map((run) => run.modelId),
+    ["deepseek-flash", "deepseek-flash"],
+    "every run keeps its model",
+  );
+  equal(singlePreviewTranscript?.turns[0]?.aggregatedReply, null, "per-run evidence suppresses any aggregate fallback");
+  equal(
+    singlePreviewTurn.inputs.map((input) => [input.source, input.filename, input.extractedCharacterCount]),
+    [
+      ["upload", "invoice-lines.csv", 96],
+      ["material", "audit-pack.md", 204],
+    ],
+    "attached and forwarded file inputs are exposed from the frozen Turn evidence",
+  );
+  equal(singlePreviewTurn.artifactIds, [singlePromptGeneratedArtifactId], "the generated Artifact is linked to its Turn");
+  equal(singlePreviewReport.refusedAttempts.length, 1, "the refused second submission is retained evidence");
+  equal(singlePreviewReport.refusedAttempts[0]?.input, "A second Single prompt submission.", "the refusal keeps its input verbatim");
+  const singlePreviewEvents = await getSessionEvents(organizationId, singlePromptPreview.id);
+  const singlePreviewTurnEventSeqs = turnEventSeqsFromEvents(singlePreviewEvents);
+  const singlePreviewEntries = reportTranscriptEntries({
+    turns: singlePreviewTurn ? [singlePreviewTurn] : [],
+    verdicts: singlePreviewReport.guardrailVerdicts,
+    refusedAttempts: singlePreviewReport.refusedAttempts,
+    turnEventSeqs: singlePreviewTurnEventSeqs,
+  });
+  equal(
+    singlePreviewEntries.map((entry) => entry.kind),
+    ["turn", "refused"],
+    "the Single prompt Turn and its refused attempt render in Event order",
+  );
+  assert(
+    singlePreviewEntries[0]?.kind === "turn" &&
+      singlePreviewEntries[1]?.kind === "refused" &&
+      singlePreviewEntries[0].seq < singlePreviewEntries[1].seq,
+    "the Turn prompt is anchored before the refusal Event",
+  );
+  const singlePreviewView = await getSessionReportView(organizationId, singlePromptPreview.id, {
+    peerComparisonLoader: async () => {
+      throw new Error("An unscored Preview Run loads no peer comparison.");
+    },
+  });
+  assert(
+    (singlePreviewView.artifactUrls[singlePromptInputArtifactId] ?? "").includes(
+      `/api/artifacts/${singlePromptInputArtifactId}/download`,
+    ),
+    "the Session report view signs the Turn-input Artifact download",
+  );
+  assert(
+    (singlePreviewView.artifactUrls[singlePromptGeneratedArtifactId] ?? "").includes(
+      `/api/artifacts/${singlePromptGeneratedArtifactId}/download`,
+    ),
+    "the Session report view signs the generated Artifact download",
+  );
+
+  console.log("Single prompt report rendering: Scoring, Transcript and Event order (#411)");
+  {
+    const scoredHtml = renderToStaticMarkup(
+      createElement(SessionReport, {
+        report: oeReport,
+        artifactUrls: {},
+        assetUrls: {},
+        turnEventSeqs: {},
+      }),
+    );
+    const scoredText = renderedText(
+      createElement(SessionReport, {
+        report: oeReport,
+        artifactUrls: {},
+        assetUrls: {},
+        turnEventSeqs: {},
+      }),
+    );
+    assert(/id="report-tab-scoring"[^>]*aria-selected="true"/.test(scoredHtml), "a scored Single prompt opens on Scoring");
+    assert(scoredHtml.includes('id="report-tab-transcript"'), "a Single prompt report renders a Transcript tab");
+    assert(scoredHtml.includes('id="report-tab-session"'), "a Single prompt report renders Session details");
+    equal(scoredHtml.includes('id="report-tab-deliverable"'), false, "a Single prompt adds no Deliverable tab");
+    equal(scoredHtml.includes('id="report-tab-interrupted"'), false, "a Single prompt with no interruption adds no interrupted tab");
+    equal(scoredText.includes("Agent output"), false, "Single prompt Scoring no longer renders the Agent output panel");
+    assert(scoredText.includes("Weighted total") || scoredText.includes("Scoring"), "Single prompt Scoring keeps the score evidence");
+
+    const previewHtml = renderToStaticMarkup(
+      createElement(SessionReport, {
+        report: singlePreviewReport,
+        artifactUrls: {
+          [singlePromptInputArtifactId]: `/api/artifacts/${singlePromptInputArtifactId}/download?sig=input`,
+          [singlePromptGeneratedArtifactId]: `/api/artifacts/${singlePromptGeneratedArtifactId}/download?sig=generated`,
+        },
+        assetUrls: { [forwardedAssetId]: `/api/question-assets/${forwardedAssetId}/download?sig=material` },
+        turnEventSeqs: singlePreviewTurnEventSeqs,
+      }),
+    );
+    const previewText = renderedText(
+      createElement(SessionReport, {
+        report: singlePreviewReport,
+        artifactUrls: {
+          [singlePromptInputArtifactId]: `/api/artifacts/${singlePromptInputArtifactId}/download?sig=input`,
+          [singlePromptGeneratedArtifactId]: `/api/artifacts/${singlePromptGeneratedArtifactId}/download?sig=generated`,
+        },
+        assetUrls: { [forwardedAssetId]: `/api/question-assets/${forwardedAssetId}/download?sig=material` },
+        turnEventSeqs: singlePreviewTurnEventSeqs,
+      }),
+    );
+    assert(/id="report-tab-transcript"[^>]*aria-selected="true"/.test(previewHtml), "an unscored Single prompt opens on Transcript");
+    equal(previewHtml.includes('id="report-tab-scoring"'), false, "an unscored Single prompt renders no Scoring tab");
+    equal(previewHtml.includes('id="report-tab-deliverable"'), false, "a Single prompt Preview adds no Deliverable tab");
+    for (const expected of [
+      singlePromptPrompt,
+      "Single prompt preview reply 1.",
+      "Single prompt preview reply 2.",
+      "120 tok",
+      "122 tok",
+      "1.2s",
+      "1.5s",
+      "deepseek-flash",
+      "ATTACHED · invoice-lines.csv",
+      "MATERIAL · audit-pack.md",
+      "96 chars extracted",
+      "204 chars extracted",
+      "discrepancy-report.csv",
+      "A second Single prompt submission.",
+      "Message blocked",
+    ]) {
+      assert(previewText.includes(expected), `the Single prompt Transcript renders ${expected}`);
+    }
+    assert(
+      previewHtml.includes(`/api/artifacts/${singlePromptInputArtifactId}/download?sig=input`) &&
+        previewHtml.includes(`/api/artifacts/${singlePromptGeneratedArtifactId}/download?sig=generated`) &&
+        previewHtml.includes(`/api/question-assets/${forwardedAssetId}/download?sig=material`),
+      "the Transcript links signed file input and generated Artifact downloads",
+    );
+
+    const warnBefore: RecordedGuardrailVerdict = {
+      seq: 5,
+      rule: "session_token_cap",
+      outcome: "warn",
+      reason: "Earlier guardrail warning.",
+    };
+    const warnAfter: RecordedGuardrailVerdict = {
+      seq: 30,
+      rule: "session_token_cap",
+      outcome: "warn",
+      reason: "Later guardrail warning.",
+    };
+    const groupedBlock: RecordedGuardrailVerdict = {
+      seq: 19,
+      rule: "turn_cap",
+      outcome: "block",
+      reason: "This Question accepts 1 turn.",
+    };
+    const refusedAttempt: RefusedAttemptState = {
+      seq: 20,
+      input: "Refused prompt text.",
+      clientRequestId: null,
+      verdicts: [groupedBlock],
+      verdictSeqs: [19],
+    };
+    const interruptedAttempt: InterruptedAttemptState = {
+      seq: 15,
+      input: "Stopped prompt text.",
+      clientRequestId: null,
+      reason: "examinee_stopped",
+      elapsedMs: 1_500,
+    };
+    const orderedReport = {
+      ...singlePreviewReport,
+      guardrailVerdicts: [warnBefore, groupedBlock, warnAfter],
+      refusedAttempts: [refusedAttempt],
+      interruptedAttempts: [interruptedAttempt],
+    };
+    const orderedTurnEventSeqs = singlePreviewTurn
+      ? { [singlePreviewTurn.turnId]: 10 }
+      : {};
+    const orderedElement = createElement(SinglePromptTranscriptSection, {
+      report: orderedReport,
+      artifactUrls: {
+        [singlePromptInputArtifactId]: `/api/artifacts/${singlePromptInputArtifactId}/download?sig=input`,
+        [singlePromptGeneratedArtifactId]: `/api/artifacts/${singlePromptGeneratedArtifactId}/download?sig=generated`,
+      },
+      assetUrls: { [forwardedAssetId]: `/api/question-assets/${forwardedAssetId}/download?sig=material` },
+      turnEventSeqs: orderedTurnEventSeqs,
+    });
+    const orderedText = renderedText(orderedElement);
+    const markers = [
+      "Earlier guardrail warning.",
+      singlePromptPrompt,
+      "Single prompt preview reply 1.",
+      "Single prompt preview reply 2.",
+      "Stopped prompt text.",
+      "Refused prompt text.",
+      "Later guardrail warning.",
+    ];
+    const positions = markers.map((marker) => orderedText.indexOf(marker));
+    assert(
+      positions.every((position) => position >= 0) &&
+        positions.every((position, index) => index === 0 || (positions[index - 1] ?? 0) < position),
+      "guardrail warnings, the Turn, the interrupted attempt and the refusal render in Event order",
+    );
+    equal(
+      (orderedText.match(/Refused prompt text\./g) ?? []).length,
+      1,
+      "the refused prompt renders once with its grouped block verdict",
+    );
+    assert(
+      orderedText.includes("Interrupted attempt") &&
+        orderedText.includes("not counted toward the Attempt") &&
+        orderedText.includes("1.5s"),
+      "an interrupted attempt renders inline with its duration and not-counted marker",
+    );
+  }
+
+  console.log("Historical Single prompt records fall back to stored result evidence only (#411)");
+  {
+    const historicalRow = oeRows.find((row) => row.origin === "examinee" && row.attemptStatus === "scored");
+    if (!historicalRow) throw new Error("A seeded scored Single prompt Attempt is missing.");
+    const historicalReportBefore = await getSessionReport(organizationId, historicalRow.sessionId);
+    const storedPrompt = historicalReportBefore.result?.prompt ?? null;
+    const storedReply = historicalReportBefore.result?.agentOutput ?? null;
+    await getDb()
+      .delete(turns)
+      .where(and(eq(turns.organizationId, organizationId), eq(turns.sessionId, historicalRow.sessionId)));
+    const historicalReport = await getSessionReport(organizationId, historicalRow.sessionId);
+    const historicalTranscript = historicalReport.singlePromptTranscript;
+    assert(historicalTranscript !== null, "a historical Single prompt still exposes transcript evidence");
+    equal(historicalTranscript?.turns, [], "a historical record with no Turn row invents no Turn");
+    equal(historicalTranscript?.resultPrompt, storedPrompt, "the result-level prompt is kept as the stored fallback");
+    equal(historicalTranscript?.resultAgentOutput, storedReply, "the result-level Agent output is kept as the stored fallback");
+    const historicalElement = createElement(SinglePromptTranscriptSection, {
+      report: historicalReport,
+      artifactUrls: {},
+      assetUrls: {},
+    });
+    const historicalHtml = renderToStaticMarkup(historicalElement);
+    const historicalText = renderedText(historicalElement);
+    assert(historicalText.includes("Stored prompt"), "the fallback prompt is labelled as the stored result");
+    assert(historicalText.includes("Stored aggregate reply"), "the fallback reply is labelled as the stored aggregate reply");
+    if (storedPrompt) {
+      assert(
+        historicalText.includes(storedPrompt.replace(/\s+/g, " ").trim()),
+        "the stored result prompt renders verbatim",
+      );
+    }
+    equal(historicalHtml.includes("Agent · Run"), false, "no Agent run evidence is invented for a historical record");
+    equal(historicalText.includes(" tok"), false, "no token evidence is invented for a historical record");
+  }
+
+  console.log("A Single prompt record with no frozen Turn evidence shows the honest no-transcript note (#411)");
+  {
+    const noEvidenceClock = makeClock("2026-04-08T09:00:00.000Z");
+    const noEvidenceJobs: JudgeJobData[] = [];
+    const noEvidenceOptions = {
+      clock: noEvidenceClock.clock,
+      agentRunner: singlePromptAgentRunner,
+      judgeDispatcher: {
+        async enqueue(_tx, job) {
+          noEvidenceJobs.push(job);
+        },
+      } satisfies JudgeDispatcher,
+    };
+    const noEvidencePreview = await startSession(
+      organizationId,
+      { questionKey: financeQuestion.key, origin: "preview" },
+      noEvidenceOptions,
+    );
+    noEvidenceClock.advance(1_000);
+    await submitTurn(
+      organizationId,
+      noEvidencePreview.id,
+      { examineeInput: "Write a prompt that reports every invoice discrepancy in the required format." },
+      noEvidenceOptions,
+    );
+    noEvidenceClock.advance(1_000);
+    await finishSession(organizationId, noEvidencePreview.id, noEvidenceOptions);
+    await getDb()
+      .delete(turns)
+      .where(and(eq(turns.organizationId, organizationId), eq(turns.sessionId, noEvidencePreview.id)));
+    const noEvidenceReport = await getSessionReport(organizationId, noEvidencePreview.id);
+    assert(noEvidenceReport.singlePromptTranscript !== null, "the report model carries the empty transcript shape");
+    equal(noEvidenceReport.singlePromptTranscript?.turns, [], "no Turn evidence is claimed when none was stored");
+    equal(noEvidenceReport.singlePromptTranscript?.resultPrompt, null, "no result prompt is claimed when none was stored");
+    equal(noEvidenceReport.singlePromptTranscript?.resultAgentOutput, null, "no result reply is claimed when none was stored");
+    equal(noEvidenceReport.result, null, "the Preview stores no result fallback");
+    const noEvidenceHtml = renderToStaticMarkup(
+      createElement(SessionReport, {
+        report: noEvidenceReport,
+        artifactUrls: {},
+        assetUrls: {},
+        turnEventSeqs: {},
+      }),
+    );
+    assert(noEvidenceHtml.includes("No transcript evidence"), "the Single prompt Transcript prints the honest no-transcript note");
+    assert(/id="report-tab-transcript"[^>]*aria-selected="true"/.test(noEvidenceHtml), "an unscored record opens on its first available section");
+  }
+
+  console.log("Conversation report sections stay unchanged (#411)");
+  {
+    const conversationHtml = renderToStaticMarkup(
+      createElement(SessionReport, {
+        report: scoredConversationReport,
+        artifactUrls: {},
+        assetUrls: {},
+        turnEventSeqs: {},
+      }),
+    );
+    const expectedTabs = ["scoring", "transcript", "deliverable", "session"];
+    const tabIds = expectedTabs.map((id) => `id="report-tab-${id}"`);
+    assert(tabIds.every((tab) => conversationHtml.includes(tab)), "a Conversation keeps its Scoring, Transcript, Deliverable and Session details tabs");
+    assert(
+      tabIds.every((tab, index) => index === 0 || (conversationHtml.indexOf(tabIds[index - 1] ?? "") < conversationHtml.indexOf(tab))),
+      "a Conversation keeps its section order",
+    );
+    assert(/id="report-tab-scoring"[^>]*aria-selected="true"/.test(conversationHtml), "a scored Conversation still opens on Scoring");
+    equal(conversationHtml.includes('id="report-tab-interrupted"'), false, "a Conversation without interruptions keeps no interrupted tab");
+  }
 
   console.log("Read authorisation: own evidence for employees, Organization evidence for admins");
   const access = await getSessionAccess(organizationId, conversationAttempt.sessionId);

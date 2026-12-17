@@ -1,7 +1,7 @@
 /**
  * Employee home mapping and the four-label pass (#345; revised T-20261214-006
  * home + T-005 sizing; #365 / T-20261214-005 four learner labels and the
- * three-category learning journey).
+ * three-category Assessment journey).
  *
  * Pure checks over the presentation mapping the Employee home renders: the
  * simplified outstanding/completed row metadata, the Start / Resume / View
@@ -9,9 +9,10 @@
  * strip, the All Assessments tab targets and the next-work action. The approved
  * static figures carry no client-facing provenance label and the retired
  * "next steps" column is gone. The four learner labels replace every five-label
- * name in product copy, the learning journey's names and totals derive from the
- * ten-course catalogue, and the Admin Organisation overview uses the same four
- * bands. No database, browser or network.
+ * name in product copy, the Assessment journey's names and totals derive from
+ * the ten-course catalogue, and the Admin Organisation overview uses the same
+ * four bands. Key takeaways render the shared general prompting advice (#412).
+ * No database, browser or network.
  *
  * Run with: npm run test:employee-home
  */
@@ -19,10 +20,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
-  COURSE_CATEGORIES,
   COURSE_CATALOGUE,
   COURSE_LIBRARY_PATH,
-  courseCategoryCount,
 } from "../src/lib/classification-taxonomy";
 import {
   LEARNER_LABEL_BANDS,
@@ -485,7 +484,7 @@ function testStatusAndNextWork(): void {
 }
 
 function testStaticFigures(): void {
-  console.log("the course counters and course journey keep the approved static figures, unlabelled");
+  console.log("the course counters keep the approved static figures, unlabelled");
   const rendered = JSON.stringify({ LEARNING });
   assert(!/\bdemo\b/i.test(rendered), "no approved static figure says demo");
   equal(STANDING_BANDS.length, 4, "the standing ladder has four bands");
@@ -493,44 +492,15 @@ function testStaticFigures(): void {
   equal(LEARNING.coursesCompleted, 2, "Courses completed keeps the approved static figure 2");
   equal(LEARNING.coursesOutstanding, 2, "the Outstanding course counter keeps the approved static figure 2");
   equal(LEARNING.courseTotal, COURSE_CATALOGUE.length, "the course total derives from the ten-course catalogue");
-
-  console.log("the course journey is the three catalogue categories with approved static completion counts");
-  equal(
-    COURSE_CATEGORIES.map((category) => courseCategoryCount(category)),
-    [3, 5, 2],
-    "the catalogue totals are 3 / 5 / 2",
+  assert(!("journey" in LEARNING), "the removed course journey no longer carries a static figure");
+  const learningCard = fs.readFileSync(
+    path.join(process.cwd(), "src/components/employee-home/LearningProgressCard.tsx"),
+    "utf8",
   );
-  equal(
-    LEARNING.journey.map((item) => item.title),
-    [...COURSE_CATEGORIES],
-    "journey category names come from the catalogue in journey order",
-  );
-  for (const item of LEARNING.journey) {
-    equal(
-      item.total,
-      courseCategoryCount(item.title),
-      `${item.title} total derives from the catalogue (${item.total})`,
-    );
-    equal(
-      item.total,
-      COURSE_CATALOGUE.filter((course) => course.category === item.title).length,
-      `${item.title} total matches the catalogue entries`,
-    );
-    equal(
-      item.percent,
-      Math.round((item.done / item.total) * 1000) / 10,
-      `${item.title} bar percentage follows its done/total`,
-    );
-  }
-  equal(
-    LEARNING.journey.map((item) => ({ title: item.title, done: item.done, total: item.total })),
-    [
-      { title: "Foundational AI Skills", done: 1, total: 3 },
-      { title: "Using AI Skills", done: 1, total: 5 },
-      { title: "Building AI Skills", done: 0, total: 2 },
-    ],
-    "the approved journey counts are 1 of 3, 1 of 5 and 0 of 2",
-  );
+  assert(!learningCard.includes(">Your course journey<"), "Learning progress no longer renders Your course journey");
+  assert(!learningCard.includes("LEARNING.journey"), "Learning progress no longer reads the removed journey data");
+  assert(learningCard.includes("Your assessment journey"), "Learning progress keeps Your assessment journey");
+  assert(learningCard.includes('label: "Courses completed"'), "Learning progress keeps the Courses completed stat");
 }
 
 function testDashboardModel(): void {
@@ -568,8 +538,13 @@ function testDashboardModel(): void {
       attemptNumber: 1,
       completedAt: "2026-11-10T10:00:00.000Z",
       fields: [
-        { key: "a", label: "Checks output", dimension: "output", score: 100, overview: "The reply cites the source.", tip: null },
-        { key: "b", label: "Marks gaps", dimension: "output", score: 0, overview: null, tip: "Say what is missing." },
+        { key: "prompt_context", label: "Context", dimension: "prompt", score: 100, overview: "The reply cites the source.", tip: null },
+        { key: "conv_context_sufficiency", label: "Context Sufficiency", dimension: "prompt", score: 100, overview: "Duplicate advice.", tip: null },
+        { key: "custom_checks_output", label: "Checks output", dimension: "output", score: 100, overview: null, tip: null, behaviour: "AI output validation" },
+        { key: "prompt_role", label: "Role", dimension: "prompt", score: 100, overview: null, tip: null },
+        { key: "prompt_output_format", label: "Output Format", dimension: "prompt", score: 0, overview: null, tip: "State the format up front." },
+        { key: "del_no_pii", label: "Contains no personal data", dimension: "output", score: 0, overview: "Personal details appeared.", tip: "Keep personal data out." },
+        { key: "custom_unknown", label: "Unknown", dimension: "output", score: 0, overview: null, tip: null },
       ],
     },
     {
@@ -578,8 +553,8 @@ function testDashboardModel(): void {
       attemptNumber: 1,
       completedAt: "2026-11-01T10:00:00.000Z",
       fields: [
-        { key: "c", label: "Older field", dimension: "output", score: 100, overview: "Older wording.", tip: null },
-        { key: "d", label: "Older gap", dimension: "output", score: 0, overview: "Older gap wording.", tip: null },
+        { key: "prompt_task", label: "Older field", dimension: "output", score: 100, overview: "Older wording.", tip: null },
+        { key: "prompt_role", label: "Older gap", dimension: "output", score: 0, overview: "Older gap wording.", tip: null },
       ],
     },
   ];
@@ -617,11 +592,108 @@ function testDashboardModel(): void {
     ],
     "only completed Assessment types appear, with real peer averages",
   );
-  equal(model.takeaways.strengths.length, 1, "up to two strengths from stored overview wording");
-  equal(model.takeaways.improvements.length, 1, "up to two improvements from stored tip wording");
-  equal(model.takeaways.strengths[0]?.text, "The reply cites the source.", "the strength uses the stored overview");
-  equal(model.takeaways.improvements[0]?.text, "Say what is missing.", "the improvement uses the stored general tip");
+  equal(model.takeaways.strengths.length, 2, "Key takeaways caps strengths at two");
+  equal(model.takeaways.improvements.length, 2, "Key takeaways caps improvements at two");
+  equal(
+    model.takeaways.strengths.map((item) => item.text),
+    [
+      "You included the context in your prompts.",
+      "You checked the AI output before relying on it.",
+    ],
+    "strengths use the shared catalogue strength wording, de-duplicated by advice, with the behaviour fallback for a custom field",
+  );
+  equal(
+    model.takeaways.improvements.map((item) => item.text),
+    [
+      "Specify the output format in your prompts.",
+      "Tell the AI what to keep confidential.",
+    ],
+    "improvements use the shared catalogue improvement wording and cap at two",
+  );
+  for (const item of [...model.takeaways.strengths, ...model.takeaways.improvements]) {
+    equal(Object.keys(item).join(","), "text", "a takeaway payload item carries only rendered wording");
+    assert(!item.text.includes("—"), "takeaway advice has no em-dash");
+  }
+  const takeawayText = JSON.stringify(model.takeaways);
+  for (const leaked of [
+    "The reply cites the source.",
+    "State the format up front.",
+    "Personal details appeared.",
+    "Keep personal data out.",
+    "Checks output",
+    "Context",
+    "prompt_context",
+    "conv_context_sufficiency",
+  ]) {
+    assert(!takeawayText.includes(leaked), `Key takeaways does not leak ${leaked}`);
+  }
   equal(model.takeaways.sourceAssessmentName, "Vendor spend audit", "the latest feedback-bearing Attempt supplies the takeaways");
+
+  console.log("Key takeaways fall back safely and skip Attempts with no scored field outcomes");
+  const fallback = computeEmployeeDashboard({
+    employee: employees[0]!,
+    employees,
+    delivered,
+    completed,
+    feedbackAttempts: [
+      {
+        assessmentId: 3,
+        assessmentName: "Historical no-commentary Attempt",
+        attemptNumber: 1,
+        completedAt: "2026-11-20T10:00:00.000Z",
+        fields: [
+          { key: "custom_positive", label: "Custom positive", dimension: "output", score: 100, overview: null, tip: null },
+          { key: "custom_gap", label: "Custom gap", dimension: "output", score: 0, overview: null, tip: null },
+        ],
+      },
+    ],
+  });
+  equal(fallback.takeaways.strengths[0]?.text, "You applied clear prompting practice.", "an unclassified custom field uses the safe general strength fallback");
+  equal(fallback.takeaways.improvements[0]?.text, "Apply clear prompting practice.", "an unclassified custom field uses the safe general improvement fallback");
+  equal(fallback.takeaways.sourceAssessmentName, "Historical no-commentary Attempt", "scored field outcomes with no stored commentary still produce takeaways");
+
+  const emptyOutcomes = computeEmployeeDashboard({
+    employee: employees[0]!,
+    employees,
+    delivered,
+    completed,
+    feedbackAttempts: [
+      {
+        assessmentId: 4,
+        assessmentName: "Newest unscored Attempt",
+        attemptNumber: 1,
+        completedAt: "2026-12-01T10:00:00.000Z",
+        fields: [{ key: "prompt_context", label: "Context", dimension: "prompt", score: null, overview: null, tip: null }],
+      },
+      {
+        assessmentId: 1,
+        assessmentName: "Older scored Attempt",
+        attemptNumber: 1,
+        completedAt: "2026-11-01T10:00:00.000Z",
+        fields: [{ key: "prompt_context", label: "Context", dimension: "prompt", score: 100, overview: null, tip: null }],
+      },
+    ],
+  });
+  equal(emptyOutcomes.takeaways.sourceAssessmentName, "Older scored Attempt", "an Attempt with no scored field outcomes is skipped for the latest feedback-bearing Attempt");
+  equal(emptyOutcomes.takeaways.strengths[0]?.text, "You included the context in your prompts.", "the older scored Attempt still yields general advice");
+
+  const noScored = computeEmployeeDashboard({
+    employee: employees[0]!,
+    employees,
+    delivered,
+    completed,
+    feedbackAttempts: [
+      {
+        assessmentId: 4,
+        assessmentName: "Unscored Attempt",
+        attemptNumber: 1,
+        completedAt: "2026-12-01T10:00:00.000Z",
+        fields: [{ key: "prompt_context", label: "Context", dimension: "prompt", score: null, overview: null, tip: null }],
+      },
+    ],
+  });
+  equal(noScored.takeaways.strengths.length + noScored.takeaways.improvements.length, 0, "an Attempt with no scored field outcomes keeps the honest empty state");
+  equal(noScored.takeaways.sourceAssessmentName, null, "no summary source is claimed without feedback");
 
   console.log("a completed Assessment remains in the aggregate even after a later audience change");
   const historical = computeEmployeeDashboard({

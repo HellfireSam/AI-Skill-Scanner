@@ -9,7 +9,7 @@
  * (#359) and the server-rendered report share one shape.
  */
 
-import type { EvaluationResult, MaterialItem, QuestionAssetRecord, QuestionType } from "../types";
+import type { EvaluationResult, MaterialItem, QuestionAssetRecord, QuestionType, TokenUsage } from "../types";
 import type {
   ConversationEvidence,
   InterruptedAttemptState,
@@ -21,11 +21,13 @@ import type {
   SessionOrigin,
   SessionState,
   SessionStatus,
+  TurnInputEvidence,
+  TurnSnapshot,
 } from "./types";
 import { decodeGuardrailVerdict, guardrailVerdictsFromEvents } from "./conversation";
 import { refusedAttemptsFromEvents } from "./refused-attempts";
 import { interruptedAttemptsFromEvents } from "./interrupted-attempts";
-import { parseSkillInvocations, parseTurnInputs } from "./turn-evidence";
+import { decodeAgentRuns, decodeTurnInputs, parseSkillInvocations, parseTurnInputs } from "./turn-evidence";
 
 export interface ReportExaminee {
   id: number;
@@ -50,10 +52,54 @@ export interface DeliveredMaterialImageEvidence {
   downloadUrl: string | null;
 }
 
+/** One recorded Agent Under Test run of a Single prompt Turn (#411). */
+export interface SinglePromptAgentRunEvidence {
+  /** The zero-based Repeat Count run index recorded by the engine. */
+  run: number;
+  agentOutput: string;
+  /** The run's recorded token usage; null when none was stored (never invented). */
+  tokens: TokenUsage | null;
+  /** The run's recorded Agent latency in milliseconds; null when not stored. */
+  latencyMs: number | null;
+  /** The model that produced the run; null when not stored. */
+  modelId: string | null;
+}
+
+/** One recorded Single prompt Turn's transcript evidence (#411). */
+export interface SinglePromptTranscriptTurn {
+  turnId: number;
+  examineeInput: string | null;
+  /** Every recorded Agent Under Test run, in run order; empty when per-run evidence is unavailable. */
+  runs: SinglePromptAgentRunEvidence[];
+  /** The stored aggregate reply shown only when per-run evidence is unavailable (never invented). */
+  aggregatedReply: string | null;
+  /** File inputs attached or forwarded on the Turn (ADR-0031). */
+  inputs: TurnInputEvidence[];
+  /** Agent-generated Artifacts produced on this Turn. */
+  artifactIds: number[];
+}
+
+/**
+ * Frozen transcript evidence for a Single prompt Session (#411). It is derived
+ * from the Session's raw Turn rows and stored result; it never fabricates a
+ * Conversation evidence record or run/token/latency/model evidence.
+ */
+export interface SinglePromptTranscript {
+  /** The recorded Turn evidence, in Turn order; empty when no Turn row was kept. */
+  turns: SinglePromptTranscriptTurn[];
+  /** The result-level prompt, used only when no Turn row was stored (historical fallback). */
+  resultPrompt: string | null;
+  /** The result-level Agent output, used only when no Turn row was stored (historical fallback). */
+  resultAgentOutput: string | null;
+  /** Generated Artifacts not linked to a recorded Turn (historical fallback). */
+  artifactIds: number[];
+}
+
 /**
  * Everything the Session report prints for one stored Session:
  * - provenance shared by every Question Type;
  * - the frozen Conversation evidence or the scored EvaluationResult;
+ * - the Single prompt transcript evidence (never a fabricated Conversation record);
  * - the Session's Artifacts (Submission attachments in the pilot);
  * - the guardrail verdicts, which are also part of the Conversation contract.
  */
@@ -105,6 +151,8 @@ export interface SessionReport {
   attempt: SessionAttemptState | null;
   result: EvaluationResult | null;
   conversation: ConversationEvidence | null;
+  /** Single prompt transcript evidence (#411); null for every other Question Type. */
+  singlePromptTranscript: SinglePromptTranscript | null;
   artifacts: SessionArtifactState[];
   guardrailVerdicts: RecordedGuardrailVerdict[];
   /** Turn inputs refused before recording, in Event order (#112). */
@@ -203,6 +251,87 @@ export function decodeConversationEvidence(json: string | null | undefined): Con
   };
 }
 
+function tokenUsageOrNull(value: unknown): TokenUsage | null {
+  if (!isRecord(value)) return null;
+  const total = value.total;
+  if (typeof total !== "number" || !Number.isFinite(total)) return null;
+  return {
+    input: typeof value.input === "number" && Number.isFinite(value.input) ? value.input : 0,
+    output: typeof value.output === "number" && Number.isFinite(value.output) ? value.output : 0,
+    total,
+  };
+}
+
+/** Decodes a Single prompt Turn's recorded runs, degrading malformed data to no evidence. */
+function singlePromptRuns(turn: TurnSnapshot): SinglePromptAgentRunEvidence[] {
+  const decoded: unknown = decodeAgentRuns(turn);
+  if (!Array.isArray(decoded)) return [];
+  return decoded
+    .flatMap((entry, index) => {
+      if (!isRecord(entry)) return [];
+      const run = typeof entry.run === "number" && Number.isFinite(entry.run) ? entry.run : index;
+      return [
+        {
+          run,
+          agentOutput: typeof entry.agentOutput === "string" ? entry.agentOutput : "",
+          tokens: tokenUsageOrNull(entry.tokens),
+          latencyMs:
+            typeof entry.agentDurationMs === "number" && Number.isFinite(entry.agentDurationMs)
+              ? entry.agentDurationMs
+              : null,
+          modelId: typeof entry.model === "string" && entry.model.length > 0 ? entry.model : null,
+        },
+      ];
+    })
+    .sort((left, right) => left.run - right.run);
+}
+
+/**
+ * Builds the Single prompt transcript from the frozen Turn rows and the stored
+ * result (#411). A Turn with per-run evidence prints every run; a Turn without it
+ * falls back to its stored reply (or the result-level reply) and invents no run,
+ * token, latency or model evidence. A historical Session with no Turn row keeps
+ * its result-level prompt/output as the fallback; a record that stored neither
+ * yields no turns and no fallback so the report prints the honest no-transcript note.
+ */
+export function buildSinglePromptTranscript(args: {
+  turns: readonly TurnSnapshot[];
+  result: EvaluationResult | null;
+  artifacts: readonly SessionArtifactState[];
+}): SinglePromptTranscript {
+  const orderedTurns = [...args.turns].sort((left, right) => left.seq - right.seq);
+  const turnIds = new Set(orderedTurns.map((turn) => turn.id));
+  const generatedByTurn = new Map<number, number[]>();
+  const unlinkedArtifactIds: number[] = [];
+  for (const artifact of args.artifacts) {
+    if (artifact.kind !== "generated") continue;
+    if (artifact.turnId !== null && turnIds.has(artifact.turnId)) {
+      const list = generatedByTurn.get(artifact.turnId) ?? [];
+      list.push(artifact.id);
+      generatedByTurn.set(artifact.turnId, list);
+    } else {
+      unlinkedArtifactIds.push(artifact.id);
+    }
+  }
+  const turns: SinglePromptTranscriptTurn[] = orderedTurns.map((turn) => {
+    const runs = singlePromptRuns(turn);
+    return {
+      turnId: turn.id,
+      examineeInput: turn.examineeInput,
+      runs,
+      aggregatedReply: runs.length > 0 ? null : (turn.agentOutput ?? args.result?.agentOutput ?? null),
+      inputs: decodeTurnInputs(turn.inputsJson),
+      artifactIds: generatedByTurn.get(turn.id) ?? [],
+    };
+  });
+  return {
+    turns,
+    resultPrompt: turns.length > 0 ? null : (args.result?.prompt ?? null),
+    resultAgentOutput: turns.length > 0 ? null : (args.result?.agentOutput ?? null),
+    artifactIds: unlinkedArtifactIds,
+  };
+}
+
 /**
  * Assembles the report's view model from the Session read model, its Event log and
  * the Attempt's frozen conversation evidence (or a derived Preview equivalent).
@@ -214,6 +343,8 @@ export function buildSessionReport(args: {
   employee: ReportExaminee | null;
   /** Decoded once by the loader: frozen Attempt evidence or the Preview derivation. */
   conversation: ConversationEvidence | null;
+  /** The raw projected Turn rows (runsJson/inputsJson), for Single prompt transcript evidence (#411). */
+  turns?: TurnSnapshot[];
   /** The pinned configuration version's Materials, resolved by the loader. */
   materials?: MaterialItem[];
   materialAssets?: QuestionAssetRecord[];
@@ -259,6 +390,14 @@ export function buildSessionReport(args: {
     attempt: session.attempt,
     result: session.result,
     conversation,
+    singlePromptTranscript:
+      session.questionType === "open_ended"
+        ? buildSinglePromptTranscript({
+            turns: args.turns ?? [],
+            result: session.result,
+            artifacts: session.artifacts,
+          })
+        : null,
     artifacts: session.artifacts,
     guardrailVerdicts: guardrailVerdictsFromEvents(events),
     refusedAttempts: refusedAttemptsFromEvents(events),

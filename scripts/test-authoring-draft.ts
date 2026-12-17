@@ -41,6 +41,8 @@ import {
   removeEditableField,
   updateEditableTurn,
   addEditableTurn,
+  addEditablePromptAttachment,
+  removeEditablePromptAttachment,
   type NewQuestionDraftDefaults,
   type QuestionDraft,
   type QuestionDraftQuestionSource,
@@ -500,6 +502,98 @@ suite("authoring-draft", async () => {
       assert(
         payloadFields.every((field) => !("sourceRef" in field)),
         "no Prompting row saves the retired source reference",
+      );
+    }
+  }
+
+  console.log("Single prompt Reference prompt attachments and Forwardable authoring (#408/#410)");
+  {
+    const promptFileMaterial: MaterialItem = {
+      id: "pricing-notes",
+      kind: "file",
+      title: "Pricing notes",
+      assetId: 7,
+      disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: false, forwardable: true },
+    };
+    const singlePromptConfig: QuestionConfigurationDocument = {
+      ...(defaultQuestionConfiguration({ type: "open_ended", defaultModel: fallbackModel }) ?? baseConfig),
+      referencePrompt: "Summarise the brief.",
+      materials: [promptFileMaterial],
+      referencePromptAttachments: [
+        { id: "upload:21", source: "upload", assetId: 21 },
+        { id: "material:pricing-notes", source: "material", materialItemId: "pricing-notes" },
+      ],
+    };
+    const singlePromptSource: QuestionDraftQuestionSource = {
+      ...questionSource,
+      type: "open_ended",
+      configuration: singlePromptConfig,
+      materials: [promptFileMaterial],
+      fields: [conversationField],
+    };
+    let singlePromptDraft = questionDraftFromQuestion(singlePromptSource, { approvedModels });
+    equal(singlePromptDraft.type, "open_ended", "the Single prompt draft loads its type");
+    equal(
+      singlePromptDraft.referencePromptAttachments.map((attachment) => attachment.id).join(","),
+      "upload:21,material:pricing-notes",
+      "the draft loads the stored Reference prompt attachments in order",
+    );
+    equal(
+      singlePromptDraft.materialItems[0]?.disclosure.forwardable,
+      true,
+      "the draft loads a Single prompt Material's Forwardable permission (#408)",
+    );
+    const beforeAttachmentEdit = questionDraftSignature(singlePromptDraft);
+    singlePromptDraft = addEditablePromptAttachment(singlePromptDraft, {
+      id: "upload:22",
+      source: "upload",
+      assetId: 22,
+    });
+    assert(
+      questionDraftSignature(singlePromptDraft) !== beforeAttachmentEdit,
+      "adding a Reference prompt attachment dirties the draft signature",
+    );
+    singlePromptDraft = removeEditablePromptAttachment(singlePromptDraft, "upload:22");
+    const savedPrompt = questionDraftSavePayload(singlePromptDraft, {
+      approvedModels,
+      taskScope: singlePromptSource.taskScope,
+      storedConfiguration: singlePromptSource.configuration,
+      archived: false,
+    });
+    assert(savedPrompt.ok, `a Single prompt draft with Reference prompt attachments builds a save payload (${savedPrompt.ok ? "" : savedPrompt.error})`);
+    if (savedPrompt.ok && savedPrompt.payload.configuration !== null) {
+      equal(
+        savedPrompt.payload.configuration.referencePromptAttachments?.map((attachment) => attachment.id).join(","),
+        "upload:21,material:pricing-notes",
+        "the save payload carries the Reference prompt attachments",
+      );
+      equal(
+        savedPrompt.payload.configuration.materials[0]?.disclosure.forwardable,
+        true,
+        "the save payload carries the Single prompt Material's Forwardable permission (#408)",
+      );
+    }
+    const promptOnlyDraft = questionDraftFromQuestion(
+      {
+        ...singlePromptSource,
+        configuration: {
+          ...singlePromptConfig,
+          referencePromptAttachments: undefined,
+        },
+      },
+      { approvedModels },
+    );
+    const promptOnlySave = questionDraftSavePayload(promptOnlyDraft, {
+      approvedModels,
+      taskScope: singlePromptSource.taskScope,
+      storedConfiguration: singlePromptConfig,
+      archived: false,
+    });
+    assert(promptOnlySave.ok, "a text-only Reference prompt draft saves");
+    if (promptOnlySave.ok && promptOnlySave.payload.configuration !== null) {
+      assert(
+        promptOnlySave.payload.configuration.referencePromptAttachments === undefined,
+        "a text-only Reference prompt omits the attachments field",
       );
     }
   }

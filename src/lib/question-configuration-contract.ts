@@ -827,6 +827,14 @@ export function normaliseQuestionConfiguration(
       if (typeof raw.referencePrompt !== "string") throw new Error("Reference prompt must be text.");
       referencePrompt = raw.referencePrompt;
     }
+    // Reference prompt attachments (#410): reference-only, validated
+    // structurally here and gated on save/Ready/replay. Absent or empty is
+    // omitted so a text-only Reference prompt keeps its exact document/hash.
+    const referencePromptAttachments = normaliseReferenceAttachments(
+      raw.referencePromptAttachments,
+      materials,
+      "Reference prompt",
+    );
     const testCases =
       referencePrompt === undefined
         ? normaliseTestCases(raw.testCases)
@@ -850,6 +858,7 @@ export function normaliseQuestionConfiguration(
         egress: normaliseEgressPolicy(raw.egress, context.type),
         materials,
         ...(referencePrompt === undefined ? {} : { referencePrompt }),
+        ...(referencePromptAttachments.length > 0 ? { referencePromptAttachments } : {}),
         testCases,
         referenceConversation: null,
         fileCreation,
@@ -896,6 +905,16 @@ export function canonicalConfigurationDocument(
     // The authored Reference prompt participates in the fingerprint (T-20261214-001);
     // a legacy document without it hashes exactly as before.
     ...(configuration.referencePrompt === undefined ? {} : { referencePrompt: configuration.referencePrompt }),
+    // Reference prompt attachments (#410) enter the fingerprint/material hash only
+    // when present, so a text-only Reference prompt hashes exactly as before.
+    ...((configuration.referencePromptAttachments?.length ?? 0) > 0
+      ? {
+          referencePromptAttachments: canonicalReferenceAttachments(
+            configuration.referencePromptAttachments,
+            assetHashes,
+          ),
+        }
+      : {}),
     testCases: configuration.testCases.map((testCase) => ({
       id: testCase.id,
       label: testCase.label,

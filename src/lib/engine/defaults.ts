@@ -2,6 +2,7 @@
 
 import { runHarnessAgent } from "../harness";
 import { conversationTemplateValues } from "../material-items";
+import { singlePromptAgentInput } from "./turn-inputs";
 import type { AgentRunner, ConversationAgentRunner } from "./ports";
 
 /**
@@ -19,10 +20,15 @@ export const defaultAgentRunner: AgentRunner = (args) => {
     args.question.materials,
     args.question.materialAssets,
   );
+  // Forwarded Materials (#409) ride alongside the Question's existing agent
+  // input: a plain string for documents, provider content parts when the Turn
+  // carries an image. A Turn with no forwarded input keeps `testCase.input`
+  // untouched so recorded fixtures replay byte-identically.
+  const testCaseInput = singlePromptAgentInput(args.testCase.input, args.turnInputs);
   return runHarnessAgent({
     harness: args.material.harness,
     examineePrompt: args.prompt,
-    testCaseInput: args.testCase.input,
+    testCaseInput,
     templateVariables,
     sessionTokenLimit: args.sessionTokenLimit,
     sessionTokensUsed: args.sessionTokensUsed,

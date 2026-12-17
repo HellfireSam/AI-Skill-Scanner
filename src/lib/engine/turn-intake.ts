@@ -288,8 +288,16 @@ export async function intakeTurn(request: TurnIntakeRequest): Promise<TurnIntake
   const forwardedMaterialIds = Array.isArray(input.forwardedMaterialIds) ? input.forwardedMaterialIds : [];
   let turnInputPlan: TurnInputPlan | null = null;
   if (attachmentIds.length > 0 || forwardedMaterialIds.length > 0) {
-    if (question.type !== "conversation") {
+    // Conversation accepts uploaded Artifacts and forwarded Materials. A Single
+    // prompt accepts only forwarded authored Materials (#409): it has no Files In
+    // / Images In capability to author an upload, while forwarding is governed by
+    // Forwardable plus the shown/clean/deployment gates (and vision for images).
+    // Answer-key Question types accept no file inputs at all.
+    if (question.type !== "conversation" && question.type !== "open_ended") {
       throw new SessionEngineError("INVALID_INPUT", "Only Conversation Turns accept file inputs.");
+    }
+    if (question.type === "open_ended" && attachmentIds.length > 0) {
+      throw new SessionEngineError("INVALID_INPUT", "Only Conversation Turns accept uploaded file inputs.");
     }
     const sessionArtifacts = (await listArtifacts(db, organizationId, sessionId)).map(artifactRowToSnapshot);
     turnInputPlan = await planTurnInputs({

@@ -9,6 +9,12 @@ import {
   materialIdentifierContext,
 } from "./material-items";
 import { hasImageInAgentContext } from "./material-images";
+import { isFileCapabilitiesEnabled } from "./feature-flags";
+import {
+  configurationReferenceAttachments,
+  hasImageReferencePromptAttachment,
+  referenceAttachmentCapabilityError,
+} from "./reference-attachments";
 import { answerKeyReadinessError } from "./answer-key-readiness";
 import { skillWhitelistError } from "./skills/registry";
 import {
@@ -55,6 +61,9 @@ function modelCapabilityGate(
       // Delivering an in-context image Material needs a vision-capable Model even
       // when the Images In Capability is off (ticket #44).
       hasImageInAgentContext(question.materials, question.materialAssets),
+      // A Single prompt whose Reference prompt carries an image attachment also
+      // needs vision even though it authors no Images In capability (#410).
+      hasImageReferencePromptAttachment(question.configuration, question.materials, question.materialAssets),
     );
     return gap === null ? { ok: true } : { ok: false, reason: gap };
   } catch (error) {
@@ -191,6 +200,38 @@ export function previewMaterialValid(question: QuestionRecord): { ok: boolean; r
   return { ok: gate.ok, reason: gate.reason };
 }
 
+/**
+ * Single prompt Reference prompt attachments (#410): Ready enforces the same
+ * eligibility and per-Turn limit the save path enforces, so a direct write,
+ * import or rollback cannot leave a Ready Question whose Reference prompt
+ * attachment is ineligible. Images need a vision-capable Model, which the
+ * material gate's model capability check already covers. This sits in the Ready
+ * check rather than the material gate so a Validation run still replays and
+ * records the readable attachment failure as its case error.
+ */
+function openEndedReferenceAttachmentGateError(
+  question: QuestionRecord,
+  material: DeveloperMaterial,
+): string | null {
+  if (question.type !== "open_ended" || !question.configuration) return null;
+  const attachments = configurationReferenceAttachments(question.configuration);
+  if (attachments.length === 0) return null;
+  if (!isFileCapabilitiesEnabled()) {
+    return "File Material Items are disabled for this deployment (FILE_CAPABILITIES_ENABLED).";
+  }
+  const maxFiles = question.configuration.harness.limits.maxFilesPerTurn;
+  if (attachments.length > maxFiles) {
+    return `A Reference prompt can carry at most ${maxFiles} file${maxFiles === 1 ? "" : "s"}.`;
+  }
+  return referenceAttachmentCapabilityError({
+    attachments,
+    capabilities: question.capabilities,
+    materialItems: question.configuration.materials,
+    assets: question.materialAssets,
+    requireFileCapabilities: false,
+  });
+}
+
 export function checkReadiness(question: QuestionRecord, validation: ValidationRecord | null): Readiness {
   if (question.archived) {
     return {
@@ -236,6 +277,10 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
     return { status: "not_ready", reason: gate.reason, material: gate.material, validation };
   }
   const material = gate.material;
+  const referenceAttachmentError = openEndedReferenceAttachmentGateError(question, material);
+  if (referenceAttachmentError !== null) {
+    return { status: "not_ready", reason: referenceAttachmentError, material, validation };
+  }
   if (!validation) {
     return {
       status: "not_ready",

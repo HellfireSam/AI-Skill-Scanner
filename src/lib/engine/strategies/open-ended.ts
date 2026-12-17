@@ -44,6 +44,7 @@ export const openEndedStrategy: QuestionStrategy = {
     tools,
     executeTool,
     maxSteps,
+    turnInputs,
   }) {
     if (!material) {
       throw new SessionEngineError("NOT_READY", "Single prompt requires a Harness Profile.");
@@ -59,6 +60,15 @@ export const openEndedStrategy: QuestionStrategy = {
     const runs: AgentRunEvidence[] = [];
     const recordedToolCalls: RecordedToolCall[] = [];
     let toolSteps = 0;
+    // Forwarded Materials (#409) are sent on every Repeat Count run alongside
+    // the Question's existing agent input, never inside the examinee's prompt.
+    // No forwarded input means the argument is omitted and the request is
+    // byte-identical to before.
+    const forwardedInputs =
+      turnInputs !== undefined &&
+      (turnInputs.textBlocks.length > 0 || turnInputs.imageParts.length > 0)
+        ? turnInputs
+        : undefined;
     // One Turn may make Repeat Count model calls; every call is bounded by the
     // Session token limit and what the earlier calls in this Session really spent.
     const sessionTokensUsed = totalSessionTokens(turns).total;
@@ -73,6 +83,7 @@ export const openEndedStrategy: QuestionStrategy = {
           run,
           sessionTokenLimit: material.harness.limits.maxSessionTokens,
           sessionTokensUsed: sessionTokensUsed + runTokensUsed,
+          ...(forwardedInputs !== undefined ? { turnInputs: forwardedInputs } : {}),
           ...(tools && tools.length > 0 ? { tools } : {}),
           ...(executeTool ? { executeTool } : {}),
           ...(maxSteps !== undefined ? { maxSteps } : {}),
@@ -107,6 +118,9 @@ export const openEndedStrategy: QuestionStrategy = {
       runs,
       ...(recordedToolCalls.length > 0 ? { toolCalls: recordedToolCalls } : {}),
       ...(recordedToolCalls.length > 0 ? { steps: toolSteps } : {}),
+      // Turn evidence records the forwarded inputs so the admin Single prompt
+      // Session transcript can display them (#409).
+      ...(turnInputs && turnInputs.inputs.length > 0 ? { inputs: turnInputs.inputs } : {}),
     };
   },
   async finalize(context) {

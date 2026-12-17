@@ -97,8 +97,10 @@ export function extractionProvenance(
 
 /**
  * Validates, scans, extracts, stores and records one Material file for a Question.
- * The Asset is immutable; an identical upload reuses the existing content-addressed
- * row instead of recording a duplicate.
+ * The Asset is immutable; an identical upload (same bytes and file name) reuses the
+ * existing row instead of recording a duplicate. #407: the same bytes under a
+ * different file name records a distinct immutable Asset carrying the new name,
+ * sharing the content-addressed storage object.
  */
 export async function uploadQuestionAsset(
   organizationId: number,
