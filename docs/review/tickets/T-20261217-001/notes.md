@@ -264,4 +264,17 @@ to **162.6px** each. The 142px dial and the 150px "Above 47% of peers" line stil
 column. No other layout, data, type or row-height change; 1440×900 and 1920×1080 remain single
 screen and shorter canvases still scroll.
 
+
+## Revision round 6 — Start / Resume buttons (2026-12-17)
+
+**R6-1 — Start and Resume slightly smaller and orange.** The Upcoming Assessments row actions
+change from 32px tall / 15px type / 14px side padding (white with a grey border) to **28px tall,
+13.5px type, 11px side padding, an 11px play icon and an 8px radius**. They are filled orange
+(`var(--rf-orange)`, #fd5108) with ink text and icon, matching the product `.btn-primary`
+treatment; hover flips to ink background with white text. At 1440 the Resume button is 95×28 and
+Start is 75×28 (from ~102×32 and ~83×32). The completed-row View report style is unchanged and no
+longer appears in this card. Row heights, title wrapping and the rest of the layout are unchanged;
+1440×900 and 1920×1080 remain single screen and shorter canvases scroll. If you wanted an orange
+outline/text rather than an orange fill, it is a one-rule change.
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.

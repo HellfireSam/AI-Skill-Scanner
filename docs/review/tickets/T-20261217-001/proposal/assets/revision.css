@@ -188,8 +188,27 @@
   flex: 0 0 auto;
   padding: calc(var(--vs) * 2px) 0;
 }
+/* 24 — Start / Resume: slightly smaller, orange primary treatment (product
+   .btn-primary: orange fill with ink text and icon; ink hover) */
 .rev-grid .Dashboard_start__JiT5o {
-  height: calc(var(--vs) * 32px);
+  height: calc(var(--vs) * 28px);
+  padding: 0 calc(var(--ts) * 11px);
+  gap: calc(var(--ts) * 5px);
+  border-radius: 8px;
+  border-color: var(--rf-orange);
+  background: var(--rf-orange);
+  color: var(--fc-ink);
+  font-size: calc(var(--fs-body) * 0.9);
+}
+.rev-grid .Dashboard_start__JiT5o:hover {
+  border-color: var(--fc-ink);
+  background: var(--fc-ink);
+  color: #fff;
+}
+.rev-grid .Dashboard_start__JiT5o svg {
+  width: calc(var(--ts) * 11px);
+  height: calc(var(--ts) * 11px);
+  color: currentColor;
 }
 /* full upcoming titles wrap inside the card rather than truncating (the
    shipped card relied on the meta line for the ellipsis treatment) */
