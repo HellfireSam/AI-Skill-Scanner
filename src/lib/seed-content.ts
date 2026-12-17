@@ -789,12 +789,26 @@ When the final reply is the note you want, use **Submit for evaluation** to fini
     functionSlug: "business",
     title: "Meeting notes to action list",
     type: "conversation",
-    timeLimitSeconds: 1500,
+    timeLimitSeconds: 600,
     statement:
-      "Your colleague Mandy took the rough notes at Project Harbour's weekly check-in (M1).\n\nUse the AI assistant to turn them into an **action list** that Mandy will paste into the team email as it is. Mandy plans to **reuse your instructions** for future meetings, so write them to work beyond this one meeting.\n\nWork with the assistant until you are satisfied, then confirm the final reply.",
+      "**From: Mandy Ho**\n\n**Subject: Action items from our 16 Dec check-in**\n\nHi,\n\nI took some rough notes at our weekly checkpoint meeting on Wed 16 Dec 2026. Could you read through them and write up the list of action items? I'll attach the list to an internal email to the project team.\n\nThe notes are attached.\n\nThanks,\nMandy",
     desiredAnswer: "",
     fields: [],
     capabilities: { filesIn: true, imagesIn: false, filesOut: false, skills: [], branching: true },
+    // The authored meeting-notes config (v31) opts both content guardrails in at
+    // 0.7 confidence with its Project Harbour task scope (#396); the reference
+    // replay is trusted content and is not screened.
+    guardrails: {
+      modelId: null,
+      promptInjection: { enabled: true, threshold: 0.7 },
+      taskRelevance: {
+        enabled: true,
+        action: "block",
+        threshold: 0.7,
+        taskScope:
+          "Turning the Project Harbour weekly check-in meeting notes into an action list for the team email, including reusable instructions for future meetings.",
+      },
+    },
   },
 ];
 

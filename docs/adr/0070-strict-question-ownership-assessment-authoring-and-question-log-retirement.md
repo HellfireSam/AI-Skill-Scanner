@@ -47,11 +47,14 @@ with no direct Sessions left behind.
    is Ready. No seeded Question is unowned, shared or delivered direct. Seeded history is entirely
    Assessment-level Attempts. The Q3 draft holds the not-ready/undelivered fixture Questions.
 5. **Meeting notes joins the pilot.** `meeting-notes-to-action-list` is added to both profiles in a
-   new Using AI Skills Assessment (named cohort of Business Employees), with its Meeting notes
-   Material created as a file asset (download off), forwarded on Reference Turn 1, Files In on, the
-   five default Prompting rubrics with question-specific guidance, six Deliverable fields with the
-   proposed Behaviour tags, and the three-Turn Reference Conversation; its golden replay and scored
-   fixtures are recorded-shape from the preserved config text. The root v1 config is deleted.
+   new Using AI Skills Assessment (named cohort of Business Employees), carrying the authored v31
+   configuration: the Mandy Ho email statement, v31 harness/system prompt, five Prompting rubrics
+   with their v31 guidance, six Deliverable fields with their v31 labels, criteria and targets and
+   the proposed Behaviour tags, and the three-Turn Reference Conversation. Its Meeting notes Material
+   is created as a file asset from the v31 `m1-meeting-notes.md` text, Forwardable on with Allow
+   download **on temporarily** until #399 is finalised, and forwarded on Reference Turn 1 with Files
+   In on. Its golden replay and scored fixtures are recorded-shape from the v31 config; the
+   root v1 config is deleted.
 
 ## Consequences
 

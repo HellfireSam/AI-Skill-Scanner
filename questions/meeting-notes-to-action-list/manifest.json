@@ -4,26 +4,27 @@
   "supportedFields": [],
   "executionBudgetMs": 45000,
   "agent": {
-    "name": "Atlas",
-    "description": "Northwind Insurance's internal assistant. Turns meeting notes into action lists."
+    "name": "Agent",
+    "description": "PwC Agent"
   },
   "testCases": [
     {
       "id": "meeting-notes-to-action-list",
-      "label": "Project Harbour weekly check-in — action list",
-      "input": "Project Harbour weekly check-in meeting notes."
+      "label": "Weekly Checkpoint Meeting — action items",
+      "input": "Weekly Checkpoint Meeting notes."
     }
   ],
   "goldenScript": "golden-script.json",
   "materials": [
     {
       "id": "meeting-notes",
-      "title": "M1 — Meeting notes",
-      "file": "cases/meeting-notes.md",
+      "title": "Meeting notes",
+      "file": "cases/m1-meeting-notes.md",
       "disclosure": {
         "shownToExaminee": true,
-        "downloadable": false,
-        "inAgentContext": true
+        "downloadable": true,
+        "inAgentContext": true,
+        "forwardable": true
       },
       "asFile": true
     }

@@ -1,0 +1,35 @@
+**Weekly Checkpoint Meeting**
+
+Present: Mandy Ho (note taker), Kelvin Tse, Priya Nair, Andrew Cheung
+
+Absent: Dr Lam (vendor)
+
+Agenda: nightly load / vendor sec report / monitoring / status email
+
+**Nightly Load Failure**
+- failed again Mon night, 3rd time this month
+- cause = date-cast thing, dates coming in as text, rows dropped
+- kelvin said he should aim to fix the bug regarding date-cast in the nightly load job
+- kelvin will also rerun the reconciliation of the claims table once the fix is in. both by wed next week
+- row count diff approx 10k - will show up in the recon anyway
+- old server decom end of Jan, FYI only
+
+**Vendor Security Report**
+- came in last fri, 48 pgs, mostly boilerplate
+- priya will review the vendor's security report. needs to be done by thu next week
+- vendor wants a call in Jan, no date yet, parked
+
+**Monitoring Alerts**
+- too many false alerts overnight, approx 30/night
+- Andrew會調整監控 alert threshold，下星期一搞掂
+- current threshold 80%, maybe 90?
+
+**Weekly Status Email**
+- mandy to send the weekly status email to the team, by this fri
+- last wk's went out late, sorry
+
+**AOB**
+- xmas lunch Tue 22 Dec, HR booked already
+- next check-in Wed 23 Dec, same room
+- UPDATE (10:40, end of mtg): priya on leave from mon -> mandy will review the sec report instead. same deadline
+- ended 10:44
