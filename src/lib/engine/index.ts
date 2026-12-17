@@ -753,13 +753,53 @@ export const engineSessionFinaliser: SessionFinaliser = async ({
   organizationId,
   sessionId,
   now,
+  settle,
   engineOptions,
 }) => {
-  await finalizeExpiredSession(organizationId, sessionId, {
+  const options = {
     ...(engineOptions ?? {}),
     clock: () => now,
-  });
+  };
+  if (settle === true) {
+    await settleAttemptSession(organizationId, sessionId, now, options);
+    return;
+  }
+  await finalizeExpiredSession(organizationId, sessionId, options);
 };
+
+/**
+ * Settles one active Session on an explicit early Submit (#420), regardless of the
+ * Session's own clock: a Session with Turns is finished (creating its pending
+ * Session record) and a zero-Turn Session is abandoned. The Attempt is still
+ * in progress here; the Submit path marks it submitted after every live Session
+ * is settled.
+ */
+async function settleAttemptSession(
+  organizationId: number,
+  sessionId: number,
+  now: string,
+  options: EngineOptions,
+): Promise<void> {
+  const db = getDb();
+  const row = await findSessionWithQuestion(db, organizationId, sessionId);
+  if (!row || row.session.status !== "active") return;
+  const turns = await listTurns(db, organizationId, sessionId);
+  try {
+    if (turns.length === 0) {
+      await finalizeSession(organizationId, sessionId, "expired", now, options, "attempt_submitted");
+      return;
+    }
+    await finalizeSession(organizationId, sessionId, "finished", now, options);
+  } catch (error) {
+    if (
+      error instanceof SessionEngineError &&
+      ["SESSION_FINISHED", "SESSION_NOT_ACTIVE"].includes(error.code)
+    ) {
+      return;
+    }
+    throw error;
+  }
+}
 
 /**
  * Expires one Session whose own time limit has passed (injected clock), returning

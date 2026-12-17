@@ -198,6 +198,37 @@ This supersedes round 6's Multiple choice-only scope: **every Attempt** now runs
   the legacy direct take route and Admin Preview Runs (which keep their per-Question finish,
   Submit & evaluate / Submit conversation and, for a direct Session, no immediate result).
 
+**Round 8 (2026-12-17) — skip Questions and submit at any stage (ticket #420; ADR-0083)**
+
+This supersedes round 6/7's completion and order clauses and the earlier "Submit only once every
+Question has a finished Session" rule.
+
+- **Next always advances when navigation is ready.** In the quiz journey **Next** advances while
+  not starting, streaming or busy. Advancing with no answer is a *skip*: no Session record is
+  created, the Question stays unanswered, and it counts **0** at Submit under the existing 0-rule.
+  There is no skipped state, schema or Session status.
+- **What skips and what saves.** An empty Multiple choice, an untouched Ordering scramble, an empty
+  Single prompt and a zero-Turn Conversation skip. A non-empty Single prompt below its 10-character
+  minimum keeps the existing block. A Conversation with at least one Turn is finished/saved as
+  today; a touched Ordering arrangement is saved as an answer.
+- **Submit is always available in an in-progress Attempt** while not submitting. The server no
+  longer refuses `ATTEMPT_INCOMPLETE` for missing Sessions; `submitEligible` is "in progress,
+  before the deadline, with Questions" and unanswered Questions count 0.
+- **Submit saves the current answer first.** On the server, before marking the Attempt submitted,
+  every live examinee Session in that Attempt is settled: with Turns it finishes (creating its
+  pending Session record); with zero Turns it is abandoned. The existing deferred scoring then
+  runs once. An early Submit finishes the Attempt as `employee` and consumes one under the Attempt
+  Policy; the deadline auto-submit is unchanged.
+- **One confirmation only when unanswered Questions remain.** Submit opens one confirmation dialog
+  (`N Questions are unanswered and will count as 0`; **Keep working** primary, **Submit
+  assessment** secondary). With every Question answered Submit proceeds directly.
+- **Ordering and reopening.** Because a skipped Question stays openable later, the snapshot-order
+  gate on a later unanswered Question is removed (no `QUESTION_OUT_OF_ORDER` refusal on the quiz
+  journey); an unanswered Question can be skipped and reopened, and the Attempt entry/journey
+  routing that opens the last Question when all are done is unchanged. Historical Attempts keep
+  reading, and **Answer every question to submit** is removed from the copy (#420; the copy ticket
+  records it as already handled).
+
 No open issuer decisions remain. The remaining choices are design variants on the tickets (see
 [After the decisions](#after-the-decisions--design-variants-and-later-work)).
 
@@ -223,9 +254,15 @@ they are not Attempts and not an examinee report.
   answer and earlier Session records stay readable); a finished Conversation reopens read-only
   (rounds 6–7).
 - **Completion.** Explicit **Submit assessment** (idempotent, server-authoritative) is the
-  completion event, enabled once every Question has a finished Session and offered in the header
-  of every Attempt. A zero-Turn abandoned Session leaves the Attempt resumable at that Question.
-  On the deadline the Attempt auto-submits; unanswered Questions count 0. No abandon action.
+  completion event, offered in the header of every in-progress Attempt at any stage and enabled
+  while not submitting. Submit saves the current answer first, settles every live examinee Session
+  (Turns finish into their pending Session record; zero Turns are abandoned), then marks the
+  Attempt submitted; unanswered Questions count 0 under the 0-rule. With every Question answered
+  Submit proceeds directly; when unanswered Questions remain one confirmation dialog appears
+  (`N Questions are unanswered and will count as 0`; **Keep working** primary, **Submit
+  assessment** secondary). An early Submit finishes the Attempt as `employee` and consumes one
+  under the Attempt Policy. On the deadline the Attempt auto-submits as `time_limit`. No abandon
+  action.
 - **States (derived, never stored as a report state):** not started → in progress → scoring (any
   Question judge still `scoring`) → completed; a `zero` flag when a Question counted as 0; a failed
   Question folds into 0; a time-limit end is `submission_reason = time_limit`, not a separate state.
@@ -261,9 +298,12 @@ they are not Attempts and not an examinee report.
   Attempt context beside it (round 3, answer B); it surfaces on the Assessments list row, the home
   completed row and each report's context line.
 - **Progression inside an Attempt.** The next action is the first Question in snapshot order with no
-  finished Session; a finished Session never becomes next-work; after all Questions, Submit. The
-  Previous/Next arrows traverse answered Questions and the current unanswered one on every
-  Attempt; a later unanswered Question is still not open before the current one.
+  finished Session; a finished Session never becomes next-work; after all Questions, the entry
+  opens the last Question. The Previous/Next arrows traverse every Question on every Attempt; a
+  Question may be skipped (Next with no answer leaves no Session record and the Question
+  unanswered, counting 0 at Submit) and a later unanswered Question can be opened later. There is
+  no skipped state or schema; the entry/journey routing that opens the last Question when all are
+  done is unchanged.
 - **`nextWork`** in `employee-home.ts`: (1) a live Session to resume; (2) the first unfinished
   Question of the in-progress Attempt; (3) the first Question of a not-started delivered Assessment;
   (4) the report entry for a completed Assessment (or Retake if Attempts remain) — resolved with the
@@ -437,7 +477,8 @@ feedback, course names only, course catalogue in its notes).
   expands into its Attempts and its Completed row carries the Final Score, View report and Retake
   (while Attempts remain). Consumed by T-20261214-006.
 - **Attempt state** — pinned version, ordered Questions with per-Question state, current Question,
-  live Session, deadline/remaining, unanswered count, Submit eligibility. Consumed by the journey.
+  live Session, deadline/remaining, unanswered count, Submit eligibility (`submitEligible` is in
+  progress, before the deadline, with Questions). Consumed by the journey.
 - **Assessment report** — the T-20261214-002 read model extended to the real derived per-Attempt
   model: score, dimensions, state, composition, assessment comparison, label, general prompting
   advice items (strengths/gaps with one sentence each, no field or Question wording), feedback

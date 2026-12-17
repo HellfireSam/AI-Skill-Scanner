@@ -91,6 +91,7 @@ export async function finalizeSession(
   terminal: "finished" | "expired",
   now: string,
   options: EngineOptions,
+  abandonReason = "time_limit",
 ): Promise<number | null> {
   const db = getDb();
   const sessionRow = await findSessionWithQuestion(db, organizationId, sessionId);
@@ -131,7 +132,7 @@ export async function finalizeSession(
           result: undefined,
           plan: {
             kind: "finish",
-            then: (): FinishWrites => ({ kind: "abandon", reason: "time_limit" }),
+            then: (): FinishWrites => ({ kind: "abandon", reason: abandonReason }),
           },
         };
       }

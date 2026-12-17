@@ -858,8 +858,8 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
         employee.locator("[data-attempt-shell]").getByRole("button", { name: "Next question" }),
       ).toBeDisabled();
       await expect(employee.getByRole("button", { name: "Submit conversation" })).toHaveCount(0);
-      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeDisabled();
-      await expect(employee.getByText("Answer every question to submit", { exact: true })).toBeVisible();
+      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeEnabled();
+      await expect(employee.getByText("Answer every question to submit", { exact: true })).toHaveCount(0);
       await expect(employee.getByLabel("Message", { exact: true })).toBeEnabled();
       expect(eventStreamUrls.some((url) => url.includes("/events?after="))).toBe(true);
 
@@ -907,7 +907,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee.getByText("You · Turn 4", { exact: true })).toHaveCount(0);
     });
 
-    await test.step("the one Submit assessment is enabled once the Conversation has Turns — no per-Question submit", async () => {
+    await test.step("the one Submit assessment is always available in progress; the Conversation saves with Turns — no per-Question submit", async () => {
       await expect(employee.getByRole("button", { name: "Submit conversation" })).toHaveCount(0);
       const handoff = employee.getByRole("dialog", {
         name: `Submit ${conversationAssessmentName}?`,

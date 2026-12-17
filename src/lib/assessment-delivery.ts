@@ -71,8 +71,8 @@ export function questionUnderAssessment(
 /**
  * Resolves a fresh examinee Session's Assessment and its Assessment-level
  * Attempt: starts the next Attempt (or resumes the in-progress one), pins the
- * Attempt's published version, enforces the ordered progression and the deadline,
- * and derives the remaining Attempt seconds. Any failure is a closed refusal.
+ * Attempt's published version, enforces the deadline, and derives the remaining
+ * Attempt seconds. Any failure is a closed refusal.
  */
 export async function resolveAssessmentStart(args: {
   organizationId: number;

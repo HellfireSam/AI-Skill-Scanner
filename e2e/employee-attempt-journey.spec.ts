@@ -26,12 +26,16 @@ import { expectAnswerKeyReport } from "./support/answer-key-report";
  *     keeps running); leaving and resuming continues the same countdown
  *   → Single-turn Expected output is visible in the rail throughout; the
  *     Materials viewer starts closed
- *   → Submit before every Question is answered is refused (ATTEMPT_INCOMPLETE)
+ *   → an early Submit on the unanswered Question opens one confirmation dialog
+ *     (1 Question is unanswered and will count as 0; Keep working primary /
+ *     Submit assessment secondary); Keep working keeps the Attempt in progress
  *   → answer the Question and use the one header **Submit assessment** (no
- *     per-Question Submit & evaluate and no handoff overlay): it lands on the
- *     per-Attempt Assessment report (no per-Question report link, no Retake)
+ *     per-Question Submit & evaluate and no handoff overlay): with every Question
+ *     answered it proceeds directly and lands on the per-Attempt Assessment
+ *     report (no per-Question report link, no Retake)
  *   → return home, open the Assessments list, New attempt starts Attempt 2 and
- *     completes it
+ *     its early Submit confirms, finishes as employee and opens the report with
+ *     the unanswered Question counted 0
  *   → Attempts exhausted: no New attempt and the start API refuses with
  *     ATTEMPT_LIMIT_REACHED.
  *
@@ -39,7 +43,7 @@ import { expectAnswerKeyReport } from "./support/answer-key-report";
  * foundation suite (`npm run test:assessment-attempts`) proves the server-side
  * lazy auto-submit and unfinished-Question zero rule, and the deadline spec
  * proves the route/report handoff. This journey proves the one clock runs across
- * Exit/Resume and that the incomplete Submit is surfaced.
+ * Exit/Resume and that the early Submit confirmation and settlement work.
  */
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@hk.pwc.com";
@@ -198,8 +202,8 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       );
       await expect(employee.getByText("Time remaining", { exact: true })).toHaveCount(1);
       await expect(employee.locator("[data-attempt-clock]")).toHaveText(/^\d+:\d{2}$/);
-      await expect(employee.getByText("Answer every question to submit", { exact: true })).toBeVisible();
-      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeDisabled();
+      await expect(employee.getByText("Answer every question to submit", { exact: true })).toHaveCount(0);
+      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeEnabled();
     });
 
     await test.step("the Attempt band names Assessment, Question, Attempt, Previous/Next arrows and Exit assessment — no clock", async () => {
@@ -280,23 +284,25 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       await expect(employee.locator("[data-attempt-shell]")).toContainText("Attempt 1 of 2");
     });
 
-    await test.step("Submit before the Question is finished is refused with ATTEMPT_INCOMPLETE", async () => {
-      const refusal = await employee.evaluate(
-        async ({ url }) => {
-          const response = await fetch(url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({}),
-          });
-          return { status: response.status, body: (await response.json()) as Record<string, unknown> };
-        },
-        { url: `/api/employee/assessments/${assessmentId}/attempts/1/submit` },
+    await test.step("an early Submit on the unanswered Question opens one confirmation; Keep working keeps the Attempt in progress", async () => {
+      const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
+      await expect(submit).toBeEnabled();
+      await submit.click();
+      const dialog = employee.getByRole("dialog", { name: "Submit assessment?" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText("1 Question is unanswered and will count as 0");
+      const keepWorking = dialog.getByRole("button", { name: "Keep working", exact: true });
+      await expect(keepWorking).toHaveClass(/btn-primary/);
+      await expect(dialog.getByRole("button", { name: "Submit assessment", exact: true })).toHaveClass(
+        /btn-secondary/,
       );
-      expect(refusal.status).toBe(409);
-      expect(refusal.body.code).toBe("ATTEMPT_INCOMPLETE");
-      expect(refusal.body.missingQuestionKeys).toEqual([MCQ_KEY]);
-      // The page is still the unanswered Question with the one Submit assessment inert.
-      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeDisabled();
+      await keepWorking.click();
+      await expect(dialog).toHaveCount(0);
+      // The page is still the unanswered Question; the Attempt is still live.
+      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeEnabled();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=${assessmentId}&attempt=1$`),
+      );
     });
 
     await test.step("answer the Question and use the one Submit assessment to open the report", async () => {
@@ -389,12 +395,27 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       // Retake / New attempt is never offered inside the journey.
       await expect(employee.getByRole("link", { name: /Retake|New attempt/i })).toHaveCount(0);
       await expect(employee.getByRole("button", { name: /Retake|New attempt/i })).toHaveCount(0);
-      await employee.getByRole("button", { name: /^B\b/ }).click();
+      // Early Submit with the Question unanswered: the confirmation names the one
+      // Question that will count as 0 and the secondary action submits the Attempt.
       await employee.getByRole("button", { name: "Submit assessment", exact: true }).click();
+      const dialog = employee.getByRole("dialog", { name: "Submit assessment?" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText("1 Question is unanswered and will count as 0");
+      await dialog.getByRole("button", { name: "Submit assessment", exact: true }).click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=2$`),
       );
       await expect(employee.getByRole("heading", { name: "Assessment report" })).toBeVisible();
+      const attemptTwo = await employee.evaluate(async (url) => {
+        const response = await fetch(url);
+        const body = (await response.json()) as {
+          state?: { status?: string; submissionReason?: string | null; score?: number | null };
+        };
+        return body.state;
+      }, `/api/employee/assessments/${assessmentId}/attempts/2`);
+      expect(attemptTwo?.status).toBe("submitted");
+      expect(attemptTwo?.submissionReason).toBe("employee");
+      expect(attemptTwo?.score).toBe(0);
     });
 
     await test.step("attempts exhausted: no New attempt and the start API refuses", async () => {

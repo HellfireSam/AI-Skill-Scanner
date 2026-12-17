@@ -14,6 +14,7 @@ import { SingleTurnAnswerPanel } from "@/components/examinee/SingleTurnAnswerPan
 import { singleTurnSubline } from "@/lib/chat-view-model";
 import { sameOrderingOrder } from "@/lib/ordering";
 import { AttemptQuestionComplete } from "@/components/assessment-attempt/AttemptQuestionComplete";
+import { AttemptSubmitDialog } from "@/components/assessment-attempt/AttemptSubmitDialog";
 import {
   AttemptRequestError,
   attemptRequest,
@@ -26,8 +27,12 @@ import {
   measureTimeSpent,
   opensMaterialsInitially,
   previewQuestionBanner,
+  quizPromptBlocksNavigation,
+  quizSubmitNeedsConfirmation,
+  quizUnansweredCount,
   sessionTimeActive,
   singlePromptAnswerUnchanged,
+  singleTurnQuizAnswerIsSkipped,
   singleTurnResultFooter,
   singleTurnRetryLabel,
   type DeliveryAdapter,
@@ -139,7 +144,6 @@ const JUDGE_TIMEOUT_MS = 180_000;
 const SUBMIT_REASON_MC = "Select an option to submit";
 const SUBMIT_REASON_ORDERING = "Arrange the items to submit";
 const SUBMIT_REASON_PROMPT = "Write a prompt to submit";
-const QUIZ_SUBMIT_REASON = "Answer every question to submit";
 
 /** Same answer as a set of option ids, regardless of click order. */
 function sameSelection(left: number[], right: number[]): boolean {
@@ -225,6 +229,8 @@ export function SingleTurnSurface({
   const initialCurrentFinished = useRef(quizContext?.savedSessionStatus === "finished");
   const [quizBusy, setQuizBusy] = useState(false);
   const [quizSubmitting, setQuizSubmitting] = useState(false);
+  const [orderingTouched, setOrderingTouched] = useState(false);
+  const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
   const [quizError, setQuizError] = useState<{ title: string; message: string } | null>(null);
   const [result, setResult] = useState<EvaluationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -431,7 +437,6 @@ export function SingleTurnSurface({
     if (!quiz || adapter.attempt === null) return;
     const selection = selected;
     const input = prompt;
-    const inputValid = input.trim().length >= 10;
     const forwarded = forwardedIds;
     // A Multiple choice selection compares as a set; an Ordering arrangement
     // compares as an ordered sequence, so a pure reorder is a changed answer
@@ -460,10 +465,22 @@ export function SingleTurnSurface({
       }
       return;
     }
-    // No answer yet (or a Single prompt left below its minimum length): nothing
-    // new to record; a saved answer stays as it was. An Ordering arrangement is
-    // already present in the scrambled order, so moving away records it.
-    if (isOrdering ? selection.length === 0 : isMc ? savedSessionId === null && selection.length === 0 : !inputValid) return;
+    // Skip rather than save (#420): an empty Multiple choice, an untouched
+    // Ordering scramble, or an empty/below-minimum Single prompt leaves no Session
+    // record and the Question unanswered (0 at Submit). A touched Ordering
+    // arrangement and a valid Single prompt are saved.
+    if (
+      singleTurnQuizAnswerIsSkipped({
+        isMultipleChoice: isMc,
+        isOrdering,
+        savedSessionId,
+        selectionLength: selection.length,
+        prompt: input,
+        orderingTouched,
+      })
+    ) {
+      return;
+    }
     if (savedSessionId !== null && savedSessionStatus === "active") {
       try {
         await controller.finish(savedSessionId);
@@ -498,6 +515,7 @@ export function SingleTurnSurface({
     forwardedIds,
     isMc,
     isOrdering,
+    orderingTouched,
     prompt,
     question.key,
     quiz,
@@ -684,7 +702,10 @@ export function SingleTurnSurface({
   const moveOrderingItem = (from: number, to: number) => {
     if (phase !== "writing") return;
     if (from === to || from < 0 || to < 0 || from >= selected.length || to >= selected.length) return;
-    if (quiz) setQuizError(null);
+    if (quiz) {
+      setQuizError(null);
+      setOrderingTouched(true);
+    }
     setSelected((current) => {
       if (from === to || from < 0 || to < 0 || from >= current.length || to >= current.length) return current;
       const next = [...current];
@@ -716,16 +737,36 @@ export function SingleTurnSurface({
         text: question.options.find((option) => option.id === id)?.text ?? "",
       }))
     : [];
-  // Quiz: the current answer counts toward "every question answered" when it is
-  // saved or the employee has a valid answer (Submit persists it first). The
-  // server-side state's questionsDone already includes a Question answered before
-  // this page loaded; the current Question adds one only when it was not counted.
-  const quizCurrentAnswered = savedSessionStatus === "finished" || hasAnswer;
-  const quizAdditionalCount = quizCurrentAnswered && !initialCurrentFinished.current ? 1 : 0;
+  // Quiz: the current answer counts as answered when it is saved or the employee
+  // has a saveable answer (Submit persists it first). A skipped Question stays
+  // unanswered and counts 0 at Submit. The server-side state's questionsDone
+  // already includes a Question answered before this page loaded; the current
+  // Question adds one only when it was not counted.
+  const quizCurrentAnswered =
+    savedSessionStatus === "finished" ||
+    (isOrdering ? orderingTouched : isMc ? selected.length > 0 : hasAnswer);
   const quizQuestionsDone = adapter.attempt?.questionsDone ?? 0;
-  const quizCanSubmit =
-    quiz && adapter.attempt !== null && quizQuestionsDone + quizAdditionalCount >= adapter.attempt.questionTotal;
-  const quizNextEnabled = savedSessionStatus === "finished" || hasAnswer;
+  const quizUnanswered =
+    adapter.attempt === null
+      ? 0
+      : quizUnansweredCount({
+          questionTotal: adapter.attempt.questionTotal,
+          questionsDone: quizQuestionsDone,
+          currentQuestionAnswered: quizCurrentAnswered,
+          currentQuestionAlreadyCounted: initialCurrentFinished.current,
+        });
+  // Next always advances when navigation is ready (#420); a non-empty Single
+  // prompt below its 10-character minimum keeps the existing block.
+  const quizNextBlockedByPrompt = !isMc && !isOrdering && quizPromptBlocksNavigation(prompt);
+  const quizNextEnabled = writing && !quizBusy && !quizSubmitting && !quizNextBlockedByPrompt;
+  const requestQuizSubmit = useCallback(() => {
+    if (adapter.attempt === null || quizBusy || quizSubmitting) return;
+    if (quizSubmitNeedsConfirmation(quizUnanswered)) {
+      setSubmitDialogOpen(true);
+      return;
+    }
+    void submitQuiz();
+  }, [adapter.attempt, quizBusy, quizSubmitting, quizUnanswered, submitQuiz]);
   const displayedRemaining = attemptRemaining ?? remaining;
   const urgent = displayedRemaining <= 60;
   const resultFooter = singleTurnResultFooter(adapter.finish("single_turn"));
@@ -793,22 +834,14 @@ export function SingleTurnSurface({
         showTime={sessionTimeActive(adapter)}
         submitAction={
           quiz ? (
-            <>
-              {quizCanSubmit ? null : (
-                <span className="session-submit-reason" id={submitReasonId}>
-                  {QUIZ_SUBMIT_REASON}
-                </span>
-              )}
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!quizCanSubmit || quizBusy || quizSubmitting}
-                aria-describedby={quizCanSubmit ? undefined : submitReasonId}
-                onClick={() => void submitQuiz()}
-              >
-                {quizSubmitting ? "Submitting…" : "Submit assessment"}
-              </button>
-            </>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={quizBusy || quizSubmitting}
+              onClick={() => requestQuizSubmit()}
+            >
+              {quizSubmitting ? "Submitting…" : "Submit assessment"}
+            </button>
           ) : writing ? (
             <>
               {/* The one primary action states why it is inert until an answer exists (#177, T-R1-271). */}
@@ -1163,6 +1196,18 @@ export function SingleTurnSurface({
         }
         onStay={dismissHandoff}
       />
+      {quiz ? (
+        <AttemptSubmitDialog
+          open={submitDialogOpen}
+          unansweredCount={quizUnanswered}
+          submitting={quizSubmitting}
+          onKeepWorking={() => setSubmitDialogOpen(false)}
+          onConfirm={() => {
+            setSubmitDialogOpen(false);
+            void submitQuiz();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

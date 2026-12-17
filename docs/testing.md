@@ -546,10 +546,12 @@ suite (described under the persistence foundation above).
   model keeps every point; and the preview frame with no second card implementation, copied
   report-card CSS or note rewrite.
 - **`test:assessment-attempts`** (`scripts/test-assessment-attempts.ts`, #338; canonical result #357;
-  deferred scoring #366): see the persistence section for the full scenario list (lifecycle, deadline,
-  policy across versions, Submit/auto-submit, equal-question@1, Final Score, read models and Ready
-  gate), plus the viewed and cohort dimension-score parity from the one result module, and the
-  deferred-scoring proofs: a finished Attempt Question persists a `pending` Session record with no
+  deferred scoring #366; skip/submit #420): see the persistence section for the full scenario list
+  (lifecycle, deadline, policy across versions, Submit/auto-submit, equal-question@1, Final Score,
+  read models and Ready gate), plus an explicit early Submit that settles live Sessions (Turns
+  finish into their pending record, zero Turns abandon), scores once, counts unanswered Questions 0
+  and consumes one Attempt; the viewed and cohort dimension-score parity from the one result module;
+  and the deferred-scoring proofs: a finished Attempt Question persists a `pending` Session record with no
   score, `resultJson` or judge job; Submit and deadline auto-submit score/queue every pending Question
   exactly once; a repeat Submit and read reconciliation are idempotent; pending/unanswered/unscored/
   failed Questions count 0; direct and Preview finish scoring stays unchanged; and seeded Attempts
@@ -600,6 +602,10 @@ Assessment Attempt journey, the admin Question preview and the admin Assessment 
   resume, where finishing goes (direct home, Session report, preview single-turn result) and the
   Preview disclosure; the Attempt countdown appears only in Attempt mode, and a direct employee
   single-turn finish leaves for `/employee` (#366);
+- the quiz skip/save and Submit-confirmation policies (#420): an empty Multiple choice, untouched
+  Ordering scramble, empty/below-minimum Single prompt and zero-Turn Conversation skip; a valid
+  Single prompt and touched Ordering save; a non-empty prompt below 10 characters blocks, and
+  `quizUnansweredCount`/`quizSubmitNeedsConfirmation` drive the confirmation copy;
 - a fake delivery adapter plus a stubbed Session HTTP boundary drives `start`, `resume`, `sendTurn`
   (append/edit/regenerate with pending inputs), `finish` and the delivery's finish outcome through
   the same headless controller the React runner uses — no browser and no database (the controller's
@@ -849,7 +855,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave (including the Question + content hash + file name unique index for repeated Material content, #407), boot configuration is read, and `GET /api/health` reports the database up.
 - **`test:assessments`** proves the Assessment entity, rules and repository: the seeded six demo Assessments, the draft round-trip (ordered Questions owned by that Assessment, explicit named-Examinee membership, weights, Attempt policy, time limit and due date), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the answer-key-only no-weights snapshot, the publish gate, Organization scoping, and deletion: an Assessment with no recorded history deletes safely, one with recorded Attempts/Sessions refuses until forced, and the forced delete removes its Attempts, Sessions, versions and memberships while leaving unrelated Sessions untouched. A historical snapshot that still carries the retired report-granularity value resolves inert (T-20261214-003).
 - **`test:assessment-delivery`** proves the #334 delivery contract under the Assessment-level model: a Session started inside a delivered Attempt links its Attempt and pinned published version, runs with that version's weights and the remaining Attempt seconds as its Session limit, and its Session record stores the effective weights/policy snapshot and Assessment/version link; a later draft edit never rewrites it; the Assessment policy gates new Attempts (delivery-scoped) while legacy direct Sessions keep their stored behaviour; strict Question ownership (#394) refuses sharing a Question across Assessments and refuses detaching an owned Question with recorded history; and old Sessions/records without an Assessment link stay readable. It also proves the canonical employee read models (`buildEmployeeAssessmentsList`, `buildAssessmentAttemptEntry`) list the delivered Assessments and resolve their attempted counts, Final Score, live Session and delivery refusals, and that a Question outside the pinned version is refused on the canonical take path.
-- **`test:assessment-attempts`** proves the #338 Assessment-level Attempt domain against real Postgres with a scripted clock: one in-progress Attempt with a deadline and pinned policy/version, idempotent Start/Resume, a second in-progress Attempt refused; the Attempt Policy counting finished Attempts across versions, an in-progress Attempt never consuming one, Retake starting the next numbered Attempt, a republish mid-Attempt keeping the pinned version without resetting used Attempts; Sessions linking `sessions.assessment_attempt_id`, carrying the remaining Attempt seconds, enforcing snapshot order and one Session per Question, and refused/expired past the deadline; explicit idempotent Submit refused while any Question is unfinished; deadline auto-submit with a zero-Turn Session abandoned and unanswered Questions counted 0; the equal-question@1 Attempt score and Final Score per aggregation (`first`/`latest`/`highest`/`average`); the list, Attempt-state, entry, result-input, home and monitoring read models (Preview Runs excluded from counts and peers); the Ready gate inside an Attempt; and Organization/employee scoping.
+- **`test:assessment-attempts`** proves the #338 Assessment-level Attempt domain against real Postgres with a scripted clock: one in-progress Attempt with a deadline and pinned policy/version, idempotent Start/Resume, a second in-progress Attempt refused; the Attempt Policy counting finished Attempts across versions, an in-progress Attempt never consuming one, Retake starting the next numbered Attempt, a republish mid-Attempt keeping the pinned version without resetting used Attempts; Sessions linking `sessions.assessment_attempt_id`, carrying the remaining Attempt seconds, one Session per Question, skipping/openable-unanswered Questions and refused/expired past the deadline; explicit idempotent Submit accepted at any stage (an early Submit settles live Sessions — Turns finish into their pending record, zero Turns abandon — scores once, counts unanswered Questions 0 and consumes one Attempt); deadline auto-submit with a zero-Turn Session abandoned and unanswered Questions counted 0; the equal-question@1 Attempt score and Final Score per aggregation (`first`/`latest`/`highest`/`average`); the list, Attempt-state (`submitEligible` in progress + before deadline + Questions), entry, result-input, home and monitoring read models (Preview Runs excluded from counts and peers); the Ready gate inside an Attempt; and Organization/employee scoping.
 - **`test:attempt-clock`** proves the #356 Attempt clock: the due predicate and one-clock arithmetic, reconciliation with an injected fake Session finaliser (live Sessions first, then the `time_limit` auto-submit; idempotent; not-yet-due Attempts untouched), every Attempt read surface getting already-expired state without expiring first, and the direct-Question access gate delegating its live Sessions to the same clock and Session Engine finaliser.
 - **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds **2 Functions (Business and IT), 5 Departments, 66 Employees**, exactly 5 Questions (one Multiple choice, one Ordering, one Single prompt and two Conversation Questions, all Ready), 3 Validations, **91 scored Session records** (the per-Question `attempts` rows: 20 IT Multiple Choice + 20 IT Ordering + 41 Business Single prompt + the pilot Conversation's 5 + Meeting notes' 5, #169/#396/#405) and **91 Assessment-level Attempts** (Prompt foundations 5, Vendor spend audit 41, Incident response essentials 20, Ordering essentials 20, Meeting notes to action list 5); the explicit **full** profile rebuilds the same 2 Functions, 5 Departments and 66 Employees, 21 Questions (20 Ready), 16 Validations, **288 Attempts** (288 scored Session records) and **96 Assessment-level Attempts** (Prompt foundations 46 × three Questions, Vendor spend audit 5 × nine, Incident response essentials 20 × four, Ordering essentials 20 × one, Meeting notes 5 × one); every Session record is an Attempt Session and no direct Session remains. In both it proves every Session record is a real engine Session (finished, with a verifiable hash-chained Event log), every Assessment-level Attempt is pinned to a published Assessment version and its Sessions (the seeded Attempts finish their Questions `pending` and are scored through the Submit-time scoring path, #366), and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, readiness and the real Employee dashboard backend derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the scored Conversation Session records store a protocol v5 result with Turn-anchored field evidence, and the Meeting notes Question's file Material is forwarded on Reference Turn 1 (#396).
 
@@ -1666,20 +1672,23 @@ own Questions, Assessments and employees and the rest restore what they change. 
   from the home Upcoming Assessments row with no overview; the quiz **Previous/Next** arrows with no
   per-Question **Submit & evaluate**; choosing an answer and clicking **Next** records it with no
   score and opens Question 2; **Previous** reopens Question 1 with its saved answer shown and a
-  changed answer is recorded; an early submit is refused (`ATTEMPT_INCOMPLETE`); the one
-  **Submit assessment** is inert until every Question is answered, then opens exactly one
-  consolidated report, MCQ-only scoring completes, a repeat Submit stays an idempotent 200 with the
-  same completed score, and the home's all-clear Upcoming card/status strip and the Assessments
-  list's Completed row, Final Score and report link reflect the finished Attempt; no `/sessions/...`
-  link;
-- `e2e/employee-mixed-quiz-journey.spec.ts` (#376–#378) — the quiz journey on a mixed
+  changed answer is recorded; an empty Multiple choice can be skipped (`Next` enabled, no Session
+  record); an early Submit opens one confirmation dialog (`1 Question is unanswered and will count
+  as 0`; Keep working primary) and Keep working keeps the Attempt in progress; the one **Submit
+  assessment** stays available and, with every Question answered, proceeds directly and opens
+  exactly one consolidated report, MCQ-only scoring completes, a repeat Submit stays an idempotent
+  200 with the same completed score, and the home's all-clear Upcoming card/status strip and the
+  Assessments list's Completed row, Final Score and report link reflect the finished Attempt; no
+  `/sessions/...` link;
+- `e2e/employee-mixed-quiz-journey.spec.ts` (#376–#378; #420) — the quiz journey on a mixed
   Multiple-choice + Single prompt Assessment delivered to the review Employee: the **Previous/Next**
-  arrows with no per-Question **Submit & evaluate**, the Next arrow recording the Multiple-choice
-  answer with no score, **Previous** reopening the saved selection, the Single prompt Question
-  with no per-Question submit and **Submit assessment** inert until a valid prompt, no score or
-  result before Submit, and the one **Submit assessment** running the prompt, saving the answer and
-  opening the consolidated Assessment report (the judged Single prompt may still be scoring in
-  fixture mode); the Agent response replays from a committed provider fixture;
+  arrows with no per-Question **Submit & evaluate**, Next enabled on the empty Multiple choice, the
+  Next arrow recording the Multiple-choice answer with no score, **Previous** reopening the saved
+  selection, the Single prompt Question with no per-Question submit and **Submit assessment**
+  available at any stage, no score or result before Submit, and the one **Submit assessment**
+  running the prompt, saving the answer and opening the consolidated Assessment report (the judged
+  Single prompt may still be scoring in fixture mode); the Agent response replays from a committed
+  provider fixture;
 - `e2e/employee-ordering-journey.spec.ts` (#401–#405) — the **Ordering** Question Type and browser
   journey: a fresh IT employee; an Assessment created through the builder with an Ordering Question
   authored inside it (Question design, four authored item texts, the optional Rationale), saved and
@@ -1690,20 +1699,24 @@ own Questions, Assessments and employees and the rest restore what they change. 
   and the same plate in the Preview Run's Session report; the employee seeing the scramble,
   dragging the first item to the end through the grip, sorting the arrangement with the
   Alt + Arrow keyboard fallback, **Next** saving it with no per-Question score, **Previous**
-  reopening the submitted order (not a fresh scramble), and the one **Submit assessment** opening
-  the consolidated Assessment report at 50 (Question 1 exact order 100 plus Question 2's scrambled
-  wrong order 0), with `Ordering: 2` in the composition, the one-card answer-key report (Emerging
+  reopening the submitted order (not a fresh scramble), an untouched Question 2 scramble skipping
+  (still unanswered), touching Question 2's arrangement saving it as the wrong order on the next
+  arrow move, and the one **Submit assessment** opening the consolidated Assessment report at 50
+  (Question 1 exact order 100 plus Question 2's touched wrong order 0), with `Ordering: 2` in the
+  composition, the one-card answer-key report (Emerging
   label with all four definitions, peer fallback below the wheel, the three Foundational AI Skills
   Next steps) and no answer-key concept course; the admin Session reports for both Ordering
   Sessions showing the **Answer-key** plate (exact order match with the Rationale; honest mismatch
   for the wrong arrangement). It creates its own Assessment and Questions, so the seeded Ordering
   history is untouched;
-- `e2e/employee-attempt-journey.spec.ts` (#343; #366; #372) — the Attempt entry resolving straight
-  into the current Question, the one Assessment clock across Exit/Resume, Single-turn **Expected
-  output** visible throughout, the quiz band's Previous/Next arrows (inert on one Question), no
-  per-Question submit and no handoff overlay, no score/result before Submit, refused incomplete
-  Submit, the one **Submit assessment** opening the per-Attempt Assessment report, Retake as Attempt
-  2 and `ATTEMPT_LIMIT_REACHED` once Attempts are exhausted;
+- `e2e/employee-attempt-journey.spec.ts` (#343; #366; #372; #420) — the Attempt entry resolving
+  straight into the current Question, the one Assessment clock across Exit/Resume, Single-turn
+  **Expected output** visible throughout, the quiz band's Previous/Next arrows (inert on one
+  Question), no per-Question submit and no handoff overlay, no score/result before Submit, an early
+  Submit confirmation with Keep working keeping the Attempt in progress, the one **Submit
+  assessment** proceeding directly when every Question is answered and opening the per-Attempt
+  Assessment report, early Submit as Attempt 2 on the unanswered Question (confirmed, `employee`
+  reason, score 0) and `ATTEMPT_LIMIT_REACHED` once Attempts are exhausted;
 - `e2e/employee-attempt-deadline.spec.ts` (#343/#366) — the one clock across Questions, deadline
   auto-submit landing on the one-card answer-key report (Foundational label, peer fallback and the
   three Foundational AI Skills Next steps, with no zero note);

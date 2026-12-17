@@ -42,8 +42,8 @@ type RouteIdentity = Awaited<ReturnType<typeof requireEmployeeIdentity>>;
  *   Single prompt run, or the finished Conversation — a pending Session with no score
  *   or judge) and no Question-finished handoff overlay opens. An answered Question
  *   reopens with its saved answer (Multiple choice and Single prompt
- *   editable/re-answerable; a finished Conversation read-only); a later unanswered
- *   Question still follows the ordered progression. There is no overview page, no
+ *   editable/re-answerable; a finished Conversation read-only); an unanswered
+ *   Question may be skipped and opened later (#420). There is no overview page, no
  *   per-Question Submit & evaluate / Submit conversation and no per-Question score,
  *   answer key, feedback, judge-progress view or Session-report link: the Attempt's
  *   Questions are judged together at Submit assessment (#366).

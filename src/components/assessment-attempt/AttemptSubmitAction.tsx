@@ -5,13 +5,12 @@ import { useRouter } from "next/navigation";
 import { AttemptRequestError, attemptRequest, reportHrefFromError } from "./attempt-client";
 
 /**
- * The explicit **Submit assessment** action (ticket #343).
+ * The explicit **Submit assessment** action (ticket #343; #420 makes Submit
+ * available at any stage of an in-progress Attempt).
  *
- * It is offered on the last Question once every Question has a finished Session,
- * including a reload of the last Question's Submit confirmation. The server is authoritative and
- * idempotent: a repeat Submit is a no-op and returns the same report route; an
- * incomplete Attempt before the deadline is refused with `ATTEMPT_INCOMPLETE`,
- * which is surfaced here instead of silently proceeding.
+ * The server is authoritative and idempotent: a repeat Submit is a no-op and
+ * returns the same report route. Any live examinee Session is settled before the
+ * Attempt is marked submitted, and unanswered Questions count 0 under the 0-rule.
  */
 export function AttemptSubmitAction({
   assessmentId,

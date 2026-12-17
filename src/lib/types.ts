@@ -1772,7 +1772,7 @@ export interface AssessmentAttemptState {
   liveSessionId: number | null;
   /** True on every Attempt: the single-Submit quiz journey. */
   quiz: boolean;
-  /** True only when in progress, before the deadline and every Question is finished. */
+  /** True only when in progress, before the deadline and the Attempt has Questions (#420). */
   submitEligible: boolean;
   resultState: AssessmentAttemptResultState | null;
   score: number | null;

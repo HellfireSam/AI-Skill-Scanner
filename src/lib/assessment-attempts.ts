@@ -27,6 +27,7 @@ import {
   hasAttemptDeadlinePassed,
   isAttemptDue,
   reconcileDueAttempts,
+  settleLiveAttemptSessions,
   type AttemptScoring,
   type SessionFinaliser,
 } from "./assessment-attempt-clock";
@@ -504,27 +505,10 @@ export async function resolveAssessmentAttemptForSession(
     );
   }
 
-  const facts = (await listAttemptSessionFacts(args.organizationId, [attempt.id])).get(attempt.id) ?? [];
-  const doneQuestionIds = new Set(
-    facts
-      .filter((fact) => fact.status === "finished" || fact.status === "expired")
-      .map((fact) => fact.questionId),
-  );
-  // Every Attempt is the single-Submit quiz journey: a Question that already holds
-  // an answer may be reopened and re-answered (the new Session becomes the
-  // Question's answer). The order rule still applies to an unanswered Question —
-  // only the current one can start.
-  if (!doneQuestionIds.has(args.questionId)) {
-    const firstUnfinished = snapshot.questions.find((question) => !doneQuestionIds.has(question.questionId)) ?? null;
-    if (firstUnfinished && firstUnfinished.questionId !== args.questionId) {
-      throw new SessionEngineError(
-        "QUESTION_OUT_OF_ORDER",
-        "Answer the current Question before opening the next one.",
-        { expectedQuestionId: firstUnfinished.questionId, expectedQuestionKey: firstUnfinished.key },
-      );
-    }
-  }
-
+  // Every Attempt is the single-Submit quiz journey (#420): an answered Question
+  // may be reopened and re-answered, and an unanswered Question may be skipped
+  // and opened later. There is no skipped state or schema; a skipped Question
+  // simply keeps no Session record and counts 0 at Submit under the 0-rule.
   const remainingTimeLimitSeconds = attemptSecondsRemaining(attempt.deadlineAt, now);
   if (remainingTimeLimitSeconds <= 0) {
     // Sub-second remainder: the deadline instant has not been reached, so the
@@ -548,8 +532,10 @@ export async function resolveAssessmentAttemptForSession(
  * - Repeat Submit is an idempotent no-op returning the stored Attempt; it still
  *   calls the idempotent pending-Session scorer, which retries a previously
  *   failed dispatch but never re-scores or enqueues a duplicate judge job (#366).
- * - Before the deadline, every Question in the pinned version must have a
- *   finished Session; an incomplete Attempt is refused with `ATTEMPT_INCOMPLETE`.
+ * - Submit is accepted at any stage (#420): every live examinee Session in the
+ *   Attempt is settled before the Attempt is marked submitted — a Session with
+ *   Turns is finished (creating its pending Session record), a zero-Turn Session
+ *   is abandoned. Unanswered Questions keep no Session and count 0.
  * - On submit every pending Question Session record in the Attempt is scored
  *   exactly once: Multiple choice synchronously from the answer key, weighted
  *   Questions by their existing per-Question judge jobs, an uninstrumented
@@ -616,29 +602,17 @@ export async function submitAssessmentAttempt(
     if (!current) throw new SessionEngineError("ATTEMPT_NOT_FOUND", "Attempt not found.");
     if (current.status === "submitted") return current;
   } else {
-    const version = await getAssessmentVersion(args.organizationId, attempt.assessmentVersionId);
-    if (!version) {
-      throw new SessionEngineError(
-        "EVENT_LOG_CORRUPT",
-        "The Attempt's published Assessment version is missing.",
-      );
-    }
-    const facts = (await listAttemptSessionFacts(args.organizationId, [attempt.id])).get(attempt.id) ?? [];
-    const missing = version.snapshot.questions.filter((question) => {
-      const fact = selectSession(facts, question.questionId);
-      return fact === null || (fact.status !== "finished" && fact.status !== "expired");
+    // Explicit early Submit (#420): settle every live examinee Session before the
+    // Attempt becomes submitted. With Turns it finishes into its pending Session
+    // record; zero Turns it is abandoned. Unanswered Questions keep no Session
+    // and count 0 under the 0-rule.
+    await settleLiveAttemptSessions({
+      organizationId: args.organizationId,
+      attemptId: attempt.id,
+      now,
+      finalizeSession: args.finalizeSession,
+      engineOptions: args.engineOptions,
     });
-    if (missing.length > 0) {
-      throw new SessionEngineError(
-        "ATTEMPT_INCOMPLETE",
-        "Finish every Question before submitting the Assessment.",
-        {
-          attemptNumber: attempt.attemptNumber,
-          missingQuestionIds: missing.map((question) => question.questionId),
-          missingQuestionKeys: missing.map((question) => question.key),
-        },
-      );
-    }
   }
 
   const updated = await getDb()
@@ -1118,12 +1092,12 @@ export async function loadAssessmentAttemptState(args: {
         : !available
           ? "unavailable"
           : "not_started";
-    // The quiz journey can reopen any answered Question and the current unanswered
-    // one; a later unanswered Question still waits for the ordered progression.
+    // The quiz journey can reopen any answered Question, any available unanswered
+    // Question (skipping is allowed, #420) and the live Session's Question.
     const canOpen =
       inProgress &&
       !deadlinePassed &&
-      (active || done || (available && question.questionId === currentQuestionId));
+      (active || done || available);
     return {
       questionId: question.questionId,
       questionKey: question.key,
@@ -1167,7 +1141,7 @@ export async function loadAssessmentAttemptState(args: {
     currentQuestionKey: currentQuestion?.questionKey ?? null,
     liveSessionId: activeFact?.sessionId ?? null,
     quiz: true,
-    submitEligible: inProgress && !deadlinePassed && total > 0 && questionsDone === total,
+    submitEligible: inProgress && !deadlinePassed && total > 0,
     resultState: attempt.status === "submitted" ? completedOrScoring(computation.resultState) : null,
     score:
       attempt.status === "submitted" && computation.resultState === "completed" ? computation.score : null,
