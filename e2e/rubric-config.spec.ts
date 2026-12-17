@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
 import type { Page } from "@playwright/test";
 
 /**
@@ -303,8 +304,12 @@ test("Multiple choice answer options and Rationale (#326)", async ({ page }) => 
   await page.getByRole("tab", { name: "Answer options", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Rationale" })).toHaveValue(rationale);
 
-  // The examinee sees it only after answering.
+  // The answer-key Question previews on the simple single-column surface (#422):
+  // statement + options in one card, with no rail, Materials, Expected output or
+  // Brief/Materials header controls.
   await page.goto(`/admin/questions/${mcqKey}/examinee`);
+  await expectSimpleAnswerKeySurface(page);
+  // The rationale is not shown before answering.
   await expect(page.getByText(rationale)).toHaveCount(0);
   await page.locator("button[aria-pressed]").first().click();
   await page.getByRole("button", { name: "Submit & evaluate" }).click();

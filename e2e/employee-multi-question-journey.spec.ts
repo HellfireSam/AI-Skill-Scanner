@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createOwnedMcqQuestion } from "./support/owned-questions";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
+import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
 
 /**
  * Browser coverage for the **MCQ quiz walkthrough** (#372/#373, building on the
@@ -276,6 +277,7 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       );
 
       await expect(employee.getByRole("heading", { name: questionOneTitle })).toBeVisible();
+      await expectSimpleAnswerKeySurface(employee);
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toBeVisible();
       await expect(shell).toContainText("Assessment");
@@ -310,6 +312,7 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
         { timeout: 30_000 },
       );
       await expect(employee.getByRole("heading", { name: questionTwoTitle })).toBeVisible();
+      await expectSimpleAnswerKeySurface(employee);
       await expect(employee.getByText("Attempt overview")).toHaveCount(0);
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toContainText("Question 2 of 2");

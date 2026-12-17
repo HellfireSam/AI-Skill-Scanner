@@ -36,6 +36,8 @@ export type {
   SingleTurnResultFooter,
 } from "./delivery";
 export { createSessionRunner, newTurnClientRequestId } from "./controller";
+export { singleTurnPresentation } from "./presentation";
+export type { SingleTurnLayout, SingleTurnPresentation } from "./presentation";
 export type {
   CreateSessionRunnerOptions,
   RecoverSingleTurnOptions,

@@ -8,6 +8,7 @@ import {
   orderingTexts,
 } from "./support/owned-questions";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
+import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
 
 /**
  * Browser coverage for the **Ordering** Question Type and browser journey (#401,
@@ -152,8 +153,8 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
       await expect(admin.getByText("No pipeline validation applies to answer-key scoring.")).toBeVisible();
       await expect(admin.getByRole("button", { name: "Save & validate" })).toHaveCount(0);
 
-      // Question design: the problem statement (Expected output stays empty so the
-      // key cannot leak through the examinee's Expected output disclosure).
+      // Question design: the problem statement (Expected output stays empty; the
+      // answer-key surface shows no Expected output either way, #422).
       await admin.getByRole("tab", { name: "Question design", exact: true }).click();
       await admin
         .getByRole("textbox", { name: "Problem statement", exact: true })
@@ -237,6 +238,7 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
     await test.step("admin Preview of the Ordering Question shows the scrambled items and the Answer-key plate", async () => {
       await admin.goto(`/admin/questions/${orderingKey}/examinee`);
       await expect(admin.getByRole("heading", { name: QUESTION_TITLE, exact: true })).toBeVisible();
+      await expectSimpleAnswerKeySurface(admin);
       await expectOrderingScrambled(admin, ITEM_TEXTS);
       // The key is not shown or implied before submission: no Answer-key plate and
       // no key order in the response list.
@@ -286,6 +288,7 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
       );
       await expect(employee.getByRole("heading", { name: QUESTION_TITLE, exact: true })).toBeVisible();
       await expect(employee.locator("[data-attempt-shell]")).toContainText("Question 1 of 2");
+      await expectSimpleAnswerKeySurface(employee);
 
       // The initial presentation is the stable scramble, never the answer-key order.
       const initial = await expectOrderingScrambled(employee, ITEM_TEXTS);
@@ -310,6 +313,7 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
         { timeout: 30_000 },
       );
       await expect(employee.getByRole("heading", { name: secondTitle, exact: true })).toBeVisible();
+      await expectSimpleAnswerKeySurface(employee);
       await expect(employee.getByText("Answer key", { exact: true })).toHaveCount(0);
       await expect(employee.getByText("Final Score", { exact: true })).toHaveCount(0);
       await expectOrderingScrambled(employee, SECOND_ITEMS);

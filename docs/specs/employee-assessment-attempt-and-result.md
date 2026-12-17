@@ -114,7 +114,9 @@ lifecycle, validation and aggregation. It supersedes the per-Question attempt pa
   shows the Final Score and **View report**.
 - **Single-turn Expected output (answer A):** show Expected output in the rail throughout
   single-turn sessions (Single prompt and Multiple choice), as Conversation does; #226 / DESIGN §9
-  are superseded and DESIGN is updated with the implementation. No backend change.
+  are superseded and DESIGN is updated with the implementation. No backend change. (Amended by
+  #422: an answer-key Question uses the simple single-column card with no rail and no Expected
+  output; the weighted Single prompt keeps Expected output in the rail.)
 - **Question drops out of Ready mid-Attempt (answer A):** a new Session inside an Attempt still
   requires the Question to be Ready; if it drops Ready the employee cannot open it, the Attempt
   stays resumable and the deadline still runs (auto-submit counts unstarted Questions 0); the admin
@@ -276,7 +278,8 @@ they are not Attempts and not an examinee report.
   admin restores Ready to unblock. The design's "not available yet" plate applies.
 - **Single-turn Expected output.** The rail shows **Expected output** throughout single-turn
   sessions (Single prompt and Multiple choice), as Conversation does; #226's hidden-while-working
-  rule is superseded.
+  rule is superseded. (Amended by #422: the answer-key Multiple choice and Ordering surfaces are
+  the simple single-column card with no rail and no Expected output.)
 - **Attempt counting.** The policy counts finished Attempts per employee per Assessment across
   versions; a republish does not reset them. Each Attempt pins its version and policy snapshot.
 - **Republish mid-Attempt.** The in-progress Attempt stays pinned to its version; the next Attempt

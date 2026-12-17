@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createOwnedMcqQuestion } from "./support/owned-questions";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
+import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
 import { Client } from "pg";
 
 /**
@@ -178,7 +179,7 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
       // The session header owns the one countdown now.
       await expect(employee.getByText("Time remaining", { exact: true })).toHaveCount(1);
       await expect(shell.getByText("Time remaining", { exact: true })).toHaveCount(0);
-      await expect(employee.getByText("Expected output", { exact: true })).toBeVisible();
+      await expectSimpleAnswerKeySurface(employee);
     });
 
     await test.step("past the stored deadline the take route auto-submits and opens the Assessment report", async () => {

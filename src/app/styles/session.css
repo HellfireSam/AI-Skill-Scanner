@@ -324,6 +324,48 @@
     width: 100%;
     justify-self: center;
   }
+  /* The simple single-column answer-key surface (#422): one centred card with
+     the Question statement above the response. No rail, no Materials viewer and
+     no splits; the card scrolls inside the focus shell under the fixed header
+     and Attempt band. */
+  .answer-key-surface {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 32px 24px 48px;
+    background: var(--grey-50);
+  }
+  .answer-key-card {
+    width: 100%;
+    max-width: 760px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 28px 28px 26px;
+    border: 1px solid var(--line);
+    background: var(--white);
+  }
+  .answer-key-statement {
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .answer-key-response {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+  @media (max-width: 640px) {
+    .answer-key-surface {
+      padding: 16px 12px 32px;
+    }
+    .answer-key-card {
+      padding: 20px 16px 18px;
+    }
+  }
+
   .chat-rail-handle {
     grid-column: 2;
     background: var(--grey-50);

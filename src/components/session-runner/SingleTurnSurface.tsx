@@ -9,6 +9,7 @@ import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { CloseIcon, FileIcon } from "@/components/icons";
 import { EvaluationResultView } from "@/components/EvaluationResultView";
 import { ChatSessionHeader } from "@/components/examinee/ChatSessionHeader";
+import { AnswerKeySurface } from "@/components/session-runner/AnswerKeySurface";
 import { OrderingAnswerList } from "@/components/examinee/OrderingAnswerList";
 import { SingleTurnAnswerPanel } from "@/components/examinee/SingleTurnAnswerPanel";
 import { singleTurnSubline } from "@/lib/chat-view-model";
@@ -32,6 +33,7 @@ import {
   quizUnansweredCount,
   sessionTimeActive,
   singlePromptAnswerUnchanged,
+  singleTurnPresentation,
   singleTurnQuizAnswerIsSkipped,
   singleTurnResultFooter,
   singleTurnRetryLabel,
@@ -188,6 +190,10 @@ export function SingleTurnSurface({
   const isMc = question.type === "multiple_choice";
   const isOrdering = question.type === "ordering";
   const answerKey = isAnswerKeyQuestionType(question.type);
+  // Answer-key Questions use the simple single-column card on every mount (#422);
+  // the weighted Single prompt keeps the workspace rail and Materials (#421).
+  const presentation = singleTurnPresentation(question.type);
+  const simpleAnswerKeySurface = presentation.layout === "simple";
   // Every Attempt is the quiz journey (#372/#376): answers are saved as the
   // employee moves between Questions through the band arrows, and the only
   // scoring submission is the header's Submit assessment. No per-Question
@@ -810,6 +816,206 @@ export function SingleTurnSurface({
       </div>
     ) : null;
 
+  const quizErrorNotice =
+    quizError !== null ? (
+      <div role="alert" className="note note-danger mb-3">
+        <span className="note-title">{quizError.title}</span>
+        <p>{quizError.message}</p>
+      </div>
+    ) : null;
+  const savingStatus =
+    quiz && (quizBusy || quizSubmitting) ? (
+      <p role="status" className="helper faint mt-2">
+        {isOrdering
+          ? "Saving your order…"
+          : isMc
+            ? "Saving your answer…"
+            : "Running your prompt and saving the answer…"}
+      </p>
+    ) : null;
+  const orderingAnswerList = (
+    <OrderingAnswerList items={selectedOrderingItems} onMove={moveOrderingItem} />
+  );
+  const mcOptions = (
+    <div className="space-y-2">
+      {question.options.map((option) => {
+        const active = selected.includes(option.id);
+        return (
+          <button
+            key={option.id}
+            type="button"
+            onClick={() => toggleOption(option.id)}
+            aria-pressed={active}
+            className={`flex w-full items-start gap-3 border p-3.5 text-left transition-colors ${
+              active ? "border-ink bg-white" : "border-rule bg-plate hover:border-rule-strong hover:bg-paper"
+            }`}
+          >
+            <span
+              className={`mt-px flex h-6 w-6 shrink-0 items-center justify-center border field-label ${
+                active ? "border-ink bg-ink text-white" : "border-rule-strong text-muted"
+              }`}
+            >
+              {option.label}
+            </span>
+            <span className="body-copy">{option.text}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const submittedContent = (
+    <>
+      <div>
+        <div className="label">
+          {isOrdering ? "Submitted order" : isMc ? "Submitted selection" : "Submitted prompt"}
+        </div>
+        <pre className="mono-block max-h-[220px] scroll-thin">
+          {isOrdering
+            ? selected.length > 0
+              ? selectedOrderingItems
+                  .map((item, index) => `${index + 1}. ${item.text}`)
+                  .join("\n")
+              : "No arrangement submitted"
+            : isMc
+              ? selected.length > 0
+                ? question.options
+                    .filter((option) => selected.includes(option.id))
+                    .map((option) => `${option.label}. ${option.text}`)
+                    .join("\n")
+                : "No option selected"
+              : prompt}
+        </pre>
+      </div>
+
+      {phase === "running" || phase === "scoring" ? (
+        <div className="space-y-4" aria-live="polite">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="flex items-center gap-2 field-label">
+              <span className={`h-[6px] w-[6px] ${urgent ? "bg-pending" : "bg-ink"} pulse-mark`} />
+              {runningLabel}
+            </span>
+            <span className="helper tabular-nums">
+              {phase === "scoring" ? scoringSeconds : runSeconds}s
+            </span>
+          </div>
+          <div className="h-[2px] w-full overflow-hidden bg-rule">
+            <div className="measure-sweep h-full bg-ink" />
+          </div>
+          <div className="space-y-2">
+            {stages.map((stage, index) => {
+              const done = index < activeStage;
+              const active = index === activeStage;
+              return (
+                <div
+                  key={stage.label}
+                  className={`flex items-start gap-3 border p-3 ${
+                    active ? "border-ink bg-measure-tint" : done ? "border-ready bg-ready-tint" : "border-rule"
+                  }`}
+                >
+                  <span
+                    className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center border helper ${
+                      done
+                        ? "border-ready bg-ready text-white"
+                        : active
+                          ? "border-ink bg-ink text-white"
+                          : "border-rule-strong text-faint"
+                    }`}
+                  >
+                    {done ? (
+                      <svg viewBox="0 0 12 12" className="h-[10px] w-[10px]" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                        <path d="M2.4 6.2l2.4 2.4 4.8-5.2" />
+                      </svg>
+                    ) : (
+                      index + 1
+                    )}
+                  </span>
+                  <div>
+                    <div className="field-label">{stage.label}</div>
+                    <div className="mt-0.5 helper">{stage.detail}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="helper faint">{progressNote}</p>
+        </div>
+      ) : null}
+
+      {adapter.attempt !== null && (phase === "finished" || phase === "scoring" || phase === "result") ? (
+        <div className="plate-foot">
+          <span className="helper faint">
+            {adapter.attempt.nextQuestionHref === null ? "All Questions finished" : "Question finished"}
+          </span>
+          <AttemptQuestionComplete attempt={adapter.attempt} />
+        </div>
+      ) : null}
+
+      {phase === "error" ? (
+        <div className="note note-danger">
+          <span className="note-title">Evaluation failed</span>
+          <p className="mb-3">{error}</p>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.location.reload()}>
+            {singleTurnRetryLabel(adapter)}
+          </button>
+        </div>
+      ) : null}
+
+      {phase === "closed" ? (
+        <div className="note">
+          <span className="note-title">Session closed</span>
+          <p className="mb-3">{error}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => window.location.reload()}
+            >
+              Reload
+            </button>
+            {adapter.homeHref ? (
+              <Link href={adapter.homeHref} className="btn btn-primary btn-sm">
+                Back to Employee home
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {phase === "result" && result && adapter.attempt === null ? (
+        <>
+          {resultFooter !== null ? (
+            <div className="plate-foot">
+              <span className="helper faint">{resultFooter.note}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                {resultFooter.newAttempt ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => window.location.reload()}
+                  >
+                    New attempt
+                  </button>
+                ) : null}
+                {resultFooter.reportLink && sessionId !== null ? (
+                  <Link href={`/sessions/${sessionId}`} className="btn btn-secondary btn-sm">
+                    View report
+                  </Link>
+                ) : null}
+                {adapter.homeHref ? (
+                  <Link href={adapter.homeHref} className="btn btn-primary btn-sm">
+                    Back to Employee home
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+          <EvaluationResultView result={result} />
+        </>
+      ) : null}
+    </>
+  );
+
   return (
     <div className="focus-root">
       <ChatSessionHeader
@@ -832,6 +1038,7 @@ export function SingleTurnSurface({
         onOpenMaterials={workspace.onOpenMaterials}
         variant="single-turn"
         showTime={sessionTimeActive(adapter)}
+        showWorkspaceControls={presentation.showWorkspaceControls}
         submitAction={
           quiz ? (
             <button
@@ -872,321 +1079,148 @@ export function SingleTurnSurface({
 
       <SessionContextFacts banner={banner} />
 
-      <SessionWorkspace
-        workspace={workspace}
-        statement={question.statement}
-        desiredAnswer={question.desiredAnswer}
-        allowCopy={question.allowCopy}
-        materialItems={materialItems}
-        filesIn={false}
-        imagesIn={false}
-        // A Single prompt forwards by Forwardable plus the shown/clean/deployment
-        // gates, without authoring Files In / Images In (#409). An answer-key
-        // Question accepts no file inputs, so it offers no attach action.
-        forwardingMode={answerKey ? "none" : "single_prompt"}
-        forwardedIds={forwardedIds}
-        onToggleForward={toggleForwarded}
-      >
-        <div className="chat-main" role="region" aria-label="Answer">
+      {simpleAnswerKeySurface ? (
+        <AnswerKeySurface statement={question.statement} allowCopy={question.allowCopy}>
           {writing ? (
             isOrdering ? (
-              <SingleTurnAnswerPanel
-                title="Your order"
-                meta="Drag the grip, or press Alt / Ctrl / Cmd + Arrow to move an item"
-              >
+              <>
                 {refusalNotice}
-                {quizError !== null ? (
-                  <div role="alert" className="note note-danger mb-3">
-                    <span className="note-title">{quizError.title}</span>
-                    <p>{quizError.message}</p>
-                  </div>
-                ) : null}
-                <OrderingAnswerList items={selectedOrderingItems} onMove={moveOrderingItem} />
-                {quiz ? (
-                  <>
-                    <p className="helper faint mt-3">
-                      Your order is saved when you move between questions; scoring happens once you submit
-                      the assessment.
-                    </p>
-                    {quizBusy || quizSubmitting ? (
-                      <p role="status" className="helper faint mt-2">
-                        Saving your order…
-                      </p>
-                    ) : null}
-                  </>
-                ) : (
-                  <p className="helper faint mt-3">
-                    Drag a grip to rearrange the items. Scoring is exact order against the answer key — no
-                    agent or judge is involved.
-                  </p>
-                )}
-              </SingleTurnAnswerPanel>
-            ) : isMc ? (
-              <SingleTurnAnswerPanel
-                title="Your selection"
-                meta={multiSelect ? "Select all that apply" : "Single-select"}
-              >
-                {refusalNotice}
-                {quizError !== null ? (
-                  <div role="alert" className="note note-danger mb-3">
-                    <span className="note-title">{quizError.title}</span>
-                    <p>{quizError.message}</p>
-                  </div>
-                ) : null}
-                <div className="space-y-2">
-                  {question.options.map((option) => {
-                    const active = selected.includes(option.id);
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        onClick={() => toggleOption(option.id)}
-                        aria-pressed={active}
-                        className={`flex w-full items-start gap-3 border p-3.5 text-left transition-colors ${
-                          active
-                            ? "border-ink bg-white"
-                            : "border-rule bg-plate hover:border-rule-strong hover:bg-paper"
-                        }`}
-                      >
-                        <span
-                          className={`mt-px flex h-6 w-6 shrink-0 items-center justify-center border field-label ${
-                            active ? "border-ink bg-ink text-white" : "border-rule-strong text-muted"
-                          }`}
-                        >
-                          {option.label}
-                        </span>
-                        <span className="body-copy">{option.text}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                {quiz ? (
-                  <>
-                    <p className="helper faint mt-3">
-                      Your answer is saved when you move between questions; scoring happens once you submit
-                      the assessment.
-                    </p>
-                    {quizBusy || quizSubmitting ? (
-                      <p role="status" className="helper faint mt-2">
-                        Saving your answer…
-                      </p>
-                    ) : null}
-                  </>
-                ) : null}
-              </SingleTurnAnswerPanel>
+                {quizErrorNotice}
+                {orderingAnswerList}
+                <p className="helper faint mt-3">
+                  Drag the grip, or press Alt / Ctrl / Cmd + Arrow to move an item
+                </p>
+                {savingStatus}
+              </>
             ) : (
-              <SingleTurnAnswerPanel
-                title="Your prompt"
-                footer={<span className="helper faint">{prompt.length} characters</span>}
-              >
+              <>
                 {refusalNotice}
-                {quizError !== null ? (
-                  <div role="alert" className="note note-danger mb-3">
-                    <span className="note-title">{quizError.title}</span>
-                    <p>{quizError.message}</p>
-                  </div>
-                ) : null}
-                {forwardedIds.length > 0 ? (
-                  <div className="attached-row composer-attachments">
-                    {forwardedIds.map((materialItemId) => {
-                      const material = materialItems.find((candidate) => candidate.id === materialItemId);
-                      const label = material?.title ?? materialItemId;
-                      return (
-                        <span key={`forwarded-${materialItemId}`} className="file-chip file-chip-forwarded">
-                          <FileIcon aria-hidden="true" />
-                          <span className="file-chip-name">Attached to prompt · {label}</span>
-                          <button
-                            type="button"
-                            className="file-chip-remove"
-                            aria-label={`Remove ${label} from the prompt`}
-                            onClick={() => toggleForwarded(materialItemId)}
-                          >
-                            <CloseIcon aria-hidden="true" />
-                          </button>
-                        </span>
-                      );
-                    })}
-                  </div>
-                ) : null}
-                <textarea
-                  value={prompt}
-                  onChange={(event) => {
-                    setPrompt(event.target.value);
-                    if (quiz) setQuizError(null);
-                  }}
-                  placeholder="Write the prompt you want the agent to follow…"
-                  aria-label="Your prompt"
-                  className="input h-auto min-h-[320px] flex-1 resize-y"
-                  spellCheck={false}
-                />
-                {quiz ? (
-                  <>
-                    <p className="helper faint mt-3">
-                      Your prompt is run and saved when you move between questions; judging starts once
-                      you submit the assessment.
-                    </p>
-                    {quizBusy || quizSubmitting ? (
-                      <p role="status" className="helper faint mt-2">
-                        Running your prompt and saving the answer…
-                      </p>
-                    ) : null}
-                  </>
-                ) : null}
-              </SingleTurnAnswerPanel>
+                {quizErrorNotice}
+                {mcOptions}
+                {savingStatus}
+              </>
             )
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
-              <div>
-                <div className="label">
-                  {isOrdering ? "Submitted order" : isMc ? "Submitted selection" : "Submitted prompt"}
-                </div>
-                <pre className="mono-block max-h-[220px] scroll-thin">
-                  {isOrdering
-                    ? selected.length > 0
-                      ? selectedOrderingItems
-                          .map((item, index) => `${index + 1}. ${item.text}`)
-                          .join("\n")
-                      : "No arrangement submitted"
-                    : isMc
-                      ? selected.length > 0
-                        ? question.options
-                            .filter((option) => selected.includes(option.id))
-                            .map((option) => `${option.label}. ${option.text}`)
-                            .join("\n")
-                        : "No option selected"
-                      : prompt}
-                </pre>
-              </div>
-
-              {phase === "running" || phase === "scoring" ? (
-                <div className="space-y-4" aria-live="polite">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="flex items-center gap-2 field-label">
-                      <span className={`h-[6px] w-[6px] ${urgent ? "bg-pending" : "bg-ink"} pulse-mark`} />
-                      {runningLabel}
-                    </span>
-                    <span className="helper tabular-nums">
-                      {phase === "scoring" ? scoringSeconds : runSeconds}s
-                    </span>
-                  </div>
-                  <div className="h-[2px] w-full overflow-hidden bg-rule">
-                    <div className="measure-sweep h-full bg-ink" />
-                  </div>
-                  <div className="space-y-2">
-                    {stages.map((stage, index) => {
-                      const done = index < activeStage;
-                      const active = index === activeStage;
-                      return (
-                        <div
-                          key={stage.label}
-                          className={`flex items-start gap-3 border p-3 ${
-                            active ? "border-ink bg-measure-tint" : done ? "border-ready bg-ready-tint" : "border-rule"
-                          }`}
-                        >
-                          <span
-                            className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center border helper ${
-                              done
-                                ? "border-ready bg-ready text-white"
-                                : active
-                                  ? "border-ink bg-ink text-white"
-                                  : "border-rule-strong text-faint"
-                            }`}
-                          >
-                            {done ? (
-                              <svg viewBox="0 0 12 12" className="h-[10px] w-[10px]" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                                <path d="M2.4 6.2l2.4 2.4 4.8-5.2" />
-                              </svg>
-                            ) : (
-                              index + 1
-                            )}
+            <div className="flex flex-col gap-4">{submittedContent}</div>
+          )}
+        </AnswerKeySurface>
+      ) : (
+        <SessionWorkspace
+          workspace={workspace}
+          statement={question.statement}
+          desiredAnswer={question.desiredAnswer}
+          allowCopy={question.allowCopy}
+          materialItems={materialItems}
+          filesIn={false}
+          imagesIn={false}
+          // A Single prompt forwards by Forwardable plus the shown/clean/deployment
+          // gates, without authoring Files In / Images In (#409).
+          forwardingMode="single_prompt"
+          forwardedIds={forwardedIds}
+          onToggleForward={toggleForwarded}
+        >
+          <div className="chat-main" role="region" aria-label="Answer">
+            {writing ? (
+              isOrdering ? (
+                <SingleTurnAnswerPanel
+                  title="Your order"
+                  meta="Drag the grip, or press Alt / Ctrl / Cmd + Arrow to move an item"
+                >
+                  {refusalNotice}
+                  {quizErrorNotice}
+                  {orderingAnswerList}
+                  {quiz ? (
+                    <>
+                      <p className="helper faint mt-3">
+                        Your order is saved when you move between questions; scoring happens once you submit
+                        the assessment.
+                      </p>
+                      {savingStatus}
+                    </>
+                  ) : (
+                    <p className="helper faint mt-3">
+                      Drag a grip to rearrange the items. Scoring is exact order against the answer key — no
+                      agent or judge is involved.
+                    </p>
+                  )}
+                </SingleTurnAnswerPanel>
+              ) : isMc ? (
+                <SingleTurnAnswerPanel
+                  title="Your selection"
+                  meta={multiSelect ? "Select all that apply" : "Single-select"}
+                >
+                  {refusalNotice}
+                  {quizErrorNotice}
+                  {mcOptions}
+                  {quiz ? (
+                    <>
+                      <p className="helper faint mt-3">
+                        Your answer is saved when you move between questions; scoring happens once you submit
+                        the assessment.
+                      </p>
+                      {savingStatus}
+                    </>
+                  ) : null}
+                </SingleTurnAnswerPanel>
+              ) : (
+                <SingleTurnAnswerPanel
+                  title="Your prompt"
+                  footer={<span className="helper faint">{prompt.length} characters</span>}
+                >
+                  {refusalNotice}
+                  {quizErrorNotice}
+                  {forwardedIds.length > 0 ? (
+                    <div className="attached-row composer-attachments">
+                      {forwardedIds.map((materialItemId) => {
+                        const material = materialItems.find((candidate) => candidate.id === materialItemId);
+                        const label = material?.title ?? materialItemId;
+                        return (
+                          <span key={`forwarded-${materialItemId}`} className="file-chip file-chip-forwarded">
+                            <FileIcon aria-hidden="true" />
+                            <span className="file-chip-name">Attached to prompt · {label}</span>
+                            <button
+                              type="button"
+                              className="file-chip-remove"
+                              aria-label={`Remove ${label} from the prompt`}
+                              onClick={() => toggleForwarded(materialItemId)}
+                            >
+                              <CloseIcon aria-hidden="true" />
+                            </button>
                           </span>
-                          <div>
-                            <div className="field-label">{stage.label}</div>
-                            <div className="mt-0.5 helper">{stage.detail}</div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <p className="helper faint">{progressNote}</p>
-                </div>
-              ) : null}
-
-              {adapter.attempt !== null && (phase === "finished" || phase === "scoring" || phase === "result") ? (
-                <div className="plate-foot">
-                  <span className="helper faint">
-                    {adapter.attempt.nextQuestionHref === null ? "All Questions finished" : "Question finished"}
-                  </span>
-                  <AttemptQuestionComplete attempt={adapter.attempt} />
-                </div>
-              ) : null}
-
-              {phase === "error" ? (
-                <div className="note note-danger">
-                  <span className="note-title">Evaluation failed</span>
-                  <p className="mb-3">{error}</p>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.location.reload()}>
-                    {singleTurnRetryLabel(adapter)}
-                  </button>
-                </div>
-              ) : null}
-
-              {phase === "closed" ? (
-                <div className="note">
-                  <span className="note-title">Session closed</span>
-                  <p className="mb-3">{error}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => window.location.reload()}
-                    >
-                      Reload
-                    </button>
-                    {adapter.homeHref ? (
-                      <Link href={adapter.homeHref} className="btn btn-primary btn-sm">
-                        Back to Employee home
-                      </Link>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-
-              {phase === "result" && result && adapter.attempt === null ? (
-                <>
-                  {resultFooter !== null ? (
-                    <div className="plate-foot">
-                      <span className="helper faint">{resultFooter.note}</span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {resultFooter.newAttempt ? (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => window.location.reload()}
-                          >
-                            New attempt
-                          </button>
-                        ) : null}
-                        {resultFooter.reportLink && sessionId !== null ? (
-                          <Link href={`/sessions/${sessionId}`} className="btn btn-secondary btn-sm">
-                            View report
-                          </Link>
-                        ) : null}
-                        {adapter.homeHref ? (
-                          <Link href={adapter.homeHref} className="btn btn-primary btn-sm">
-                            Back to Employee home
-                          </Link>
-                        ) : null}
-                      </div>
+                        );
+                      })}
                     </div>
                   ) : null}
-                  <EvaluationResultView result={result} />
-                </>
-              ) : null}
-            </div>
-          )}
-        </div>
-      </SessionWorkspace>
+                  <textarea
+                    value={prompt}
+                    onChange={(event) => {
+                      setPrompt(event.target.value);
+                      if (quiz) setQuizError(null);
+                    }}
+                    placeholder="Write the prompt you want the agent to follow…"
+                    aria-label="Your prompt"
+                    className="input h-auto min-h-[320px] flex-1 resize-y"
+                    spellCheck={false}
+                  />
+                  {quiz ? (
+                    <>
+                      <p className="helper faint mt-3">
+                        Your prompt is run and saved when you move between questions; judging starts once
+                        you submit the assessment.
+                      </p>
+                      {savingStatus}
+                    </>
+                  ) : null}
+                </SingleTurnAnswerPanel>
+              )
+            ) : (
+              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
+                {submittedContent}
+              </div>
+            )}
+          </div>
+        </SessionWorkspace>
+      )}
       <SessionAttemptHandoff
         attempt={adapter.attempt}
         open={
