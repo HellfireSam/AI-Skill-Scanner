@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
 import type { Page } from "@playwright/test";
+import { addQuestionInBuilder } from "./support/owned-questions";
 
 /**
  * Browser coverage for the Conversation rubric read/edit model (#288).
@@ -135,14 +136,12 @@ test("rubric read/edit model: editable Prompting, guidance save, Ready gate and 
 
   // -------------------------------------------------------------------------
   await test.step("a Conversation with no Deliverable field is Not Ready for that reason", async () => {
-    // Strict Question ownership (#394): a new Question is created inside an
+    // Strict Question ownership (#394, #424): a new Question is created inside an
     // Assessment from the builder; the global New question page is retired.
     await page.goto("/admin/assessments");
     await page.getByRole("link", { name: "Q3 customer insight", exact: true }).click();
     await page.getByRole("tab", { name: /^Questions/ }).click();
-    await page.getByLabel("New question type").selectOption("conversation");
-    await page.getByRole("button", { name: "New question", exact: true }).click();
-    await page.waitForURL(/\/admin\/questions\/.+\/config/, { timeout: 120_000 });
+    await addQuestionInBuilder(page, "conversation");
 
     // The Conversation needs its Problem statement and a Reference Turn before the
     // Deliverable gate can be the one reported (task relevance requires a scope).

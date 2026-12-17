@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createOwnedMcqQuestion } from "./support/owned-questions";
+import { createDraftAssessment, createOwnedMcqQuestion } from "./support/owned-questions";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
 import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
 
@@ -117,14 +117,7 @@ async function createDedicatedAssessment(
   admin: Page,
   input: { name: string; dueDate: string; examineeEmail: string; maxAttempts: number },
 ): Promise<number> {
-  await admin.goto("/admin/assessments");
-  await admin.getByRole("link", { name: "New assessment" }).click();
-  await expect(admin.getByRole("heading", { name: "New assessment", exact: true })).toBeVisible();
-  await admin.getByLabel("Name").fill(input.name);
-  await admin.getByRole("button", { name: "Create assessment" }).click();
-  await expect(admin).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
-  const assessmentId = Number(new URL(admin.url()).pathname.split("/").pop());
-  expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
+  const assessmentId = await createDraftAssessment(admin, input.name);
 
   const sections = admin.getByRole("tablist", { name: "Assessment sections" });
 

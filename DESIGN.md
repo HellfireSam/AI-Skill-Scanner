@@ -504,17 +504,22 @@ their configuration names, **Prompt injection** and **Relevance check**.
   submitted Attempt counts. There is no Reports column. Each row's **Preview** action is an eye icon
   button that opens the material-valid Assessment preview, or stays disabled with the first blocker's
   reason when the gate is closed; Delete is a bin icon button that confirms, and Edit is a pen icon
-  button into the builder. A **New assessment** action opens the builder. The Assessment name cell
+  button into the builder. A **New assessment** action creates a draft immediately (`Untitled assessment`, default Assessment type `Foundational AI Skills`) and opens the builder on Details; the old `/admin/assessments/new` form redirects to the list. The Assessment name cell
   carries only the name link into the builder.
 - **Assessment builder**: `/admin/assessments/[id]` — a left Index of label-only sections (**Publish ·
   Details · Questions · Scoring · Examinees · Attempt policy · Report granularity**) beside one open
-  section page under a persistent builder bar (**Preview assessment · Save draft · Publish**).
-  Details authors the name, description and the optional display-only **Due date**; Attempt policy
-  authors the required **Time limit (minutes)** (5–180 minutes for 300–10800 s, one clock from Start)
-  plus **Maximum attempts / Unlimited attempts** and the **Final score** aggregation. Publishing
-  freezes the Questions and order, weights, Attempt policy, time limit, due date, Examinee snapshot
-  and report granularity into an immutable version. **Preview assessment** follows the same
-  material-valid gate and previews the saved Assessment.
+  section page under a persistent builder bar (**Preview assessment · Save draft · Publish**). No
+  tab prints a descriptive lede or subtitle; field hints, validation messages, blocker lists and
+  empty-state copy remain. Details authors the name, description and the optional display-only
+  **Due date**; Attempt policy authors the required **Time limit (minutes)** (5–180 minutes for
+  300–10800 s, one clock from Start) plus **Maximum attempts / Unlimited attempts** and the
+  **Final score** aggregation. Questions adds placeholder Questions in place with **Add question**
+  (`New {Question type} question`, Not ready, appended to the order) without dropping unsaved
+  builder edits; the row title / pen opens Config View and the row actions are pen Config, eye
+  Preview, list Sessions and the remove icon. Publishing freezes the Questions and order, weights,
+  Attempt policy, time limit, due date, Examinee snapshot and report granularity into an immutable
+  version. **Preview assessment** follows the same material-valid gate and previews the saved
+  Assessment.
 - **Assessment preview**: `/admin/assessments/[id]/preview` — the admin **Preview Run** journey. It
   walks the version's Questions in order through the shared Examinee View runners (a never-published
   Draft previews its saved Questions; a published Assessment previews its latest published version),

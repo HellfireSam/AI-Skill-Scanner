@@ -11,6 +11,7 @@ import {
   referenceAttachmentGateError,
 } from "@/lib/configuration-service";
 import { parseQuestionConfigFile } from "@/lib/question-config-file";
+import { checkReadiness, previewMaterialValid } from "@/lib/readiness";
 import { defaultQuestionConfiguration } from "@/lib/question-configuration";
 import { conversationInstrumentDefaults } from "@/lib/conversation-instrument";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
@@ -56,10 +57,11 @@ function titleFromKey(key: string): string {
 /**
  * Adds a Question inside an owning Assessment (#394).
  *
- * Only two entry points exist: **New question** (type only; auto-title; creates
- * the draft owned by the Assessment immediately and returns its key so the Config
- * View opens) and **Import config** (parses the configuration file, clones its
- * file Assets, creates the Question owned by the Assessment and returns its key).
+ * Only two entry points exist: **Add question** (type only; auto-title; creates
+ * the draft owned by the Assessment immediately and returns its builder summary so
+ * the Questions tab can append the placeholder in place without navigating) and
+ * **Import config** (parses the configuration file, clones its file Assets,
+ * creates the Question owned by the Assessment and returns its key).
  * The old choose-from-Question-log path is gone; a Question can never be shared.
  */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -191,7 +193,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       return NextResponse.json({ ok: true, key: question.key });
     }
 
-    // New question: type only; auto-title; no pre-form.
+    // Add question: type only; auto-title; no pre-form.
     if (!isQuestionType(body.type)) return invalidInput("Choose a Question type.");
     const type = body.type;
     const title = `New ${QUESTION_TYPE_LABELS[type]} question`;
@@ -206,11 +208,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         : type === "open_ended"
           ? defaultPromptFields().map((field, index) => ({ ...field, sortOrder: index }))
           : [];
-    // A new Multiple choice Question starts with four options; a new Ordering
-    // Question starts with a default set of empty items in authored key order.
+    // A new Multiple choice Question starts with four empty options and no answer
+    // marked correct, so the placeholder stays Not ready until the author marks
+    // its key (#424); a new Ordering Question starts with its default empty items.
     const options =
       type === "multiple_choice"
-        ? ["A", "B", "C", "D"].map((label, index) => ({ label, text: "", isCorrect: index === 0 }))
+        ? ["A", "B", "C", "D"].map((label) => ({ label, text: "", isCorrect: false }))
         : type === "ordering"
           ? defaultOrderingItemPayloads()
           : undefined;
@@ -234,7 +237,26 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       },
       { actor },
     );
-    return NextResponse.json({ ok: true, key: question.key });
+    // Return the created placeholder's builder summary so Add question can append
+    // it in place without navigating or discarding unsaved builder edits (#424).
+    const readiness = checkReadiness(question, null);
+    const preview = previewMaterialValid(question);
+    return NextResponse.json({
+      ok: true,
+      key: question.key,
+      question: {
+        id: question.id,
+        key: question.key,
+        title: question.title,
+        type: question.type,
+        functionName: question.functionName ?? "Unassigned",
+        functionSlug: question.functionSlug ?? "unassigned",
+        ready: readiness.status === "ready",
+        readyReason: readiness.reason,
+        materialValid: preview.ok,
+        materialReason: preview.reason,
+      },
+    });
   } catch (error) {
     if (error instanceof ConfigurationSaveError) return invalidInput(error.message);
     logger.error("assessment question create failed", { error });

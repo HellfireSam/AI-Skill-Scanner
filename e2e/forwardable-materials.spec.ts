@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { addQuestionInBuilder } from "./support/owned-questions";
 
 /**
  * Browser coverage for the Forwardable Material permission (#399).
@@ -49,11 +50,7 @@ async function createConversation(page: Page): Promise<string> {
   await page.goto("/admin/assessments");
   await page.getByRole("link", { name: "Q3 customer insight", exact: true }).click();
   await page.getByRole("tab", { name: /^Questions/ }).click();
-  await page.getByLabel("New question type").selectOption("conversation");
-  await page.getByRole("button", { name: "New question", exact: true }).click();
-  await page.waitForURL(/\/admin\/questions\/([^/]+)\/config/, { timeout: 120_000 });
-  const key = page.url().match(/\/admin\/questions\/([^/]+)\/config/)?.[1] ?? "";
-  expect(key).not.toBe("");
+  const key = await addQuestionInBuilder(page, "conversation");
 
   await page.getByRole("textbox", { name: "Problem statement", exact: true }).fill(
     "Attach the supporting briefs to the prompt and draft the team update.",
@@ -90,11 +87,7 @@ async function createSinglePrompt(page: Page): Promise<string> {
   await page.goto("/admin/assessments");
   await page.getByRole("link", { name: "Q3 customer insight", exact: true }).click();
   await page.getByRole("tab", { name: /^Questions/ }).click();
-  await page.getByLabel("New question type").selectOption("open_ended");
-  await page.getByRole("button", { name: "New question", exact: true }).click();
-  await page.waitForURL(/\/admin\/questions\/([^/]+)\/config/, { timeout: 120_000 });
-  const key = page.url().match(/\/admin\/questions\/([^/]+)\/config/)?.[1] ?? "";
-  expect(key).not.toBe("");
+  const key = await addQuestionInBuilder(page, "open_ended");
 
   await page.getByRole("textbox", { name: "Problem statement", exact: true }).fill(
     "Attach the supporting briefs to the prompt and draft the team update.",

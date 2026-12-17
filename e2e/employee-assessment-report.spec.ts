@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createOwnedMcqQuestion } from "./support/owned-questions";
+import { createDraftAssessment, createOwnedMcqQuestion } from "./support/owned-questions";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
 import { LEARNER_LABEL_BANDS } from "../src/lib/learner-labels";
 
@@ -131,14 +131,7 @@ test("employee Assessment report: states, Final Score context, actions, course a
     });
 
     await test.step("admin creates, saves and publishes an MCQ-only Assessment with 2 Attempts", async () => {
-      await admin.goto("/admin/assessments");
-      await admin.getByRole("link", { name: "New assessment" }).click();
-      await expect(admin.getByRole("heading", { name: "New assessment", exact: true })).toBeVisible();
-      await admin.getByLabel("Name").fill(assessmentName);
-      await admin.getByRole("button", { name: "Create assessment" }).click();
-      await expect(admin).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
-      assessmentId = Number(admin.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
-      expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
+      assessmentId = await createDraftAssessment(admin, assessmentName);
 
       const index = admin.getByRole("tablist", { name: "Assessment sections" });
       MCQ_KEY = await createOwnedMcqQuestion(admin, {

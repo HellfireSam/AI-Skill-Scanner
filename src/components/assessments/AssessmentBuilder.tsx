@@ -41,7 +41,6 @@ import {
 } from "@/lib/classification-taxonomy";
 import {
   BUILDER_QUESTION_TYPE_OPTIONS,
-  BUILDER_WEIGHTING_LEDE,
   builderFrozenWeightsText,
   builderScoringSummaryText,
   builderWeightingAppliesText,
@@ -56,7 +55,7 @@ import {
   type DimensionWeights,
   type QuestionType,
 } from "@/lib/types";
-import { EmptyState, IconActionLink, SectionHeading, Stamp, TypeMark } from "@/components/ui";
+import { EmptyState, IconActionButton, IconActionLink, SectionHeading, Stamp, TypeMark } from "@/components/ui";
 import { CloseIcon, EditIcon, EyeIcon, ListIcon, PlusIcon } from "@/components/icons";
 import { AssessmentDeleteButton } from "@/components/assessments/AssessmentDeleteButton";
 import { ReorderGrip } from "@/components/reorder/ReorderGrip";
@@ -122,20 +121,6 @@ const SECTIONS = [
 type SectionId = (typeof SECTIONS)[number]["id"];
 type Section = (typeof SECTIONS)[number];
 
-const SECTION_LEDES: Record<SectionId, string> = {
-  publish:
-    "Publishing freezes the Questions and their order, the scoring weights, the time limit, the display-only due date, the Examinee snapshot and the Attempt policy. Review each section, then publish from here or from the bar above.",
-  details:
-    "The Assessment name, required type, description and optional due date. Questions, Scoring, Examinees and the Attempt policy are configured in the sections after this one.",
-  questions:
-    "The Examinee answers these in order. Add a Question inside this Assessment with New question or Import config; only Ready Questions can be published.",
-  scoring: BUILDER_WEIGHTING_LEDE,
-  examinees:
-    "The selected named Examinees are the exact audience. Function and Department filters are only a convenience for bulk selection; only explicit Examinee ids are saved and snapshotted when the Assessment is published.",
-  "attempt-policy":
-    "One Attempt policy for the whole Assessment, plus the Attempt's time limit. Each Attempt snapshots the policy it ran under.",
-};
-
 type Message = { kind: "ok" | "error" | "info"; text: string } | null;
 
 function sectionsFor(draft: AssessmentDraft, questionOptions: AssessmentQuestionOption[]): Section[] {
@@ -157,12 +142,13 @@ function initialSectionFrom(input: string | undefined, sections: Section[]): Sec
 export function AssessmentBuilder({
   initialAssessment,
   initialSection,
-  questionOptions,
+  questionOptions: initialQuestionOptions,
   functionOptions,
   employeeOptions,
   previewGate,
 }: Props) {
   const [assessment, setAssessment] = useState(initialAssessment);
+  const [questionOptions, setQuestionOptions] = useState(initialQuestionOptions);
   const [draft, setDraft] = useState<AssessmentDraft>(() => assessmentDraftFromRecord(initialAssessment));
   const [baseline, setBaseline] = useState(() => assessmentDraftSignature(assessmentDraftFromRecord(initialAssessment)));
   const [message, setMessage] = useState<Message>(null);
@@ -321,6 +307,17 @@ export function AssessmentBuilder({
   const setField = <K extends keyof AssessmentDraft>(key: K, value: AssessmentDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
 
+  const addQuestionOption = (question: AssessmentQuestionOption) => {
+    setQuestionOptions((current) =>
+      current.some((entry) => entry.id === question.id) ? current : [...current, question],
+    );
+    setDraft((current) =>
+      current.questionIds.includes(question.id)
+        ? current
+        : { ...current, questionIds: [...current.questionIds, question.id] },
+    );
+  };
+
   const sectionContent: Record<SectionId, ReactNode> = {
     details: <DetailsSection draft={draft} setField={setField} />,
     questions: (
@@ -330,6 +327,7 @@ export function AssessmentBuilder({
         setDraft={setDraft}
         questionOptions={questionOptions}
         selectedQuestions={selectedQuestions}
+        onQuestionAdded={addQuestionOption}
       />
     ),
     scoring: <ScoringSection draft={draft} setDraft={setDraft} weightedCount={weightedQuestions.length} />,
@@ -481,7 +479,6 @@ export function AssessmentBuilder({
 
         <div className="config-main">
           <div role="tabpanel" id="assessment-panel" aria-labelledby={`assessment-tab-${activeSection}`} className="min-w-0 space-y-6 pt-6">
-            <p className="max-w-[76ch] text-[13px] leading-relaxed text-muted">{SECTION_LEDES[activeSection]}</p>
             {sectionContent[activeSection]}
           </div>
         </div>
@@ -504,7 +501,7 @@ function DetailsSection({
   return (
     <section className="plate scroll-mt-20" id="details" aria-label="Assessment details">
       <div className="plate-head">
-        <SectionHeading title="Details" subtitle="The Assessment name and description." />
+        <SectionHeading title="Details" />
       </div>
       <div className="plate-body grid gap-4">
         <div>
@@ -580,18 +577,20 @@ function QuestionsSection({
   setDraft,
   questionOptions,
   selectedQuestions,
+  onQuestionAdded,
 }: {
   assessmentId: number;
   draft: AssessmentDraft;
   setDraft: React.Dispatch<React.SetStateAction<AssessmentDraft>>;
   questionOptions: AssessmentQuestionOption[];
   selectedQuestions: AssessmentQuestionOption[];
+  onQuestionAdded: (question: AssessmentQuestionOption) => void;
 }) {
   const router = useRouter();
   const [newType, setNewType] = useState<QuestionType>("open_ended");
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
-  const addQuestion = async (body: Record<string, unknown>) => {
+  const addQuestion = async (body: Record<string, unknown>, openConfig: boolean) => {
     setAdding(true);
     setAddError(null);
     try {
@@ -600,13 +599,37 @@ function QuestionsSection({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const data = (await response.json().catch(() => ({}))) as { ok?: boolean; key?: string; error?: string };
+      const data = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        key?: string;
+        error?: string;
+        question?: {
+          id: number;
+          key: string;
+          title: string;
+          type: QuestionType;
+          functionName: string;
+          functionSlug: string;
+          ready: boolean;
+          readyReason: string;
+          materialValid: boolean;
+          materialReason: string;
+        };
+      };
       if (!response.ok || !data.ok || !data.key) {
         setAddError(data.error ?? "The Question could not be created.");
         return;
       }
-      router.push(`/admin/questions/${encodeURIComponent(data.key)}/config`);
-      router.refresh();
+      if (openConfig) {
+        router.push(`/admin/questions/${encodeURIComponent(data.key)}/config`);
+        router.refresh();
+        return;
+      }
+      if (!data.question) {
+        setAddError("The Question was created, but it could not be added to this Assessment.");
+        return;
+      }
+      onQuestionAdded(data.question);
     } catch (error) {
       setAddError((error as Error).message);
     } finally {
@@ -621,7 +644,7 @@ function QuestionsSection({
       setAddError("The configuration file could not be read.");
       return;
     }
-    await addQuestion({ mode: "import", text, byteLength: file.size });
+    await addQuestion({ mode: "import", text, byteLength: file.size }, true);
   };
 
   const move = (from: number, to: number) => {
@@ -643,14 +666,11 @@ function QuestionsSection({
   return (
     <section className="plate scroll-mt-20" id="questions" aria-label="Assessment questions">
       <div className="plate-head">
-        <SectionHeading
-          title="Questions"
-          subtitle="The Examinee answers these in order. Questions belong to this Assessment only; only Ready Questions can be published."
-        />
+        <SectionHeading title="Questions" />
       </div>
       <div className="plate-body">
         {selectedQuestions.length === 0 ? (
-          <EmptyState title="No Questions yet" body="Use New question or Import config to add a Question owned by this Assessment." />
+          <EmptyState title="No Questions yet" body="Use Add question or Import config to add a Question owned by this Assessment." />
         ) : (
           <ol ref={containerRef} className="space-y-2" aria-label="Ordered Questions" data-reorder-list>
             {selectedQuestions.map((question) => (
@@ -663,7 +683,12 @@ function QuestionsSection({
                 <ReorderGrip label={question.title} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span className="text-[13px] font-semibold text-ink">{question.title}</span>
+                    <Link
+                      href={`/admin/questions/${question.key}/config`}
+                      className="row-title text-ink underline-offset-2 hover:underline"
+                    >
+                      {question.title}
+                    </Link>
                     <TypeMark type={question.type} />
                     {question.ready ? (
                       <Stamp tone="ready">Ready</Stamp>
@@ -691,19 +716,17 @@ function QuestionsSection({
                     label={`Sessions for ${question.title}`}
                     icon={<ListIcon aria-hidden="true" />}
                   />
-                  <button
-                    type="button"
-                    className="btn btn-quiet p-1 text-signal"
+                  <IconActionButton
+                    label={`Remove ${question.title}`}
+                    icon={<CloseIcon aria-hidden="true" />}
+                    className="text-signal"
                     onClick={() =>
                       setDraft((current) => ({
                         ...current,
                         questionIds: current.questionIds.filter((id) => id !== question.id),
                       }))
                     }
-                    aria-label={`Remove ${question.title}`}
-                  >
-                    <CloseIcon aria-hidden="true" />
-                  </button>
+                  />
                 </div>
               </li>
             ))}
@@ -736,10 +759,10 @@ function QuestionsSection({
               type="button"
               className="btn btn-primary"
               disabled={adding}
-              onClick={() => void addQuestion({ mode: "new", type: newType })}
+              onClick={() => void addQuestion({ mode: "new", type: newType }, false)}
             >
               <PlusIcon aria-hidden="true" />
-              {adding ? "Creating…" : "New question"}
+              {adding ? "Adding…" : "Add question"}
             </button>
             <label className="btn btn-secondary cursor-pointer">
               Import config
@@ -758,8 +781,8 @@ function QuestionsSection({
             </label>
           </div>
           <p className="hint">
-            New question asks only for the Question type and opens its Config View. Import config creates and owns a
-            new Question from a saved configuration file.
+            Add question creates a placeholder Question of the chosen type in this Assessment; open its row to
+            configure it. Import config creates and owns a new Question from a saved configuration file.
           </p>
           {addError === null ? null : (
             <p role="alert" className="note note-danger micro">
@@ -793,7 +816,6 @@ function ScoringSection({
       <div className="plate-head">
         <SectionHeading
           title="Scoring"
-          subtitle="One split for every Single prompt and Conversation Question in this Assessment."
           aside={
             <button
               type="button"
@@ -908,7 +930,6 @@ function ExamineesSection({
         <div className="plate-head">
           <SectionHeading
             title="Named Examinees"
-            subtitle="The selected employees are the exact audience, included in the published snapshot."
             aside={<span className="text-[12.5px] text-muted">{examineeCount} Examinees selected</span>}
           />
         </div>
@@ -1021,7 +1042,7 @@ function ExamineesSection({
             </ul>
           )}
 
-          <h3 className="mt-6 text-[13px] font-semibold text-muted">Selected Examinees</h3>
+          <h3 className="mt-6 text-[13px] font-medium text-muted">Selected Examinees</h3>
           {namedEmployees.length === 0 ? (
             <p className="mt-2 text-[12.5px] text-muted">No Examinees selected yet.</p>
           ) : (
@@ -1071,10 +1092,7 @@ function AttemptPolicySection({
   return (
     <section className="plate scroll-mt-20" id="attempt-policy" aria-label="Attempt policy">
       <div className="plate-head">
-        <SectionHeading
-          title="Attempt policy"
-          subtitle="One Attempt policy for the whole Assessment; each Attempt snapshots the policy it ran under."
-        />
+        <SectionHeading title="Attempt policy" />
       </div>
       <div className="plate-body space-y-5">
         <div className="border-b border-rule pb-4">
@@ -1217,10 +1235,7 @@ function PublishSection({
     <div className="space-y-6">
       <section className="plate" id="publish-summary" aria-label="Publish summary">
         <div className="plate-head">
-          <SectionHeading
-            title="Publish summary"
-            subtitle="Every item below is frozen into an immutable version when you publish."
-          />
+          <SectionHeading title="Publish summary" />
         </div>
         <div className="plate-body">
           <dl className="grid gap-x-8 gap-y-3 text-[13px] sm:grid-cols-2">
@@ -1281,7 +1296,7 @@ function PublishSection({
 
       <section className="plate" id="publish-freeze" aria-label="What publishing freezes">
         <div className="plate-head">
-          <SectionHeading title="What publishing freezes" subtitle="A published version never changes under delivered work." />
+          <SectionHeading title="What publishing freezes" />
         </div>
         <div className="plate-body">
           <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted">

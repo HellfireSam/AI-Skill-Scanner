@@ -1,6 +1,7 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { addQuestionInBuilder } from "./support/owned-questions";
 
 /**
  * Browser coverage for the Conversation session's material workspace (#288).
@@ -76,16 +77,12 @@ async function settle(page: Page, key: string): Promise<void> {
 
 /** Creates a structurally valid Conversation and returns its key. */
 async function createConversation(page: Page): Promise<string> {
-  // Strict Question ownership (#394): a fresh Conversation is created inside an
-  // Assessment from the builder; the retired global New question page is gone.
+  // Strict Question ownership (#394, #424): a fresh Conversation is added inside
+  // an Assessment from the builder; the retired global New question page is gone.
   await page.goto("/admin/assessments");
   await page.getByRole("link", { name: "Q3 customer insight", exact: true }).click();
   await page.getByRole("tab", { name: /^Questions/ }).click();
-  await page.getByLabel("New question type").selectOption("conversation");
-  await page.getByRole("button", { name: "New question", exact: true }).click();
-  await page.waitForURL(/\/admin\/questions\/([^/]+)\/config/, { timeout: 120_000 });
-  const key = page.url().match(/\/admin\/questions\/([^/]+)\/config/)?.[1] ?? "";
-  expect(key).not.toBe("");
+  const key = await addQuestionInBuilder(page, "conversation");
 
   // The Conversation needs its Problem statement and task-relevance scope before
   // a save can post (the builder creates the shell only).
