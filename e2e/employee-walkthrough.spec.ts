@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createOwnedMcqQuestion } from "./support/owned-questions";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
+import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
 
 /**
  * The employee walkthrough on a fresh **pilot** seed (#348; settled decisions,
@@ -383,14 +384,9 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(shell.getByRole("button", { name: "Previous question" })).toBeDisabled();
       await expect(shell.getByRole("button", { name: "Next question" })).toBeDisabled();
 
-      // Materials viewer closed by default; Expected output stays in the rail.
-      await expect(
-        employee.locator(
-          '.chat-shell [role="tablist"][aria-label="Open materials"] [role="tab"]',
-        ),
-      ).toHaveCount(0);
-      await expect(employee.locator(".chat-shell")).toHaveClass(/is-two-col/);
-      await expect(employee.getByText("Expected output", { exact: true })).toBeVisible();
+      // The Multiple choice Question uses the simple single-column answer-key
+      // card (#422): no rail, Materials viewer, Expected output or header controls.
+      await expectSimpleAnswerKeySurface(employee);
     });
 
     await test.step("answer the Question and use the one Submit assessment (no per-Question submit)", async () => {

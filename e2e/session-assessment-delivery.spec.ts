@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
+import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
 
 /**
  * Employee Assessment delivery (#336) on the Assessment-level Attempt model
@@ -20,8 +21,9 @@ import { expectAnswerKeyReport } from "./support/answer-key-report";
  *    Question 1 of 1 — the entry links resolve directly into the Question (no
  *    Attempt overview). The session header owns Employee home and the one Time
  *    remaining clock; the Attempt band names the Assessment, Question 1 of 1,
- *    Attempt 1 of 1 and Exit assessment; Expected output stays in the rail and
- *    the Materials viewer starts closed;
+ *    Attempt 1 of 1 and Exit assessment; the Multiple choice Question renders the
+ *    simple answer-key card (#422), with no rail, Materials, Expected output or
+ *    Brief/Materials header controls;
  * 4. finishing the Question posts `assessmentId` and `attempt` on the Session
  *    start, the last-Question Submit confirmation opens the per-Attempt
  *    Assessment report, and the Final Score/context reach the home and the
@@ -228,14 +230,9 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       await expect(shell.getByRole("button", { name: "Previous question" })).toBeDisabled();
       await expect(shell.getByRole("button", { name: "Next question" })).toBeDisabled();
 
-      // Materials viewer closed by default; Expected output stays in the rail.
-      await expect(
-        employee.locator(
-          '.chat-shell [role="tablist"][aria-label="Open materials"] [role="tab"]',
-        ),
-      ).toHaveCount(0);
-      await expect(employee.locator(".chat-shell")).toHaveClass(/is-two-col/);
-      await expect(employee.getByText("Expected output", { exact: true })).toBeVisible();
+      // The Multiple choice Question renders the simple single-column answer-key
+      // card (#422): no rail, Materials viewer, Expected output or header controls.
+      await expectSimpleAnswerKeySurface(employee);
 
       // The Submit assessment starts the Session, records the answer and submits
       // the whole Attempt; the body carries the Assessment and its Attempt number.

@@ -129,6 +129,7 @@ export function ChatSessionHeader({
   subline,
   variant = "conversation",
   showTime = true,
+  showWorkspaceControls = true,
 }: {
   title: string;
   /** Conversation only: the Agent's model, named in the sub-line and Session details. */
@@ -156,6 +157,12 @@ export function ChatSessionHeader({
   subline?: string;
   /** `single-turn` drops the token ring, Session details and Exit (T-R1-271). */
   variant?: SessionHeaderVariant;
+  /**
+   * Whether the header offers the Brief and Materials workspace controls (#422).
+   * The simple answer-key surface has no rail or Materials viewer, so it hides
+   * both controls while keeping the back link, title, time and Submit action.
+   */
+  showWorkspaceControls?: boolean;
   /**
    * The Attempt journey owns the one Assessment countdown in its shell bar, so
    * an Attempt-aware Session hides this per-Session time block (#343).
@@ -190,30 +197,34 @@ export function ChatSessionHeader({
           {conversation && tokenUsage ? <SessionTokenRing usage={tokenUsage} /> : null}
           <div className="session-actions">
             {submitAction}
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm session-brief-toggle"
-              onClick={onOpenRail}
-              aria-expanded={railOpen}
-              aria-controls="case-file-rail"
-              aria-label={
-                conversation
-                  ? "Open the Problem statement, Materials and conversation"
-                  : "Open the Problem statement and Materials"
-              }
-            >
-              Brief
-            </button>
-            {onOpenMaterials ? (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm session-materials-toggle"
-                onClick={onOpenMaterials}
-                aria-expanded={materialsOpen}
-                aria-controls="material-viewer"
-              >
-                Materials
-              </button>
+            {showWorkspaceControls ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm session-brief-toggle"
+                  onClick={onOpenRail}
+                  aria-expanded={railOpen}
+                  aria-controls="case-file-rail"
+                  aria-label={
+                    conversation
+                      ? "Open the Problem statement, Materials and conversation"
+                      : "Open the Problem statement and Materials"
+                  }
+                >
+                  Brief
+                </button>
+                {onOpenMaterials ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm session-materials-toggle"
+                    onClick={onOpenMaterials}
+                    aria-expanded={materialsOpen}
+                    aria-controls="material-viewer"
+                  >
+                    Materials
+                  </button>
+                ) : null}
+              </>
             ) : null}
             {conversation ? (
               <>

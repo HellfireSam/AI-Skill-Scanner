@@ -24,6 +24,8 @@
  * Run with: npm run test:session-runner
  */
 
+import { createElement } from "react";
+import { AnswerKeySurface } from "../src/components/session-runner/AnswerKeySurface";
 import type { AttemptRunnerContext } from "../src/components/assessment-attempt/attempt-context";
 import {
   autoSubmitsOnTimeout,
@@ -39,6 +41,7 @@ import {
   sameForwardedMaterialIds,
   sessionTimeActive,
   singlePromptAnswerUnchanged,
+  singleTurnPresentation,
   singleTurnQuizAnswerIsSkipped,
   singleTurnResultFooter,
   singleTurnRetryLabel,
@@ -48,7 +51,7 @@ import type {
   DeliveryAdapter,
   SessionRequester,
 } from "../src/lib/session-runner/index";
-import { assert, equal, rejects, suite } from "../tests/harness/index";
+import { assert, equal, rejects, renderToStaticMarkup, suite } from "../tests/harness/index";
 
 const STARTED_AT = "2026-12-15T10:00:00.000Z";
 
@@ -1133,4 +1136,69 @@ suite("session-runner", async () => {
       "an unanswered Single prompt is never treated as saved",
     );
   }
+
+  console.log("Answer-key Questions use the simple single-column surface (#422)");
+  {
+    equal(
+      singleTurnPresentation("multiple_choice"),
+      { layout: "simple", showWorkspaceControls: false },
+      "Multiple choice renders the simple card with no Brief/Materials controls",
+    );
+    equal(
+      singleTurnPresentation("ordering"),
+      { layout: "simple", showWorkspaceControls: false },
+      "Ordering renders the simple card with no Brief/Materials controls",
+    );
+    equal(
+      singleTurnPresentation("open_ended"),
+      { layout: "workspace", showWorkspaceControls: true },
+      "the weighted Single prompt keeps the workspace and its header controls",
+    );
+    const surface = renderToStaticMarkup(
+      createElement(
+        AnswerKeySurface,
+        {
+          statement: "Choose the prompt that returns exact JSON.",
+          allowCopy: { problemStatement: true, expectedOutput: true, materials: true },
+        },
+        createElement("button", { type: "button" }, "Option A"),
+      ),
+    );
+    assert(surface.includes("data-answer-key-surface"), "the answer-key surface carries its surface marker");
+    assert(surface.includes("data-answer-key-card"), "the answer-key surface renders one card");
+    const statementIndex = surface.indexOf("data-answer-key-statement");
+    const responseIndex = surface.indexOf("data-answer-key-response");
+    assert(
+      statementIndex >= 0 && responseIndex > statementIndex,
+      "the Question statement sits above the response inside the card",
+    );
+    assert(
+      surface.includes("Choose the prompt that returns exact JSON."),
+      "the statement renders from the Question",
+    );
+    assert(surface.includes("Option A"), "the response options render below the statement");
+    assert(
+      !surface.includes("case-file-rail") &&
+        !surface.includes("material-viewer") &&
+        !surface.includes("Brief") &&
+        !surface.includes("Expected output"),
+      "the simple surface renders no rail, Materials viewer, Brief control or Expected output",
+    );
+    const copyBlocked = renderToStaticMarkup(
+      createElement(
+        AnswerKeySurface,
+        {
+          statement: "Choose the prompt.",
+          allowCopy: { problemStatement: false, expectedOutput: true, materials: true },
+        },
+        createElement("button", { type: "button" }, "Option A"),
+      ),
+    );
+    assert(copyBlocked.includes('data-copy-allowed="false"'), "the statement honours the Allow copying setting");
+    assert(
+      copyBlocked.includes("Copying the problem statement is turned off for this Assessment."),
+      "a copy-blocked answer-key statement states the restriction",
+    );
+  }
+
 });

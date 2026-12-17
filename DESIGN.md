@@ -791,13 +791,19 @@ answer. Judging starts only at **Submit assessment** or the deadline auto-submit
 opens in its scoring or completed state.
 
 **Single-Turn runners** (Multiple Choice, Ordering, Single prompt) keep the page shell: a serif question title and
-ledge, the Statement (plus Materials on a weighted Single prompt; an answer-key Question has none, #421), one response surface, a countdown, and (for Admin Preview Runs only)
-the result view. On desktop the
+ledge, the Statement and one response surface, a countdown, and (for Admin Preview Runs only) the result
+view. An **answer-key Question** (Multiple choice or Ordering) renders the **simple single-column surface** on
+every mount (#422): one centred card with the Question statement at the top and the option buttons or
+Ordering grip list below, and no left case-file rail, Materials viewer, Expected output or Brief/Materials
+header controls; the trimmed header (title, time, Submit), the Attempt band and Exit, and the quiz
+skip/Next/Submit behaviour stay. A weighted **Single prompt** keeps the resizable workspace: the rail
+with Statement, Materials and Expected output, and the split below. On desktop the
 Materials | Response split is resizable — a 24px drag handle with a 1px hairline, keyboard operable as a
 vertical separator (Arrow keys, Home/End) and restored from browser storage per surface; double-click
 restores the designed 5/12 split. Below 1280px the panes stack and the handle is not rendered.
-**Expected output** is shown in the brief rail throughout Single prompt, Multiple choice and Ordering Sessions,
-as Conversation does; the earlier hidden-while-working rule (#226) is superseded (#343, ADR-0065). The
+**Expected output** is shown in the brief rail throughout a weighted Single prompt and Conversation Session
+(an answer-key Question has no rail and shows none); the earlier hidden-while-working rule (#226) is
+superseded (#343, ADR-0065). The
 result view (Admin Preview Runs) shows the weighted total, the dimension scores as a labelled flat strip,
 the answer key or the same explanatory field sections the Session report's Scoring section uses
 (measurement, formatted score and progress, full-marks requirement, judge evidence), and the agent
@@ -966,8 +972,10 @@ mentions "demo".
   assessment**; the Question position sits between **Previous** and **Next** arrow buttons and the
   header action is the one **Submit assessment** (disabled with a stated reason until every
   Question has an answer). Exit opens the truthful resumable confirmation dialog (Keep working /
-  Exit assessment; leaving keeps the Attempt in progress and the clock running). Materials start
-  closed; Expected output stays in the rail throughout. Moving with an arrow records the answer as a
+  Exit assessment; leaving keeps the Attempt in progress and the clock running). On a weighted
+  Question the Materials viewer starts closed and Expected output stays in the rail; an answer-key
+  Question uses the simple single-column card with no rail, Materials or Expected output (#422).
+  Moving with an arrow records the answer as a
   pending Session — Multiple choice selection, the Ordering arrangement, the Single prompt run, or the finished Conversation —
   and opens the next Question with no handoff overlay; an answered Question reopens with its saved
   answer (Multiple choice, Ordering and Single prompt editable/re-answerable; a finished Conversation

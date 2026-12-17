@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createOwnedMcqQuestion } from "./support/owned-questions";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
+import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
 
 /**
  * Browser coverage for the employee **Attempt journey** (#343, T-20261214-006;
@@ -24,8 +25,9 @@ import { expectAnswerKeyReport } from "./support/answer-key-report";
  *   → Exit assessment opens a truthful confirmation dialog (Keep working primary
  *     / Exit assessment secondary; the Attempt stays resumable and the timer
  *     keeps running); leaving and resuming continues the same countdown
- *   → Single-turn Expected output is visible in the rail throughout; the
- *     Materials viewer starts closed
+ *   → the answer-key Question uses the simple single-column surface (#422):
+ *     statement + options in one card, with no rail, Materials, Expected
+ *     output or Brief/Materials header controls
  *   → an early Submit on the unanswered Question opens one confirmation dialog
  *     (1 Question is unanswered and will count as 0; Keep working primary /
  *     Submit assessment secondary); Keep working keeps the Attempt in progress
@@ -222,10 +224,15 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       await expect(shell.getByRole("button", { name: "Previous question" })).toBeDisabled();
       await expect(shell.getByRole("button", { name: "Next question" })).toBeDisabled();
       await expect(employee.getByRole("button", { name: /pause|abandon/i })).toHaveCount(0);
-      // Materials viewer closed by default; Expected output stays in the rail.
-      await expect(employee.locator('.chat-shell [role="tablist"][aria-label="Open materials"] [role="tab"]')).toHaveCount(0);
-      await expect(employee.locator(".chat-shell")).toHaveClass(/is-two-col/);
-      await expect(employee.getByText("Expected output", { exact: true })).toBeVisible();
+      // Answer-key Questions use the simple single-column surface (#422): the
+      // statement and options sit in one card with no rail, Materials viewer,
+      // Expected output or Brief/Materials header controls.
+      const answerKeySurface = await expectSimpleAnswerKeySurface(employee);
+      await expect(answerKeySurface.locator("[data-answer-key-statement]")).toContainText(
+        `You are choosing the prompt for ${MCQ_TITLE}.`,
+      );
+      await expect(answerKeySurface.getByRole("button", { name: /^A\b/ })).toBeVisible();
+      await expect(answerKeySurface.getByRole("button", { name: /^B\b/ })).toBeVisible();
       await expect(employee.getByText(/Desired answer/)).toHaveCount(0);
       const pageText = await employee.locator("body").innerText();
       expect(pageText).not.toMatch(/\bdemo\b/i);

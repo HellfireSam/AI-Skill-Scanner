@@ -5,6 +5,7 @@ import path from "node:path";
 import { Client } from "pg";
 import { createOwnedMcqQuestion } from "./support/owned-questions";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
+import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
 
 /**
  * Browser coverage for the admin **Assessment preview** (#346, T-20261214-007;
@@ -24,7 +25,8 @@ import { expectAnswerKeyReport } from "./support/answer-key-report";
  *     return paths);
  *   - the persistent word-only `Preview Run — no Attempt recorded` line is
  *     visible across the shell and the report; the Assessment time limit is
- *     shown but not enforced; Expected output shows throughout;
+ *     shown but not enforced; the answer-key Questions use the simple card with
+ *     no rail, Materials, Expected output or Brief/Materials header controls;
  *   - before/after DB counts prove no assessment_attempts row, no attempts row
  *     for Preview Runs, no monitoring starter and no Assessment-linked Preview
  *     Session; the Preview Runs appear in the Session register's Preview Runs
@@ -354,12 +356,12 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
     await expect(page.locator("[data-preview-shell]")).toContainText("Question 1 of 2");
     await expect(page.locator("[data-preview-disclosure]")).toHaveText("Preview Run — no Attempt recorded");
 
-    // Clock shown but not enforced; single-turn Expected output shows throughout.
+    // Clock shown but not enforced; the answer-key Question uses the simple card.
     const shell = page.locator("[data-preview-shell]");
     await expect(shell).toContainText("Time limit 30 min · shown for reference, not enforced");
     await expect(page.locator("[data-attempt-clock]")).toHaveCount(0);
     await expect(page.getByText("Time remaining", { exact: true })).toHaveCount(0);
-    await expect(page.getByText("Expected output", { exact: true })).toBeVisible();
+    await expectSimpleAnswerKeySurface(page);
     await expect(page.getByRole("heading", { name: q1Title })).toBeVisible();
 
     // Question 1: answer correctly (100).
@@ -373,7 +375,7 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
     await expect(page).toHaveURL(new RegExp(`/admin/assessments/${journeyId}/preview\\?question=${q2Key}$`));
     await expect(shell).toContainText("Question 2 of 2");
     await expect(page.locator("[data-preview-disclosure]")).toHaveText("Preview Run — no Attempt recorded");
-    await expect(page.getByText("Expected output", { exact: true })).toBeVisible();
+    await expectSimpleAnswerKeySurface(page);
     await expect(page.getByRole("heading", { name: q2Title })).toBeVisible();
     await expect(page.getByText("Time remaining", { exact: true })).toHaveCount(0);
 

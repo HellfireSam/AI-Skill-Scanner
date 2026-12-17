@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createOwnedMcqQuestion, createReadyWeightedCopy } from "./support/owned-questions";
+import {
+  expectSimpleAnswerKeySurface,
+  expectWeightedSingleTurnWorkspace,
+} from "./support/answer-key-session";
 
 /**
  * Browser coverage for the **all-assessment quiz journey** on a mixed Assessment
@@ -135,6 +139,8 @@ test("mixed MCQ + Single prompt Attempt: arrows, saved answers, no early judging
         { timeout: 30_000 },
       );
       await expect(employee.getByRole("heading", { name: MCQ_TITLE })).toBeVisible({ timeout: 60_000 });
+      // The Multiple choice Question uses the simple single-column answer-key surface.
+      await expectSimpleAnswerKeySurface(employee);
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toContainText("Question 1 of 2");
       await expect(shell.getByRole("button", { name: "Previous question" })).toBeDisabled();
@@ -154,6 +160,8 @@ test("mixed MCQ + Single prompt Attempt: arrows, saved answers, no early judging
       );
       await expect(employee.getByRole("heading", { name: SINGLE_PROMPT_TITLE })).toBeVisible({ timeout: 60_000 });
       await expect(shell).toContainText("Question 2 of 2");
+      // The weighted Single prompt keeps the workspace: rail, Materials and Expected output.
+      await expectWeightedSingleTurnWorkspace(employee);
 
       const state = await employee.evaluate(
         async (url) => {
@@ -173,9 +181,11 @@ test("mixed MCQ + Single prompt Attempt: arrows, saved answers, no early judging
       const shell = employee.locator("[data-attempt-shell]");
       await shell.getByRole("button", { name: "Previous question" }).click();
       await expect(employee.getByRole("heading", { name: MCQ_TITLE })).toBeVisible({ timeout: 30_000 });
+      await expectSimpleAnswerKeySurface(employee);
       await expect(employee.getByRole("button", { name: /^A\b/ })).toHaveAttribute("aria-pressed", "true");
       await shell.getByRole("button", { name: "Next question" }).click();
       await expect(employee.getByRole("heading", { name: SINGLE_PROMPT_TITLE })).toBeVisible({ timeout: 30_000 });
+      await expectWeightedSingleTurnWorkspace(employee);
     });
 
     await test.step("Question 2 has no per-Question submit; Submit assessment enables on a valid prompt and opens the report", async () => {
