@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import { Dialog } from "@/components/Dialog";
 import styles from "./AttemptJourney.module.css";
 
 /**
@@ -11,6 +12,10 @@ import styles from "./AttemptJourney.module.css";
  * Questions are unanswered this dialog states how many will count as 0 under the
  * 0-rule. **Keep working** is the primary action and closes the dialog;
  * **Submit assessment** is the secondary action that submits.
+ *
+ * The shared `Dialog` primitive owns the modal contract (backdrop, focus in, Tab
+ * containment, Escape/backdrop close, scroll lock); this wrapper returns focus to
+ * the element that opened it when the employee keeps working.
  */
 export function AttemptSubmitDialog({
   open,
@@ -29,68 +34,67 @@ export function AttemptSubmitDialog({
 }) {
   const titleId = useId();
   const keepWorkingRef = useRef<HTMLButtonElement>(null);
-  const onKeepWorkingRef = useRef(onKeepWorking);
-  onKeepWorkingRef.current = onKeepWorking;
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
+
+  // Capture the trigger before the shared Dialog mounts and moves focus (its
+  // effects run before the parent's), and return to it when the dialog closes
+  // (Keep working, Escape or backdrop) without navigating.
+  if (open) {
+    if (!wasOpenRef.current && typeof document !== "undefined") {
+      returnFocusRef.current = document.activeElement as HTMLElement | null;
+    }
+    wasOpenRef.current = true;
+  } else if (wasOpenRef.current) {
+    wasOpenRef.current = false;
+  }
 
   useEffect(() => {
-    if (!open) return;
-    keepWorkingRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      onKeepWorkingRef.current();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    if (open) return;
+    const target = returnFocusRef.current;
+    returnFocusRef.current = null;
+    target?.focus?.();
   }, [open]);
 
   if (!open) return null;
   const questionLabel = unansweredCount === 1 ? "Question is" : "Questions are";
 
   return (
-    <div
-      className={styles.overlay}
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onKeepWorking();
-      }}
+    <Dialog
+      labelledBy={titleId}
+      onClose={onKeepWorking}
+      initialFocus={keepWorkingRef}
+      panelClassName={`dialog-panel ${styles.submitDialog}`}
     >
-      <div
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-      >
-        <span className="status status-pending">In progress</span>
-        <h2 id={titleId} className={styles.title}>
-          Submit assessment?
-        </h2>
-        <p className={styles.copy}>
-          {unansweredCount} {questionLabel} unanswered and will count as 0. Submitting finishes this
-          attempt and opens your Assessment report.
-        </p>
-        <div className={styles.actions}>
-          <button
-            ref={keepWorkingRef}
-            type="button"
-            className="btn btn-primary"
-            onClick={onKeepWorking}
-          >
-            Keep working
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={submitting === true}
-            onClick={onConfirm}
-          >
-            {submitting === true ? "Submitting…" : "Submit assessment"}
-          </button>
-        </div>
-        <p className={styles.note}>
-          Unanswered Questions are skipped and cannot be changed after you submit.
-        </p>
+      <span className="status status-pending">In progress</span>
+      <h2 id={titleId} className={styles.title}>
+        Submit assessment?
+      </h2>
+      <p className={styles.copy}>
+        {unansweredCount} {questionLabel} unanswered and will count as 0. Submitting finishes this
+        attempt and opens your Assessment report.
+      </p>
+      <div className={styles.actions}>
+        <button
+          ref={keepWorkingRef}
+          type="button"
+          className="btn btn-primary"
+          onClick={onKeepWorking}
+        >
+          Keep working
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={submitting === true}
+          onClick={onConfirm}
+        >
+          {submitting === true ? "Submitting…" : "Submit assessment"}
+        </button>
       </div>
-    </div>
+      <p className={styles.note}>
+        Unanswered Questions are skipped and cannot be changed after you submit.
+      </p>
+    </Dialog>
   );
 }

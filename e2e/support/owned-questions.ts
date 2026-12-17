@@ -275,3 +275,51 @@ export async function createReadyWeightedCopy(
   }
   return newKey;
 }
+
+/**
+ * Re-points an owned Ready weighted copy's cloned Validation certificate at its
+ * current saved configuration version after an e2e authoring edit (for example
+ * adding Materials or changing copy controls) changed the fingerprints. This is
+ * deterministic e2e setup only, mirroring `rebaselineCertificate` in the test
+ * helpers; product authoring still validates normally.
+ */
+export async function rebaselineReadyCopy(page: Page, key: string): Promise<void> {
+  // Wait for the current configuration read so any in-flight save has landed.
+  await page.evaluate(async (questionKey) => {
+    const response = await fetch(`/api/admin/questions/${encodeURIComponent(questionKey)}/configuration`);
+    await response.json().catch(() => ({}));
+  }, key);
+
+  const { Client } = await import("pg");
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  let connectionString = process.env.DATABASE_URL?.trim();
+  if (!connectionString) {
+    const env = fs.readFileSync(path.join(process.cwd(), ".env.local"), "utf8");
+    const match = env.match(/^DATABASE_URL=(.+)$/m);
+    connectionString = match?.[1]?.trim();
+  }
+  if (!connectionString) throw new Error("DATABASE_URL is required to rebaseline a fixture Validation.");
+  const client = new Client({ connectionString });
+  await client.connect();
+  try {
+    await client.query(
+      `update validations v
+          set config_hash = c.config_hash,
+              pipeline_hash = c.material_hash,
+              harness_hash = c.harness_hash,
+              harness_version = c.version,
+              model_id = c.model_id,
+              configuration_version = c.version
+         from question_configurations c, questions q
+        where q.id = c.question_id
+          and q.key = $1
+          and c.version = (select max(version) from question_configurations c2 where c2.question_id = q.id)
+          and v.question_id = q.id
+          and v.id = (select max(id) from validations v2 where v2.question_id = q.id and v2.status = 'passed')`,
+      [key],
+    );
+  } finally {
+    await client.end();
+  }
+}

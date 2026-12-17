@@ -268,7 +268,9 @@ export function allFieldsFullMarks(fields: FieldResult[]): boolean {
  * Assessment's split. Token Efficiency stays outside the Reference Score
  * (ADR-0044): it is measured by the dimension roll-up, not the rubric-field
  * baseline. Without resolved weights the historical per-field weighting is kept
- * byte-identically for legacy reads and direct callers.
+ * byte-identically for legacy reads and direct callers. When resolved weights are
+ * supplied but no judged dimension carries positive weight, the result is unknown
+ * (`null`): a zero-weight dimension never silently borrows the legacy average.
  */
 export function referenceScoreOf(
   fields: FieldResult[],
@@ -288,11 +290,10 @@ export function referenceScoreOf(
       }))
       .filter((entry) => entry.score !== null && entry.weight > 0);
     const totalWeight = judgedDimensions.reduce((sum, entry) => sum + entry.weight, 0);
-    if (judgedDimensions.length > 0 && totalWeight > 0) {
-      return round(
-        judgedDimensions.reduce((sum, entry) => sum + (entry.score ?? 0) * entry.weight, 0) / totalWeight,
-      );
-    }
+    if (judgedDimensions.length === 0 || totalWeight <= 0) return null;
+    return round(
+      judgedDimensions.reduce((sum, entry) => sum + (entry.score ?? 0) * entry.weight, 0) / totalWeight,
+    );
   }
   const judged = [...fields, ...promptFields].filter((field) => field.score !== null);
   if (judged.length === 0) return null;

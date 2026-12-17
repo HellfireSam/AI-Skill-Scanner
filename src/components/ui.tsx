@@ -92,7 +92,6 @@ export function PageHeader({
   );
 }
 
-/** One filter tab in a flat scope/readiness strip (black underline when active). */
 /**
  * The shared icon-only row action: a 32px square control whose accessible name
  * and tooltip both come from `label` (#414). The caller passes the icon as its
@@ -147,6 +146,7 @@ export function IconActionLink({
   );
 }
 
+/** One filter tab in a flat scope/readiness strip (black underline when active). */
 export function FilterLink({
   href,
   active,

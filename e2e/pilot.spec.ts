@@ -1075,7 +1075,9 @@ test("Single prompt Session report: Scoring and Transcript with every recorded r
   await page.goto("/admin/questions/finance-vendor-invoice-audit/sessions");
   const employees = page.locator('section[aria-label="Employee Sessions"]');
   await expect(employees.getByRole("heading", { name: "Employee Sessions", exact: true })).toBeVisible();
-  const reportLink = employees.getByRole("link", { name: "Report", exact: true }).first();
+  // The Session register's row action is the document icon link (#414), whose
+  // accessible name states the report it opens.
+  const reportLink = employees.getByRole("link", { name: /^Open report for / }).first();
   await expect(reportLink).toBeVisible();
   await reportLink.click();
   await expect(page).toHaveURL(/\/sessions\/\d+$/);

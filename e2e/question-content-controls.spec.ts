@@ -1,14 +1,16 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { createOwnedMcqQuestion } from "./support/owned-questions";
+import { createReadyWeightedCopy, rebaselineReadyCopy } from "./support/owned-questions";
 
 /**
  * Browser coverage for the Question content controls (#389): the three Allow
  * copying settings and the per-Material Allow download permission, enforced in
  * the shared Examinee View for both an employee Attempt and an Admin Preview Run.
  *
- * The journey authors its own Multiple Choice Selection Question inside its own
- * Assessment and invites its own employee, so no seeded Assessment is mutated:
+ * The journey authors its own Ready weighted Single prompt copy inside its own
+ * Assessment and invites its own employee, so no seeded Assessment is mutated
+ * (#421: answer-key Questions carry no Materials, so the Materials channel lives
+ * on a weighted Question):
  *   admin configures copy off for Problem statement, Expected output and
  *     Materials; uploads two file Materials (default download off) and enables
  *     download on the second only; the admin config view still offers Download
@@ -106,7 +108,10 @@ test("question content controls: copy protection and per-Material download enfor
   const employeeName = `Content Controls Employee ${stamp}`;
   const employeeEmail = `content-controls.${stamp}@hk.pwc.com`;
   const assessmentName = `Content controls assessment ${stamp}`;
-  const questionTitle = `Content controls question ${stamp}`;
+  // The owned copy imports the seeded weighted Single prompt's configuration
+  // (whose exported title is "Finance Vendor Invoice Audit"), so the examinee
+  // surfaces are labelled with that title.
+  const questionTitle = "Finance Vendor Invoice Audit";
   let assessmentId = 0;
   let questionKey = "";
   let inviteUrl = "";
@@ -133,16 +138,20 @@ test("question content controls: copy protection and per-Material download enfor
       assessmentId = Number(admin.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
       expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
 
-      questionKey = await createOwnedMcqQuestion(admin, {
+      questionKey = await createReadyWeightedCopy(admin, {
         assessmentId,
-        title: questionTitle,
-        correct: "B",
+        sourceKey: "finance-vendor-invoice-audit",
       });
     });
 
     await test.step("admin turns copy off for all three regions and authors two Materials with different download permissions", async () => {
       await admin.goto(`/admin/questions/${questionKey}/config`);
       await admin.getByRole("tab", { name: "Question design", exact: true }).click();
+      // The config file carries no Expected output, so the owned copy authors one
+      // here for the copy-protection check below (#389).
+      await admin
+        .getByRole("textbox", { name: "Expected output (optional)", exact: true })
+        .fill("A concise brief naming every discrepancy between the summary and the invoice line items.");
       const design = admin.locator("#design");
       const problemCopy = design.getByRole("checkbox", { name: "Problem statement", exact: true });
       const expectedCopy = design.getByRole("checkbox", { name: "Expected output", exact: true });
@@ -189,6 +198,11 @@ test("question content controls: copy protection and per-Material download enfor
         admin.getByRole("button", { name: "Save", exact: true }).first().click(),
       ]);
       expect(savedConfiguration.status(), "the configuration save succeeds").toBe(200);
+      // Adding Materials changed the configuration/material fingerprints, so
+      // re-point the e2e-cloned certificate at the saved version to keep the
+      // owned Question Ready for employee delivery (product authoring validates
+      // normally; #421 only moved Materials off answer-key Questions).
+      await rebaselineReadyCopy(admin, questionKey);
 
       // The admin config view can always download for authoring, even when
       // examinee download is off.

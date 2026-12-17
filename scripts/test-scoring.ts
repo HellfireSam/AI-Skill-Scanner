@@ -150,6 +150,14 @@ assert(
   close(referenceScoreOf(referenceOutputFields, referencePromptFields, { output: 50, prompt: 50, token_efficiency: 100 }), 31.3),
   "Token Efficiency stays outside the Reference Score and does not change it",
 );
+assert(
+  referenceScoreOf(referenceOutputFields, [], { output: 0, prompt: 100, token_efficiency: 0 }) === null,
+  "a judged dimension with zero resolved weight yields an unknown Reference Score, never the legacy average",
+);
+assert(
+  close(referenceScoreOf(referenceOutputFields, [], { output: 100, prompt: 0, token_efficiency: 0 }), 62.5),
+  "a zero-weight dimension is excluded and the judged positive-weight dimension stands alone",
+);
 
 console.log("validation effective-weight helpers (#428)");
 const parsedEffective = parseEffectiveWeightsJson(

@@ -16,6 +16,7 @@ import {
   type AuthoredTextMaterialFileType,
 } from "@/lib/material-authoring";
 import { isImageMimeType } from "@/lib/extraction/formats";
+import { formatBytes } from "@/lib/format";
 import { CloseIcon } from "@/components/icons";
 import { ReorderGrip } from "@/components/reorder/ReorderGrip";
 import { useReorder } from "@/components/reorder/useReorder";
@@ -101,12 +102,6 @@ function newId(prefix: string, existing: MaterialItem[]): string {
     candidate = `${base}-${suffix}`;
   }
   return candidate;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function ChannelToggle({

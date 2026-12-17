@@ -2133,6 +2133,23 @@ export async function markValidationRunning(organizationId: number, validationId
 }
 
 /**
+ * The Question's recorded dimension weights, read for the legacy fallback when a
+ * settled Validation row stores no effective weights (#428). Returns null when
+ * the Question row is gone, so the record reads as unknown rather than invented.
+ */
+async function questionDimensionWeightsForValidation(
+  organizationId: number,
+  questionId: number,
+): Promise<string | null> {
+  const [row] = await getDb()
+    .select({ dimensionWeights: questions.dimensionWeights })
+    .from(questions)
+    .where(and(eq(questions.organizationId, organizationId), eq(questions.id, questionId)))
+    .limit(1);
+  return row?.dimensionWeights ?? null;
+}
+
+/**
  * Applies a completed validation run (idempotent: only a queued/running row
  * settles). The outcome's own failure reason is stored with it: a replay that
  * ran but did not pass (a halted Turn, a missing judgement, an unelicited field)
@@ -2165,7 +2182,11 @@ export async function settleValidation(
     })
     .where(and(validationScope(organizationId, validationId), inArray(validations.status, IN_FLIGHT_VALIDATION_STATUSES)))
     .returning();
-  return rows[0] ? validationRowToRecord(rows[0]) : null;
+  if (!rows[0]) return null;
+  return validationRowToRecord(
+    rows[0],
+    await questionDimensionWeightsForValidation(organizationId, rows[0].questionId),
+  );
 }
 
 /** Records a terminal failure for a queued/running run (queue retries exhausted). */
@@ -2180,7 +2201,11 @@ export async function failValidation(
     .set({ status: "failed", passed: false, error, completedAt })
     .where(and(validationScope(organizationId, validationId), inArray(validations.status, IN_FLIGHT_VALIDATION_STATUSES)))
     .returning();
-  return rows[0] ? validationRowToRecord(rows[0]) : null;
+  if (!rows[0]) return null;
+  return validationRowToRecord(
+    rows[0],
+    await questionDimensionWeightsForValidation(organizationId, rows[0].questionId),
+  );
 }
 
 /**

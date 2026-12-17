@@ -666,6 +666,50 @@ A fast, framework-free suite covering the two pure authoring draft modules:
 helpers it used to import from `AssessmentBuilder` now come from the pure
 Assessment draft module.
 
+## Application revision wave suites (#414–#428)
+
+These suites pin the revision wave's shared foundations and changed contracts:
+
+```bash
+npm run test:ui-foundations            # pure/render: authored icons, icon actions, no-uppercase and width-stability rules
+npm run test:list-controls              # pure: List controls query/sort/filter helpers and both toolbar modes
+npm run test:reference-material-picker  # pure: Reference picker eligibility, preview shaping and disclosure contract
+npm run test:answer-key-config          # pure: answer-key Questions author/export/import/snapshot no Materials
+```
+
+- **`test:ui-foundations`** (#414): the eye/bin/list/document icon additions, the square icon-only action
+  contract (tooltip + accessible name; Delete still confirms), a `src/**` scan for uppercase/tracking-wide
+  classes and `text-transform: uppercase`, sentence-case medium table headers/row titles, the reserved
+  scrollbar gutter and matched empty-state width, and the DESIGN record claims. `test:list-controls` covers
+  `parseListControls`/`listControlsHref`, canonical query serialisation, sort order and filter matching,
+  plus URL-held and controlled toolbar rendering.
+- **`test:reference-material-picker`** (#419): eligibility delegates to the Reference-attachment gate;
+  attached state, empty messages, preview metadata/excerpt truncation/image URL fallback and the picker's
+  multi-select/Apply/Done/Escape/focus contract. `e2e/forwardable-materials.spec.ts` walks the picker on
+  the Reference prompt and a Reference conversation Turn.
+- **`test:answer-key-config`** (#421): Multiple choice and Ordering carry no Materials in config
+  draft/export/import/readiness/snapshot/examinee derivation; legacy stored answer-key Materials stay inert
+  and clear on the next save; weighted Question Materials and answer-key Problem statement/Expected output
+  are unchanged. `test:materials`, `test:materials-files`, `test:configuration`, `test:answer-key`,
+  `test:ordering` and `test:authoring-draft` are updated to the same contract.
+- **Session report (#418)**: `test:session-report` now covers the two labelled markdown instruction blocks
+  (Assessment criteria then authored Question-specific guidance), Conversation Deliverable markdown with
+  Artifact rows, and the admin-only CSV route's columns, RFC 4180 escaping, repeated metadata, no
+  transcript/deliverable body and admin/Organization access refusals; `test:assessor-context` proves the
+  Single prompt judge request carries the guidance, and `test:rubric-display`/`test:markdown` pin the
+  rendered blocks.
+- **Skip/Submit (#420)**: `test:assessment-attempts` covers always-available early Submit, live Session
+  settlement (Turns finish into a pending record, zero Turns abandon), the unanswered 0-rule, one Attempt
+  consumed and idempotent repeat Submit; `test:attempt-clock`/`test:session-runner` pin the deadline and
+  skip/save/confirmation policies. `e2e/employee-attempt-*`, `employee-ordering-journey`,
+  `employee-mixed-quiz-journey` and `employee-multi-question-journey` walk the new Next/Submit behaviour.
+- **Validation weights (#428)**: `test:validation` resolves the owning Assessment's current weights for
+  both Single prompt and Conversation Reference Score/roll-up, propagates effective weights through queued
+  settle, reads legacy records from recorded Question weights without fabrication, shows the stale marker
+  without rewriting stored results or Ready, and exercises no-owner/unresolved fallbacks;
+  `test:scoring` pins the dimension-weighted Reference Score, `test:conversation-assessment` the
+  Conversation certificate, and migration `0042` adds `validations.effective_weights_json`.
+
 ## Answer-key family and Ordering suites (#400–#404)
 
 ```bash

@@ -396,10 +396,17 @@ test("employee home: revised dashboard, upcoming rows, live states, nav, sizing 
     });
 
     await test.step("the home fits 1440×900 and stays full-bleed at 1920×1080 without scaling type", async () => {
+      // #414 reserves the vertical scrollbar gutter on the root, so the content
+      // width is the window width minus that gutter (the body's border-box
+      // width, which the full-bleed main fills). Measure it rather than assuming
+      // the bare viewport.
+      const layoutWidth = () =>
+        employee.evaluate(() => document.body.getBoundingClientRect().width);
+
       await employee.setViewportSize({ width: 1440, height: 900 });
       const narrow = await homeMetrics(employee);
       expect(narrow.headerHeight).toBe(56);
-      expect(narrow.mainWidth).toBeCloseTo(1440, 0);
+      expect(narrow.mainWidth).toBeCloseTo(await layoutWidth(), 0);
       expect(narrow.pageScrolls).toBe(false);
       expect(narrow.rootClips).toBe(false);
       expect(narrow.dueScrolls).toBe(false);
@@ -407,13 +414,14 @@ test("employee home: revised dashboard, upcoming rows, live states, nav, sizing 
       expect(narrow.actionsClipped).toBe(false);
 
       await employee.setViewportSize({ width: 1920, height: 1080 });
+      const wideExpected = await layoutWidth();
       await expect
         .poll(async () => (await homeMetrics(employee)).mainWidth)
-        .toBeCloseTo(1920, 0);
+        .toBeCloseTo(wideExpected, 0);
       const wide = await homeMetrics(employee);
-      // Full-width: the content fills the viewport, the type stays at the 1440
-      // design size, and the cards grow with the full-bleed grid.
-      expect(wide.mainWidth).toBeCloseTo(1920, 0);
+      // Full-width: the content fills the layout viewport, the type stays at the
+      // 1440 design size, and the cards grow with the full-bleed grid.
+      expect(wide.mainWidth).toBeCloseTo(wideExpected, 0);
       expect(wide.mainLeft).toBeCloseTo(0, 0);
       expect(wide.titleFont).toBeCloseTo(narrow.titleFont, 2);
       expect(wide.cardWidth).toBeGreaterThan(narrow.cardWidth);
@@ -433,9 +441,10 @@ test("employee home: revised dashboard, upcoming rows, live states, nav, sizing 
         [1390, 720],
       ] as const) {
         await employee.setViewportSize({ width, height });
+        const fittedExpected = await layoutWidth();
         await expect
           .poll(async () => (await homeMetrics(employee)).mainWidth)
-          .toBeCloseTo(width, 0);
+          .toBeCloseTo(fittedExpected, 0);
         const fitted = await homeMetrics(employee);
         expect(fitted.pageScrolls, `${width}×${height} page scroll`).toBe(false);
         expect(fitted.rootClips, `${width}×${height} root clip`).toBe(false);
@@ -445,9 +454,10 @@ test("employee home: revised dashboard, upcoming rows, live states, nav, sizing 
       }
 
       await employee.setViewportSize({ width: 1440, height: 950 });
+      const finalExpected = await layoutWidth();
       await expect
         .poll(async () => (await homeMetrics(employee)).mainWidth)
-        .toBeCloseTo(1440, 0);
+        .toBeCloseTo(finalExpected, 0);
     });
 
     await test.step("starting the Assessment from the home row flips it to In progress with Resume", async () => {

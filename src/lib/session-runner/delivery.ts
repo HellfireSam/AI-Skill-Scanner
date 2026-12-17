@@ -305,7 +305,9 @@ export function singleTurnQuizAnswerIsSkipped(args: {
   orderingTouched: boolean;
 }): boolean {
   if (args.isOrdering) return !args.orderingTouched;
-  if (args.isMultipleChoice) return args.savedSessionId === null && args.selectionLength === 0;
+  // An empty Multiple choice draft is a skip even when an earlier selection was
+  // saved and then cleared: never create an empty finished Session record.
+  if (args.isMultipleChoice) return args.selectionLength === 0;
   return args.prompt.trim().length < 10;
 }
 

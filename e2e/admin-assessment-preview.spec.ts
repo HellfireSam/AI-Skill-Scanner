@@ -339,7 +339,8 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
     await publishThroughBuilder(page);
     await page.goto("/admin/assessments");
     const row = page.locator("tr").filter({ hasText: journeyName }).first();
-    const previewLink = row.getByRole("link", { name: "Preview", exact: true });
+    // Row actions are icon links (#414); the accessible name includes the Assessment.
+    const previewLink = row.getByRole("link", { name: `Preview ${journeyName}`, exact: true });
     await expect(previewLink).toHaveAttribute("href", `/admin/assessments/${journeyId}/preview`);
     const countsBefore = await readCounts(journeyId, [q1Key, q2Key]);
     expect(countsBefore.assessmentAttempts).toBe(0);
@@ -473,7 +474,7 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
     // Assessments list row Preview is live too; opening it walks the Draft Question with its warning.
     await page.goto("/admin/assessments");
     const row = page.locator("tr").filter({ hasText: draftValidName }).first();
-    await row.getByRole("link", { name: "Preview", exact: true }).click();
+    await row.getByRole("link", { name: `Preview ${draftValidName}`, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/assessments/${draftValidId}/preview$`));
     await expect(page.getByRole("heading", { name: validNotReadyTitle })).toBeVisible();
     await expect(page.locator("[data-preview-shell]")).toContainText("Draft — not published yet");
@@ -516,7 +517,12 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
     // Assessments list: disabled Preview with the first blocker's reason visible.
     await page.goto("/admin/assessments");
     const listRow = page.locator("tr").filter({ hasText: invalidAssessmentName }).first();
-    const blockedListPreview = listRow.getByText("Preview", { exact: true });
+    // Row actions are icon links/spans (#414); the disabled eye keeps its
+    // accessible name, tooltip reason and aria-disabled state.
+    const blockedListPreview = listRow.getByRole("link", {
+      name: `Preview ${invalidAssessmentName}`,
+      exact: true,
+    });
     await expect(blockedListPreview).toHaveAttribute("aria-disabled", "true");
     await expect(blockedListPreview).toHaveAttribute("title", INVALID_REASON);
     await expect(listRow.getByText(INVALID_REASON, { exact: true })).toBeVisible();

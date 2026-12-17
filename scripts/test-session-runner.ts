@@ -418,6 +418,16 @@ suite("session-runner", async () => {
       singleTurnQuizAnswerIsSkipped({
         ...skipArgs,
         isMultipleChoice: true,
+        savedSessionId: 12,
+        selectionLength: 0,
+      }),
+      true,
+      "clearing a previously saved Multiple choice selection is a skip, not a new empty Session",
+    );
+    equal(
+      singleTurnQuizAnswerIsSkipped({
+        ...skipArgs,
+        isMultipleChoice: true,
         selectionLength: 1,
       }),
       false,

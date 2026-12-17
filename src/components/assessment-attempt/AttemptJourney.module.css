@@ -87,6 +87,14 @@
   padding: 26px 28px 24px;
 }
 
+/* The Submit confirmation uses the shared Dialog primitive (#420); this is only
+   its panel width/padding, matching the Attempt's other dialogs. */
+.submitDialog {
+  width: min(560px, 100%);
+  overflow-y: auto;
+  padding: 26px 28px 24px;
+}
+
 .handoffDialog {
   width: min(720px, 100%);
 }

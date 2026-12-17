@@ -150,10 +150,13 @@ export function createDefaultValidationRunner(runOptions: ValidationRunOptions =
       question.type,
       runOptions,
     );
-    return evaluateQuestionPipeline(
-      question,
-      conversationJudgeRunner ? { ...runOptions, conversationJudgeRunner } : runOptions,
-    );
+    return evaluateQuestionPipeline(question, {
+      ...runOptions,
+      // The owning-Assessment weight lookup is tenant-scoped by the job's own
+      // Organization (#428, ADR-0085).
+      organizationId: data.organizationId,
+      ...(conversationJudgeRunner ? { conversationJudgeRunner } : {}),
+    });
   };
 }
 

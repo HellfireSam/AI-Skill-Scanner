@@ -1524,7 +1524,12 @@ async function main(): Promise<void> {
     );
     assert(guidanceKey !== undefined, "the pinned Meeting notes report carries its stored Question-specific guidance");
     const storedGuidance = meetingReport.fieldGuidance[guidanceKey ?? ""] ?? "";
-    assert(storedGuidance.includes("{{problemStatement}}") === false || storedGuidance.length > 0, "the stored guidance is read from the pinned snapshot");
+    assert(
+      storedGuidance.startsWith("GUIDANCE: PROMPT CLARITY (Yes / No)") &&
+        storedGuidance.includes("Judge only what the examinee wrote.") &&
+        storedGuidance.includes("A. Task and artifact."),
+      "the stored guidance is read verbatim from the pinned snapshot, not reconstructed from current copy",
+    );
     const meetingHtml = renderToStaticMarkup(
       createElement(SessionReport, {
         report: meetingReport,

@@ -386,12 +386,13 @@ their configuration names, **Prompt injection** and **Relevance check**.
   right-aligned numeric columns; table column headers are sentence case at medium/500 weight, row title
   links are medium and no table cell is a whole-line bold block; narrow screens stack rows into
   labelled blocks instead of scrolling the page sideways.
-- **List controls** (`ListControls`, pure helpers in `src/lib/list-controls.ts`): the one toolbar above
-  a list — keyword search, facet filters, `Sort by` and a result count. **URL-held mode** serves
+- **List controls** (`ListControls`, pure helpers in `src/lib/list-controls.ts`): the one shared toolbar
+  for lists — keyword search, facet filters, `Sort by` and a result count. **URL-held mode** serves
   server-driven lists with a GET/navigation that preserves the query; **controlled mode** serves
   client-side lists through caller-owned state. The pure helpers parse and serialise the canonical
   query, resolve sort order and match keywords and facets. List filters render as labelled selects with
-  an All option; active state is colour/underline only.
+  an All option; active state is colour/underline only. The list surfaces adopt the toolbar as they are
+  reworked (#415–#417); until then their bespoke filters remain.
 - **Summary band**: one flat grey band of measured facts with units and n (`SummaryBand`/`SummaryCell`) —
   never a KPI-card grid and never four separate cards.
 - **Charts**: flat horizontal bars on a hairline grid, charcoal/orange/tangerine/faint-grey, labelled with
@@ -455,7 +456,10 @@ their configuration names, **Prompt injection** and **Relevance check**.
   **Breakdown of Deliverable score** / **Breakdown of Prompting score** with the report's shared
   subtitle and its collapsed field rows (title, stored overview, scoring rule immediately left of the
   percentage; expanded, **Instructions given to the assessor** → **Scoring Criteria** → the counted/found
-  evidence). The report-only aids are absent: no **Feedback** block (no tip, no-action line or Related
+  evidence). The replay log also prints the certificate's **effective weights** and their **source**
+  (owning Assessment, Question fallback or recorded legacy Question weights, #428, ADR-0085); when the
+  owning Assessment's current weights differ from the stored ones it shows a **Needs revalidation**
+  marker without changing the stored Reference Score, roll-up or Ready status. The report-only aids are absent: no **Feedback** block (no tip, no-action line or Related
   course line) and no peer comparison at any level. A certificate that stored no dimension roll-up or no
   judged field evidence explains the gap instead of printing a fabricated score or field. There is no
   declared-submission entry: Validation judges the replay's own final response (#145). A Single prompt
@@ -677,8 +681,8 @@ their configuration names, **Prompt injection** and **Relevance check**.
 stored Session record — one Question's Session inside an Assessment Attempt, a legacy direct Session,
 or a Preview Run — mounted at the `/sessions/<session id>` route. It is an admin surface: an employee
 visiting the route is redirected to the per-Attempt **Assessment report** for the Attempt the Session
-ran under (a legacy direct Session is refused). It never offers an action, never recalculates a score,
-and never fabricates one.
+ran under (a legacy direct Session is refused). Its one action is the admin-only **Export CSV** download
+(#418); it never recalculates a score and never fabricates one.
 
 - The page header owns the Session's state (a finished Session reads **Finished** whether it finished
   explicitly or hit its time limit; a `pending` Session record in an in-progress Attempt reads
@@ -710,8 +714,10 @@ and never fabricates one.
   and count with **Not enough peer attempts yet** and no marker or delta (ADR-0048).
 - **Field evidence** is the report's own presentation (#180, ADR-0048): each rubric field is a collapsed
   row with the Title, the assessor's one-line overview when stored, and the Scoring rule immediately left
-  of the percentage. Expanded, the order is **Instructions given to the assessor** (the stored field
-  description as sanitised markdown, full width, its own nested disclosure) → **Scoring Criteria** (the
+  of the percentage. Expanded, the order is **Instructions given to the assessor** (a nested disclosure
+  carrying two labelled sanitised-markdown blocks, **Assessment criteria** from the stored field
+  description then **Question-specific guidance** when authored, both verbatim with template identifiers
+  unresolved, #418) → **Scoring Criteria** (the
   assessor's explanation) → the counted/found evidence (**# / Item / Description** with verbatim quotes
   for count rules; one description for Yes / No; a not-elicited field explains why) → **Feedback** with
   the **Prompting tips** or the full-marks no-action line, the field's peer track and one **Related

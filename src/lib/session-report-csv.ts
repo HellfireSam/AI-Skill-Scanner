@@ -4,8 +4,10 @@
  * Built from the same Session report read model the page renders — never a
  * second query — and one row per Rubric Field, with the report and Session
  * metadata repeated on every row so a single downloaded file is self-describing.
- * The export carries assessment evidence only: no transcript, Submission,
- * Deliverable, Material or Artifact content enters a cell.
+ * The export carries assessment evidence only: no transcript, full Submission /
+ * Deliverable body, Material body or Artifact content enters a cell. The short
+ * Evidence column is the stored judge evidence note (which may quote a brief
+ * excerpt of the deliverable, as the on-page field evidence does).
  *
  * Escaping is RFC 4180: a cell containing a comma, quote or line break is quoted
  * and its quotes are doubled; an authored newline stays inside its quoted cell.

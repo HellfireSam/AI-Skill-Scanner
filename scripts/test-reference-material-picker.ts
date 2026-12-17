@@ -204,10 +204,10 @@ async function main(): Promise<void> {
     equal(document.kindLabel, "Document", "the kind label is sentence case");
     equal(document.filename, "brief.md", "the preview carries the filename");
     equal(document.mimeType, "text/markdown", "the preview carries the MIME type");
-    equal(document.sizeLabel, "2 KB", "the preview carries the formatted size");
+    equal(document.sizeLabel, "1.5 KB", "the preview carries the formatted size");
     equal(
       document.meta,
-      "Document · brief.md · text/markdown · 2 KB",
+      "Document · brief.md · text/markdown · 1.5 KB",
       "the metadata line carries kind, filename, MIME type and size",
     );
     equal(
@@ -272,7 +272,7 @@ async function main(): Promise<void> {
     equal(imageWithUrl.emptyMessage, null, "an image with a thumbnail has no empty message");
     equal(
       imageWithUrl.meta,
-      "Image · site.png · image/png · 2 KB",
+      "Image · site.png · image/png · 2.0 KB",
       "an image preview still carries kind, filename, MIME type and size",
     );
 
@@ -292,7 +292,7 @@ async function main(): Promise<void> {
     );
 
     equal(formatReferenceMaterialBytes(512), "512 B", "small sizes format as bytes");
-    equal(formatReferenceMaterialBytes(1536), "2 KB", "kilobyte sizes round to whole KB");
+    equal(formatReferenceMaterialBytes(1536), "1.5 KB", "kilobyte sizes share the product's one-decimal format");
     equal(formatReferenceMaterialBytes(2 * 1024 * 1024), "2.0 MB", "megabyte sizes keep one decimal");
     equal(
       formatReferenceMaterialBytes(Number.NaN),

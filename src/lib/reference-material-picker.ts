@@ -11,6 +11,7 @@
  */
 
 import { isImageMimeType } from "./extraction/formats";
+import { formatBytes } from "./format";
 import { referenceAttachmentCapabilityError, referenceAttachmentId } from "./reference-attachments";
 import type {
   MaterialItem,
@@ -104,12 +105,10 @@ export function referenceMaterialEmptyMessage(target: ReferenceMaterialTarget): 
 /** A truncated extracted-text excerpt's default character limit. */
 export const REFERENCE_MATERIAL_EXCERPT_LIMIT = 1200;
 
-/** A file size in the Materials editor's shared format. */
+/** A file size in the shared display format (`formatBytes`), refusing unknowns. */
 export function formatReferenceMaterialBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "Unknown size";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return formatBytes(bytes);
 }
 
 /** The preview pane's read model for one eligible Material. */
