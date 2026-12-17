@@ -168,6 +168,11 @@ export interface ParseQuestionConfigFileContext {
    * or crafted client value can never bypass the cap.
    */
   byteLength?: number;
+  /**
+   * The cap for this parse. Defaults to the standalone Question file cap; the
+   * Assessment config file passes its own larger cap for nested Question entries.
+   */
+  maxBytes?: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -432,33 +437,36 @@ function extractionShapeError(value: unknown): string | null {
 /** One embedded Asset's shape and base64/size agreement. */
 function configAssetShapeError(value: unknown, index: number): string | null {
   const label = `The configuration file's asset ${index + 1}`;
-  if (!isRecord(value)) return `${label} is not valid.`;
+  // Name the JSON part as well as the human ordinal, so an Assessment file's
+  // nested refusal names `questions[n]` and `assets[0]` (ADR-0084, #427).
+  const path = index >= 0 ? ` (assets[${index}])` : "";
+  if (!isRecord(value)) return `${label}${path} is not valid.`;
   const filename = isNonEmptyString(value.filename) ? ` ("${value.filename}")` : "";
   if (!Number.isInteger(value.assetId) || (value.assetId as number) <= 0) {
-    return `${label}${filename} does not declare a valid source Asset id.`;
+    return `${label}${filename}${path} does not declare a valid source Asset id.`;
   }
   if (typeof value.contentHash !== "string" || !/^[0-9a-f]{64}$/.test(value.contentHash)) {
-    return `${label}${filename} does not carry a valid SHA-256 content hash.`;
+    return `${label}${filename}${path} does not carry a valid SHA-256 content hash.`;
   }
-  if (!isNonEmptyString(value.filename)) return `${label} does not name its file.`;
-  if (!isNonEmptyString(value.mimeType)) return `${label}${filename} does not declare a MIME type.`;
+  if (!isNonEmptyString(value.filename)) return `${label}${path} does not name its file.`;
+  if (!isNonEmptyString(value.mimeType)) return `${label}${filename}${path} does not declare a MIME type.`;
   if (!Number.isInteger(value.sizeBytes) || (value.sizeBytes as number) <= 0) {
-    return `${label}${filename} does not declare a valid byte size.`;
+    return `${label}${filename}${path} does not declare a valid byte size.`;
   }
   if (typeof value.base64 !== "string" || !isNonEmptyString(value.base64)) {
-    return `${label}${filename} does not carry its base64 bytes.`;
+    return `${label}${filename}${path} does not carry its base64 bytes.`;
   }
   const decoded = decodeBase64Strict(value.base64);
-  if (decoded === null) return `${label}${filename} does not carry valid base64 bytes.`;
+  if (decoded === null) return `${label}${filename}${path} does not carry valid base64 bytes.`;
   if (decoded.byteLength !== value.sizeBytes) {
-    return `${label}${filename} base64 bytes do not match its declared byte size.`;
+    return `${label}${filename}${path} base64 bytes do not match its declared byte size.`;
   }
   if (value.extractedText !== undefined && value.extractedText !== null && typeof value.extractedText !== "string") {
-    return `${label}${filename} carries invalid extraction text.`;
+    return `${label}${filename}${path} carries invalid extraction text.`;
   }
   if (value.extraction !== undefined && value.extraction !== null) {
     if (extractionShapeError(value.extraction) !== null) {
-      return `${label}${filename} carries invalid extraction provenance.`;
+      return `${label}${filename}${path} carries invalid extraction provenance.`;
     }
   }
   return null;
@@ -503,10 +511,11 @@ export function parseQuestionConfigFile(
   context: ParseQuestionConfigFileContext,
 ): ParseQuestionConfigFileResult {
   const byteLength = Math.max(context.byteLength ?? 0, byteLengthOf(text));
-  if (byteLength > QUESTION_CONFIG_FILE_MAX_BYTES) {
+  const maxBytes = context.maxBytes ?? QUESTION_CONFIG_FILE_MAX_BYTES;
+  if (byteLength > maxBytes) {
     return {
       ok: false,
-      error: `This file is larger than the ${QUESTION_CONFIG_FILE_MAX_BYTES / (1024 * 1024)} MB configuration-file limit.`,
+      error: `This file is larger than the ${maxBytes / (1024 * 1024)} MB configuration-file limit.`,
     };
   }
 

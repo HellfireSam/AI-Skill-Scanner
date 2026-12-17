@@ -1,7 +1,8 @@
 # Specification: Question and Assessment config files with embedded Materials (#426, #427)
 
-**Status:** **implemented** for the Question config file (#426, 17 December 2026);
-the Assessment config file (#427) follows on the same embedded-asset shape.
+**Status:** **implemented** for the Question config file (#426, 17 December 2026)
+and the Assessment config file (#427, 17 December 2026), on the same
+embedded-asset shape.
 Decision: [ADR-0084](../adr/0084-versioned-config-files-with-embedded-materials.md).
 
 ## Question config file (`pfe-question-config/2`)
@@ -84,8 +85,74 @@ Asset ids, or a content-hash mismatch at import.
 
 ## Assessment config file (`pfe-assessment-config/1`, #427)
 
-Follows in #427: Assessment name, type, description, due date, scoring weights,
-Attempt policy, time limit and ordered Questions with their full configuration
-snapshots and the same embedded `assets` shape; no named Examinees; 25 MiB cap;
-import creates a new draft Assessment and fresh Question keys with cloned/reused
-Assets. Not implemented by #426.
+The Assessment file is a self-contained snapshot of the Assessment's saved draft
+and its ordered Questions. It shares the Question file's embedded `assets` shape
+and is parsed by the same Question contract for every nested entry.
+
+```json
+{
+  "format": "pfe-assessment-config/1",
+  "exportedAt": "2026-12-17T09:00:00.000Z",
+  "actor": { "userId": 1, "name": "Admin" },
+  "assessment": {
+    "name": "Vendor spend audit",
+    "type": "Using AI Skills",
+    "description": "Prompt practice grounded in the vendor-spend material.",
+    "dueDate": "2026-12-31",
+    "weights": { "output": 45, "prompt": 45, "token_efficiency": 10 },
+    "attemptPolicy": { "maxAttempts": 1, "unlimitedAttempts": false, "attemptAggregation": "highest" },
+    "timeLimitSeconds": 5400
+  },
+  "questions": [
+    {
+      "questionKey": "finance-gross-margin-bridge-workbook",
+      "questionType": "conversation",
+      "title": "Gross margin bridge workbook",
+      "desiredAnswer": "",
+      "version": 3,
+      "createdAt": "2026-12-17T09:00:00.000Z",
+      "actor": { "userId": 1, "name": "Admin" },
+      "hashes": { "configHash": "…", "harnessHash": "…", "materialHash": "…" },
+      "format": "pfe-question-config/2",
+      "snapshot": { "shell": { }, "configuration": { } },
+      "assets": [ ]
+    }
+  ]
+}
+```
+
+- `assessment` carries the Assessment name, type, description, due date,
+  assessment-wide scoring weights, Attempt policy and time limit. Named Examinees
+  are never exported or imported.
+- `questions` is ordered as the Assessment delivers it. Every entry is a complete
+  Question configuration file (`pfe-question-config/2`) plus its display metadata
+  `title` and `desiredAnswer` (which never enter a configuration snapshot). The
+  entry's `assets` array is the #426 embedded-asset shape for every file Material,
+  image Material and reference upload; answer-key entries carry `assets: []` and
+  no Materials. Legacy `pfe-question-config/1` Question entries stay importable
+  under the Assessment file when their Asset ids resolve, exactly as standalone
+  v1 files do.
+- Export composes from the current saved Assessment and each Question's latest
+  saved configuration version — never the builder's unsaved browser edits — and
+  refuses missing, unclean or hash-mismatched stored Asset bytes. The filename is
+  `<sanitised name>-assessment-config.json`; the attachment response owns header
+  sanitisation.
+- The file cap is **25 MiB**, checked before parsing. Import errors name the
+  offending part: `assessment.name`, `assessment.weights.output`,
+  `assessment.timeLimitSeconds`, `questions[2]`, and a nested asset's
+  `assets[0]` / filename.
+- `POST /api/admin/assessments/import` creates a **new draft** Assessment and new
+  Question rows with **fresh keys**; it never overwrites an existing Assessment.
+  Embedded Assets are decoded, hash/size/type-validated, stored content-addressed
+  and recorded as clean rows on the new Questions, deduplicated by content hash
+  and filename within each Question (ADR-0076); it needs no source deployment.
+  The imported Assessment starts as a Draft (published state is not imported),
+  with the file's settings validated against the same draft rules as the builder
+  (missing optional fields resolve the builder defaults). A refusal removes the
+  partially created draft.
+- `GET /api/admin/assessments/[id]/configuration/export` serves the file from the
+  builder's **Export config** link; the Assessments list's **Import config** beside
+  **New assessment** posts the file and opens the new builder on Details. Both
+  routes use admin auth, Organization scoping, Origin/Sec-Fetch-Site checks, JSON
+  parsing limits and `422 INVALID_INPUT` refusal messaging like the other admin
+  configuration routes.

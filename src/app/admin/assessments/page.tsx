@@ -4,6 +4,7 @@ import { requireAdminIdentity } from "@/lib/auth/server";
 import { EmptyState, IconActionLink, PageHeader, Stamp } from "@/components/ui";
 import { EditIcon, EyeIcon } from "@/components/icons";
 import { AssessmentDeleteButton } from "@/components/assessments/AssessmentDeleteButton";
+import { AssessmentImportButton } from "@/components/assessments/AssessmentImportButton";
 import { ListControls } from "@/components/ListControls";
 import {
   ADMIN_ASSESSMENTS_LIST_PATH,
@@ -53,11 +54,14 @@ export default async function AssessmentsPage({
         title="Assessments"
         subtitle="Assessments delivered to named Examinees, each with one required type and one shared Attempt policy."
         actions={
-          <form action={createAssessmentAction}>
-            <button type="submit" className="btn btn-primary">
-              New assessment
-            </button>
-          </form>
+          <div className="flex items-start gap-2">
+            <AssessmentImportButton />
+            <form action={createAssessmentAction}>
+              <button type="submit" className="btn btn-primary">
+                New assessment
+              </button>
+            </form>
+          </div>
         }
       />
 
