@@ -206,6 +206,28 @@ test("forwardable Materials: config tooltips and independent Attach to prompt / 
   await expect(reloadedMaterials.getByRole("checkbox", { name: "Attachable to prompt" }).nth(1)).not.toBeChecked();
   await expect(reloadedMaterials.getByRole("checkbox", { name: "Allow download" }).nth(1)).toBeChecked();
 
+  // Each Reference conversation Turn has one Attach material picker listing only
+  // Materials eligible under the Reference-attachment gate (#419).
+  await page.getByRole("tab", { name: "Reference conversation" }).click();
+  const turn = page.locator("#reference-conversation [data-reorder-item]").first();
+  const turnPickerTrigger = turn.getByRole("button", { name: "Attach material", exact: true });
+  await turnPickerTrigger.click();
+  const turnPickerPanel = turn.locator(".insert-picker-panel");
+  await expect(turnPickerPanel).toBeVisible();
+  await expect(turnPickerPanel.getByRole("checkbox", { name: "attach-only.md", exact: true })).toBeVisible();
+  await expect(turnPickerPanel.getByRole("checkbox", { name: "download-only.md", exact: true })).toHaveCount(0);
+  await turnPickerPanel.getByRole("checkbox", { name: "attach-only.md", exact: true }).check();
+  await turnPickerPanel.getByRole("button", { name: "Attach", exact: true }).click();
+  await expect(
+    turnPickerPanel.getByRole("checkbox", { name: "attach-only.md (Attached)", exact: true }),
+  ).toBeChecked();
+  await expect(
+    turnPickerPanel.getByRole("checkbox", { name: "attach-only.md (Attached)", exact: true }),
+  ).toBeDisabled();
+  await turnPickerPanel.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(turnPickerPanel).toHaveCount(0);
+  await expect(turn.getByText("attach-only.md", { exact: true })).toBeVisible();
+
   // Admin Preview Examinee View: the two actions work independently.
   await page.goto(`/admin/questions/${key}/examinee`);
   await expect(page.getByText("Session started")).toBeVisible({ timeout: 180_000 });
@@ -311,11 +333,43 @@ test("Single prompt Materials: Forwardable authoring, Reference prompt attachmen
   });
   expect([200, 201], "upload reference prompt file").toContain((await referenceUpload).status());
   await expect(referencePrompt.getByText("single-reference-only.md")).toBeVisible();
-  const attachReferenceButton = referencePrompt.getByRole("button", {
-    name: "Attach Single attach brief to the Reference prompt",
+  // One Attach material picker replaces the per-Material Attach to prompt
+  // buttons (#419). It follows the config Insert disclosure contract: Escape
+  // closes and returns focus, an outside click closes.
+  const materialPickerTrigger = referencePrompt.getByRole("button", {
+    name: "Attach material",
+    exact: true,
   });
-  await attachReferenceButton.click();
-  await expect(attachReferenceButton).toBeDisabled();
+  await materialPickerTrigger.click();
+  const pickerPanel = referencePrompt.locator(".insert-picker-panel");
+  await expect(pickerPanel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(pickerPanel).toHaveCount(0);
+  await expect(materialPickerTrigger).toBeFocused();
+  await materialPickerTrigger.click();
+  await expect(pickerPanel).toBeVisible();
+  await page.locator("#reference-prompt-input").click();
+  await expect(pickerPanel).toHaveCount(0);
+
+  await materialPickerTrigger.click();
+  await expect(pickerPanel.getByRole("checkbox", { name: "Single attach brief", exact: true })).toBeVisible();
+  const materialRow = pickerPanel.locator(".material-picker-row", { hasText: "Single attach brief" });
+  await materialRow.hover();
+  await expect(pickerPanel.locator(".insert-picker-preview-title")).toHaveText("Single attach brief");
+  await expect(pickerPanel.locator(".insert-picker-preview-meta")).toContainText("single-attach.md");
+  await expect(pickerPanel.locator(".insert-picker-preview-meta")).toContainText("text/markdown");
+  await expect(pickerPanel.locator(".insert-picker-preview-body")).toContainText("Single attach brief");
+  await pickerPanel.getByRole("checkbox", { name: "Single attach brief", exact: true }).check();
+  await pickerPanel.getByRole("button", { name: "Attach", exact: true }).click();
+  const attachedMaterial = pickerPanel.getByRole("checkbox", {
+    name: "Single attach brief (Attached)",
+    exact: true,
+  });
+  await expect(attachedMaterial).toBeChecked();
+  await expect(attachedMaterial).toBeDisabled();
+  await pickerPanel.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(pickerPanel).toHaveCount(0);
+  await expect(materialPickerTrigger).toBeFocused();
   await save(page, key);
   await page.goto(`/admin/questions/${key}/config?settled=${Date.now()}`);
   await expect(page.locator("#validation")).toBeVisible({ timeout: 120_000 });

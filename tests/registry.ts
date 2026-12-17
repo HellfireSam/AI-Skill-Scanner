@@ -112,6 +112,7 @@ export const SUITES: SuiteEntry[] = [
   { id: "vocabulary", script: "test:vocabulary", file: "scripts/test-vocabulary.ts", lane: "fast", mode: "harness", description: "Central state vocabulary" },
   { id: "chat-view-model", script: "test:chat-view-model", file: "scripts/test-chat-view-model.ts", lane: "fast", mode: "harness", description: "Chat view-model projection" },
   { id: "material-workspace", script: "test:material-workspace", file: "scripts/test-material-workspace.ts", lane: "fast", mode: "harness", description: "Material viewer pure helpers" },
+  { id: "reference-material-picker", script: "test:reference-material-picker", file: "scripts/test-reference-material-picker.ts", lane: "fast", mode: "harness", description: "Reference material picker eligibility and preview helpers (#419)", gates: ["G1"] },
   { id: "markdown", script: "test:markdown", file: "scripts/test-markdown.ts", lane: "fast", mode: "harness", tsconfig: "scripts/tsconfig.test-render.json", description: "Sanitising markdown renderer" },
   { id: "submission", script: "test:submission", file: "scripts/test-submission.ts", lane: "fast", mode: "harness", description: "Submission panel rules" },
   { id: "peer-comparison", script: "test:peer-comparison", file: "scripts/test-peer-comparison.ts", lane: "fast", mode: "harness", description: "Peer comparison presentation helper" },

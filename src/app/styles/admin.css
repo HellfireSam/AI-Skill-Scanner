@@ -372,6 +372,46 @@
       border-bottom: 1px solid var(--line);
     }
   }
+  /* Reference material picker (#419) --------------------------------- */
+  .material-picker-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  .material-picker-row:hover,
+  .material-picker-row:focus-within {
+    background: var(--grey-50);
+    box-shadow: inset 3px 0 0 var(--orange);
+  }
+  .material-picker-row[data-attached="true"] {
+    cursor: default;
+  }
+  .material-picker-check {
+    flex: none;
+    margin-top: 2px;
+  }
+  .material-picker-preview-image {
+    display: block;
+    margin-top: 8px;
+    max-width: 100%;
+    max-height: 220px;
+    border: 1px solid var(--line);
+    object-fit: contain;
+  }
+  .material-picker-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .material-picker-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
   .rubric-empty {
     border: 1px dashed var(--line-strong);
     background: var(--grey-50);
