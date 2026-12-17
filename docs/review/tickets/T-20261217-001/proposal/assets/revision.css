@@ -23,9 +23,9 @@
    label stack in a narrow left column so the standing block can grow from
    ~430px to the rest of the card (~605px). */
 .rev-fluency .Dashboard_fluencyBody__df_OC {
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: 172px minmax(0, 1fr);
   grid-template-rows: auto auto;
-  column-gap: clamp(14px, 1.6vw, 22px);
+  column-gap: 18px;
   row-gap: calc(var(--vs) * 6px);
   align-items: center;
 }

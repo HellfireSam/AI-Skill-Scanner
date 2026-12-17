@@ -254,4 +254,14 @@ so the page stays consistent:
 **Fit after round 4.** 1440×900 and 1920×1080 still one screen, no clipped card; the two upcoming
 rows fit in the card. Shorter canvases scroll (1280×800 ≈827px, 1366×768 ≈779px).
 
+
+## Revision round 5 — standing widened slightly further (2026-12-17)
+
+**R5-1 — standing widened a little more.** The left dial/learner-label column steps from 200px to
+**172px** and the column gap from 22px to 18px, so `Dashboard_standing__6IZZ5` grows from 602.5px
+to **634.5px** at 1440 (+32px, ~5%). The four learner-label description columns grow from 154.6px
+to **162.6px** each. The 142px dial and the 150px "Above 47% of peers" line still fit the 172px
+column. No other layout, data, type or row-height change; 1440×900 and 1920×1080 remain single
+screen and shorter canvases still scroll.
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.
