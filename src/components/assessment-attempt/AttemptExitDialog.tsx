@@ -2,11 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  attemptPositionLabel,
-  questionPositionLabel,
-  type AttemptRunnerContext,
-} from "./attempt-context";
+import { questionPositionLabel, type AttemptRunnerContext } from "./attempt-context";
 import styles from "./AttemptJourney.module.css";
 
 /**
@@ -68,10 +64,6 @@ export function AttemptExitDialog({
           home page or the Assessments list.
         </p>
         <div className={styles.facts}>
-          <div className={styles.fact}>
-            <span>Attempt</span>
-            <b>{attemptPositionLabel(context.attemptNumber, context.attemptPolicy)}</b>
-          </div>
           <div className={styles.fact}>
             <span>Question</span>
             <b>{questionPositionLabel(context.questionNumber, context.questionTotal)}</b>

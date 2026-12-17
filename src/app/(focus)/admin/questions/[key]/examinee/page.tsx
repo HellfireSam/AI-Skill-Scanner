@@ -71,7 +71,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
               title={question.title}
               meta={
                 <>
-                  <TypeMark type={question.type} multiSelect={multiSelect} />
+                  <TypeMark type={question.type} />
                   <StatusStamp status={readiness.status} reason={readiness.reason} />
                 </>
               }

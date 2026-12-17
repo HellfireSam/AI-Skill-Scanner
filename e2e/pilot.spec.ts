@@ -844,11 +844,13 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       );
       await expect(employee.getByText("Attempt overview")).toHaveCount(0);
       await expect(employee.getByRole("button", { name: "Start assessment" })).toHaveCount(0);
-      await expect(employee.locator("[data-attempt-shell]")).toContainText(
+      await expect(employee.locator("[data-attempt-shell]")).not.toContainText(
         conversationAssessmentName,
       );
       await expect(employee.locator("[data-attempt-shell]")).toContainText("Question 1 of 1");
-      await expect(employee.locator("[data-attempt-shell]")).toContainText("Attempt 1 of 2");
+      await expect(employee.locator("[data-attempt-shell]")).not.toContainText("Attempt 1 of 2");
+      // The Conversation keeps its model sub-line (#423).
+      await expect(employee.locator(".session-title")).toContainText(/Conversation · /);
       // The quiz band carries Previous/Next arrows (both inert on one Question) and
       // the header carries the single Submit assessment — no Submit conversation.
       await expect(

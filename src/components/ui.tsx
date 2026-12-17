@@ -43,14 +43,8 @@ export function Stamp({
 }
 
 /** Question type is static metadata: plain text, never a stamp. */
-export function TypeMark({ type, multiSelect }: { type: QuestionType; multiSelect?: boolean }) {
-  const label =
-    type === "multiple_choice"
-      ? multiSelect
-        ? "Multiple choice · multi-select"
-        : "Multiple choice · single-select"
-      : QUESTION_TYPE_LABELS[type];
-  return <span className="helper">{label}</span>;
+export function TypeMark({ type }: { type: QuestionType }) {
+  return <span className="helper">{QUESTION_TYPE_LABELS[type]}</span>;
 }
 
 export function StatusStamp({ status, reason }: { status: "ready" | "not_ready"; reason?: string }) {

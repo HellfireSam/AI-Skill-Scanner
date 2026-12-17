@@ -785,9 +785,11 @@ shared **Session runner** owns both Question surfaces across the direct, Attempt
 deliveries; a delivery-mode seam carries only what differs between them (the Session start payload,
 whether the Attempt clock applies, resume, where finishing goes and the Preview
 disclosure), and the policies that follow from the mode derive from it. Inside an
-Assessment Attempt the runners carry the shared **Attempt band**: it names the Assessment, the
-Question position (`Question N of M`), the Attempt position (`Attempt N of M`) and **Exit
-assessment**. The one **Time remaining** countdown lives in the session header, derived from the
+Assessment Attempt the runners carry the shared **Attempt band**: it keeps only the Question
+position (`Question N of M`) with **Previous** and **Next** and **Exit assessment** (#423). The
+Assessment name and the Attempt position no longer appear in the band; Assessment/Attempt context
+stays on the Assessment report and the Assessments list. The one **Time remaining** countdown
+lives in the session header, derived from the
 server's Attempt deadline and never pausing; expiry asks the server to auto-submit and opens the
 per-Attempt Assessment report. **Exit assessment** opens a truthful confirmation dialog: leaving keeps
 the Attempt in progress and the timer running, and the Attempt resumes from the Assessments list or
@@ -810,7 +812,10 @@ view. An **answer-key Question** (Multiple choice or Ordering) renders the **sim
 every mount (#422): one centred card with the Question statement at the top and the option buttons or
 Ordering grip list below, and no left case-file rail, Materials viewer, Expected output or Brief/Materials
 header controls; the trimmed header (title, time, Submit), the Attempt band and Exit, and the quiz
-skip/Next/Submit behaviour stay. A weighted **Single prompt** keeps the resizable workspace: the rail
+skip/Next/Submit behaviour stay. The Question-type marker is the label only (`Multiple choice`,
+`Ordering`, `Single prompt`, `Conversation`) and the single-turn header carries no sub-line (#423);
+Conversation keeps its `Conversation · <model>` sub-line. A weighted **Single prompt** keeps the
+resizable workspace: the rail
 with Statement, Materials and Expected output, and the split below. On desktop the
 Materials | Response split is resizable — a 24px drag handle with a 1px hairline, keyboard operable as a
 vertical separator (Arrow keys, Home/End) and restored from browser storage per surface; double-click
@@ -986,12 +991,14 @@ mentions "demo".
   journey or report.
 - **Attempt journey** (`/employee/questions/[key]?assessmentId=<id>&attempt=<n>`): the shared Examinee
   View runners inside the session-header/Attempt-band layout. Session header: **Employee home** back
-  link, title/type, the one **Time remaining** clock, submit reason/action (Conversation also keeps
-  Session tokens/details). Band: Assessment | name | Question X of Y | Attempt N of M | **Exit
-  assessment**; the Question position sits between **Previous** and **Next** arrow buttons and the
-  header action is the one **Submit assessment** (disabled with a stated reason until every
-  Question has an answer). Exit opens the truthful resumable confirmation dialog (Keep working /
-  Exit assessment; leaving keeps the Attempt in progress and the clock running). On a weighted
+  link, title, the one **Time remaining** clock, submit reason/action (Conversation also keeps its
+  model sub-line and Session tokens/details; single-turn headers carry no sub-line #423). Band:
+  Question X of Y | **Exit assessment**; the Question position sits between **Previous** and **Next**
+  arrow buttons and the header action is the one **Submit assessment** (always available in an
+  in-progress Attempt; disabled with a stated reason only for a blocked prompt). The band carries no
+  Assessment label/name and no Attempt position. Exit opens the truthful resumable confirmation
+  dialog (Keep working / Exit assessment; leaving keeps the Attempt in progress and the clock
+  running), with only the Question-position fact. On a weighted
   Question the Materials viewer starts closed and Expected output stays in the rail; an answer-key
   Question uses the simple single-column card with no rail, Materials or Expected output (#422).
   Moving with an arrow records the answer as a

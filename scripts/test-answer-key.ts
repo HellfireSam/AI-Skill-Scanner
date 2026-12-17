@@ -192,7 +192,6 @@ const CONCRETE_TYPE_ALLOWLIST: ReadonlyArray<{ file: string; max: number; reason
   { file: "src/lib/question-log.ts", max: 0, reason: "facets are an array literal, not a comparison" },
   { file: "src/lib/question-draft.ts", max: 5, reason: "per-type default weights, the Multiple choice options payload and the Ordering items round-trip" },
   { file: "src/lib/question-config.ts", max: 6, reason: "per-type sections, initial section and lede presentation" },
-  { file: "src/lib/chat-view-model.ts", max: 2, reason: "answer-key subline presentation" },
   { file: "src/lib/score-explanation.ts", max: 4, reason: "answer-key full-marks wording per answer-key Type" },
   { file: "src/lib/assessment-attempt-result.ts", max: 5, reason: "per-Type composition counts, dimension-key values and per-Type dimension rows (the family decides makeup and weighted split)" },
   { file: "src/lib/employee-assessment-report.ts", max: 2, reason: "dimension-key mapping for peer averages, not a Question Type decision" },
@@ -201,9 +200,8 @@ const CONCRETE_TYPE_ALLOWLIST: ReadonlyArray<{ file: string; max: number; reason
   { file: "src/lib/repository.ts", max: 3, reason: "storage shape: Ordering snapshot ids are ranked by item text and option rows are inserted in a key-independent order so ids never encode the answer key" },
   { file: "src/lib/answer-key-readiness.ts", max: 1, reason: "type-specific answer-key validity shape (Multiple choice options vs Ordering items), called only inside the answer-key family branch" },
   { file: "src/app/api/admin/assessments/[id]/questions/route.ts", max: 2, reason: "Multiple choice and Ordering default shells" },
-  { file: "src/components/session-runner/SingleTurnSurface.tsx", max: 4, reason: "Multiple choice and Ordering answer UI and subline presentation" },
+  { file: "src/components/session-runner/SingleTurnSurface.tsx", max: 4, reason: "Multiple choice and Ordering answer UI and type-specific rendering" },
   { file: "src/components/session-runner/types.ts", max: 1, reason: "the Ordering take-payload scramble" },
-  { file: "src/components/ui.tsx", max: 1, reason: "the TypeMark multi-select presentation" },
 ];
 
 const ANSWER_KEY_COMPARISON = /(?:===|!==)\s*"(?:multiple_choice|ordering)"|"(?:multiple_choice|ordering)"\s*(?:===|!==)/;

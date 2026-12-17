@@ -162,28 +162,14 @@ export function composerPlaceholder(_state: { streaming: boolean; editMode: bool
 }
 
 /**
- * The Session header's one provenance line: the Question Type and the model, and
+ * The Conversation header's one provenance line: Conversation and the model, and
  * nothing else. A Preview is flagged separately in the header; the harness version
- * is no longer exposed anywhere on the examinee surface (#177).
+ * is no longer exposed anywhere on the examinee surface (#177). Single-turn
+ * Session headers carry no sub-line (#423); their Question-type marker is the
+ * label-only TypeMark.
  */
 export function chatSubline(modelId: string | null): string {
   return `Conversation · ${modelId ?? "model pending"}`;
-}
-
-/**
- * The single-turn Session header's sub-line (T-R1-271): the Question Type, and
- * for the answer-key types the one constraint marker the answer pane repeats —
- * Multiple choice's selection rule, or Ordering's arrangement instruction (#402).
- */
-export function singleTurnSubline(
-  type: "multiple_choice" | "ordering" | "open_ended",
-  multiSelect: boolean,
-): string {
-  if (type === "multiple_choice") {
-    return `Multiple choice · ${multiSelect ? "select all that apply" : "single-select"}`;
-  }
-  if (type === "ordering") return "Ordering · arrange the items in order";
-  return "Single prompt";
 }
 
 /** The transcript's empty state: conventional wording, no terminal full stop (#177). */

@@ -167,7 +167,8 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
       await expect(employee.getByRole("heading", { name: MCQ_TITLE })).toBeVisible();
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toContainText("Question 1 of 1");
-      await expect(shell).toContainText("Attempt 1 of 1");
+      await expect(shell).not.toContainText("Attempt 1 of 1");
+      await expect(shell).not.toContainText(assessmentName);
       await expect(shell.getByRole("button", { name: "Exit assessment", exact: true })).toBeVisible();
       // The session header owns the one countdown now.
       await expect(employee.getByText("Time remaining", { exact: true })).toHaveCount(1);

@@ -190,7 +190,18 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       // The session header carries the current Question, its type, the one
       // Time remaining clock, the stated submit reason/button and Employee home.
       await expect(employee.getByRole("heading", { name: MCQ_TITLE })).toBeVisible();
-      await expect(employee.getByText("Multiple choice · single-select", { exact: true })).toBeVisible();
+      // #423: the single-turn header has no Question-type sub-line or type-marker
+      // variant; the removed copy is absent.
+      await expect(employee.locator(".session-title .sub")).toHaveCount(0);
+      for (const removed of [
+        "Multiple choice · single-select",
+        "Multiple choice · multi-select",
+        "Single-select",
+        "Your selection",
+        "Your answer is saved when you move between questions; scoring happens once you submit the assessment.",
+      ]) {
+        await expect(employee.getByText(removed, { exact: true })).toHaveCount(0);
+      }
       await expect(employee.getByRole("link", { name: "Employee home", exact: true })).toHaveAttribute(
         "href",
         "/employee",
@@ -201,12 +212,13 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeEnabled();
     });
 
-    await test.step("the Attempt band names Assessment, Question, Attempt, Previous/Next arrows and Exit assessment — no clock", async () => {
+    await test.step("the Attempt band keeps the Question position, Previous/Next arrows and Exit assessment — no Assessment label/name, Attempt position or clock", async () => {
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toBeVisible();
-      await expect(shell).toContainText(assessmentName);
       await expect(shell).toContainText("Question 1 of 1");
-      await expect(shell).toContainText("Attempt 1 of 2");
+      await expect(shell).not.toContainText(assessmentName);
+      await expect(shell).not.toContainText("Attempt 1 of 2");
+      await expect(shell.getByText("Assessment", { exact: true })).toHaveCount(0);
       await expect(shell.getByRole("button", { name: "Exit assessment", exact: true })).toBeVisible();
       // The band carries no clock and no plain Exit link.
       await expect(shell.getByText("Time remaining", { exact: true })).toHaveCount(0);
@@ -242,7 +254,8 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText(/stays in progress/i);
       await expect(dialog).toContainText(/time limit keeps running/i);
-      await expect(dialog).toContainText("Attempt 1 of 2");
+      await expect(dialog).not.toContainText("Attempt 1 of 2");
+      await expect(dialog).not.toContainText("Attempt 2");
       await expect(dialog).toContainText("Question 1 of 1");
       // Truthful: leaving never submits; Keep working is primary, Exit secondary.
       await expect(dialog.getByRole("button", { name: /submit/i })).toHaveCount(0);
@@ -281,7 +294,7 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       const after = clockSeconds(await employee.locator("[data-attempt-clock]").textContent());
       expect(Number.isFinite(after)).toBe(true);
       expect(after).toBeLessThan(before);
-      await expect(employee.locator("[data-attempt-shell]")).toContainText("Attempt 1 of 2");
+      await expect(employee.locator("[data-attempt-shell]")).not.toContainText("Attempt 1 of 2");
     });
 
     await test.step("an early Submit on the unanswered Question opens one confirmation; Keep working keeps the Attempt in progress", async () => {
@@ -390,7 +403,7 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
         { timeout: 30_000 },
       );
       const shell = employee.locator("[data-attempt-shell]");
-      await expect(shell).toContainText("Attempt 2 of 2");
+      await expect(shell).not.toContainText("Attempt 2 of 2");
       await expect(shell).toContainText("Question 1 of 1");
       // Retake / New attempt is never offered inside the journey.
       await expect(employee.getByRole("link", { name: /Retake|New attempt/i })).toHaveCount(0);

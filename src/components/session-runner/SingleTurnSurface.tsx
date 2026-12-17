@@ -12,7 +12,6 @@ import { ChatSessionHeader } from "@/components/examinee/ChatSessionHeader";
 import { AnswerKeySurface } from "@/components/session-runner/AnswerKeySurface";
 import { OrderingAnswerList } from "@/components/examinee/OrderingAnswerList";
 import { SingleTurnAnswerPanel } from "@/components/examinee/SingleTurnAnswerPanel";
-import { singleTurnSubline } from "@/lib/chat-view-model";
 import { sameOrderingOrder } from "@/lib/ordering";
 import { AttemptQuestionComplete } from "@/components/assessment-attempt/AttemptQuestionComplete";
 import { AttemptSubmitDialog } from "@/components/assessment-attempt/AttemptSubmitDialog";
@@ -1020,14 +1019,6 @@ export function SingleTurnSurface({
     <div className="focus-root">
       <ChatSessionHeader
         title={question.title}
-        subline={singleTurnSubline(
-          question.type === "multiple_choice"
-            ? "multiple_choice"
-            : question.type === "ordering"
-              ? "ordering"
-              : "open_ended",
-          multiSelect,
-        )}
         status={writing ? "active" : "finished"}
         remainingSeconds={displayedRemaining}
         backHref={adapter.backHref}
@@ -1121,98 +1112,47 @@ export function SingleTurnSurface({
         >
           <div className="chat-main" role="region" aria-label="Answer">
             {writing ? (
-              isOrdering ? (
-                <SingleTurnAnswerPanel
-                  title="Your order"
-                  meta="Drag the grip, or press Alt / Ctrl / Cmd + Arrow to move an item"
-                >
-                  {refusalNotice}
-                  {quizErrorNotice}
-                  {orderingAnswerList}
-                  {quiz ? (
-                    <>
-                      <p className="helper faint mt-3">
-                        Your order is saved when you move between questions; scoring happens once you submit
-                        the assessment.
-                      </p>
-                      {savingStatus}
-                    </>
-                  ) : (
-                    <p className="helper faint mt-3">
-                      Drag a grip to rearrange the items. Scoring is exact order against the answer key — no
-                      agent or judge is involved.
-                    </p>
-                  )}
-                </SingleTurnAnswerPanel>
-              ) : isMc ? (
-                <SingleTurnAnswerPanel
-                  title="Your selection"
-                  meta={multiSelect ? "Select all that apply" : "Single-select"}
-                >
-                  {refusalNotice}
-                  {quizErrorNotice}
-                  {mcOptions}
-                  {quiz ? (
-                    <>
-                      <p className="helper faint mt-3">
-                        Your answer is saved when you move between questions; scoring happens once you submit
-                        the assessment.
-                      </p>
-                      {savingStatus}
-                    </>
-                  ) : null}
-                </SingleTurnAnswerPanel>
-              ) : (
-                <SingleTurnAnswerPanel
-                  title="Your prompt"
-                  footer={<span className="helper faint">{prompt.length} characters</span>}
-                >
-                  {refusalNotice}
-                  {quizErrorNotice}
-                  {forwardedIds.length > 0 ? (
-                    <div className="attached-row composer-attachments">
-                      {forwardedIds.map((materialItemId) => {
-                        const material = materialItems.find((candidate) => candidate.id === materialItemId);
-                        const label = material?.title ?? materialItemId;
-                        return (
-                          <span key={`forwarded-${materialItemId}`} className="file-chip file-chip-forwarded">
-                            <FileIcon aria-hidden="true" />
-                            <span className="file-chip-name">Attached to prompt · {label}</span>
-                            <button
-                              type="button"
-                              className="file-chip-remove"
-                              aria-label={`Remove ${label} from the prompt`}
-                              onClick={() => toggleForwarded(materialItemId)}
-                            >
-                              <CloseIcon aria-hidden="true" />
-                            </button>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                  <textarea
-                    value={prompt}
-                    onChange={(event) => {
-                      setPrompt(event.target.value);
-                      if (quiz) setQuizError(null);
-                    }}
-                    placeholder="Write the prompt you want the agent to follow…"
-                    aria-label="Your prompt"
-                    className="input h-auto min-h-[320px] flex-1 resize-y"
-                    spellCheck={false}
-                  />
-                  {quiz ? (
-                    <>
-                      <p className="helper faint mt-3">
-                        Your prompt is run and saved when you move between questions; judging starts once
-                        you submit the assessment.
-                      </p>
-                      {savingStatus}
-                    </>
-                  ) : null}
-                </SingleTurnAnswerPanel>
-              )
+              <SingleTurnAnswerPanel
+                title="Your prompt"
+                footer={<span className="helper faint">{prompt.length} characters</span>}
+              >
+                {refusalNotice}
+                {quizErrorNotice}
+                {forwardedIds.length > 0 ? (
+                  <div className="attached-row composer-attachments">
+                    {forwardedIds.map((materialItemId) => {
+                      const material = materialItems.find((candidate) => candidate.id === materialItemId);
+                      const label = material?.title ?? materialItemId;
+                      return (
+                        <span key={`forwarded-${materialItemId}`} className="file-chip file-chip-forwarded">
+                          <FileIcon aria-hidden="true" />
+                          <span className="file-chip-name">Attached to prompt · {label}</span>
+                          <button
+                            type="button"
+                            className="file-chip-remove"
+                            aria-label={`Remove ${label} from the prompt`}
+                            onClick={() => toggleForwarded(materialItemId)}
+                          >
+                            <CloseIcon aria-hidden="true" />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                ) : null}
+                <textarea
+                  value={prompt}
+                  onChange={(event) => {
+                    setPrompt(event.target.value);
+                    if (quiz) setQuizError(null);
+                  }}
+                  placeholder="Write the prompt you want the agent to follow…"
+                  aria-label="Your prompt"
+                  className="input h-auto min-h-[320px] flex-1 resize-y"
+                  spellCheck={false}
+                />
+                {quiz ? savingStatus : null}
+              </SingleTurnAnswerPanel>
             ) : (
               <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
                 {submittedContent}
