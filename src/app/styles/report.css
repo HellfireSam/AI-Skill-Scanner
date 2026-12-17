@@ -229,6 +229,19 @@
     padding: 12px;
     border-top: 1px solid var(--line);
   }
+  .report-field-instruction-block > * + * {
+    margin-top: 6px;
+  }
+  .report-field-instructions-body > .report-field-instruction-block + .report-field-instruction-block {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .report-field-instruction-label {
+    font-size: var(--text-field-label);
+    font-weight: 700;
+    color: var(--ink);
+  }
   /* The assessor instructions render as sanitised markdown at full report width,
      unlike the chat body's prose measure. */
   .report-field-md {

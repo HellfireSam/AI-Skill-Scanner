@@ -10,7 +10,7 @@ import type { attempts } from "../db/schema";
 import { orderingAnswerKeyIds } from "../ordering";
 import { DEFAULT_EGRESS_POLICY, DEFAULT_GUARDRAIL_POLICY, isAnswerKeyQuestionType } from "../types";
 import type { UsageTotals } from "../cost";
-import type { Dimension, EgressPolicy, EvaluationResult, QuestionRecord } from "../types";
+import type { Dimension, EgressPolicy, EvaluationResult, QuestionRecord, RubricField } from "../types";
 import type { SessionSnapshot, TurnSnapshot } from "./types";
 
 /** The Session's pinned governed-egress enablement (ADR-0037 decision 6). */
@@ -79,6 +79,33 @@ export function buildRubricSnapshot(
     // hashes (ADR-0037, #54); the Session pins the policy it started under.
     egressPolicy: extras.egressPolicy ?? question.material?.egress ?? DEFAULT_EGRESS_POLICY,
   });
+}
+
+/**
+ * Reads the pinned Rubric Fields from a frozen rubric snapshot (#418). The
+ * snapshot carries the fields the Session was scored against, including each
+ * field's authored guidance, so the Session report and CSV export can show them
+ * without reading a later configuration. Empty when the snapshot predates the
+ * field list or cannot be parsed; callers then use their pinned-Question rule.
+ */
+export function rubricFieldsFromRubricSnapshot(
+  rubricSnapshot: string | null | undefined,
+): RubricField[] {
+  if (!rubricSnapshot) return [];
+  try {
+    const parsed = JSON.parse(rubricSnapshot) as { fields?: unknown };
+    if (!Array.isArray(parsed.fields)) return [];
+    return parsed.fields.filter(
+      (field): field is RubricField =>
+        typeof field === "object" &&
+        field !== null &&
+        typeof (field as { key?: unknown }).key === "string" &&
+        typeof (field as { label?: unknown }).label === "string" &&
+        typeof (field as { description?: unknown }).description === "string",
+    );
+  } catch {
+    return [];
+  }
 }
 
 /**

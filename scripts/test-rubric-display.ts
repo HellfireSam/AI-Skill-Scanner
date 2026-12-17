@@ -325,6 +325,7 @@ function breakdown(
     dimensionScore?: number | null;
     fieldAids?: Record<string, { peerTrack: ReturnType<typeof peerTrackFor>; relatedCourses: readonly string[] }>;
     relatedCourses?: Record<string, readonly string[]>;
+    fieldGuidance?: Record<string, string | null>;
     variant?: ReportFieldBreakdownVariant;
   } = {},
 ) {
@@ -343,6 +344,7 @@ function breakdown(
           { peerTrack: null, relatedCourses: courses },
         ]),
       ),
+    fieldGuidance: options.fieldGuidance ?? {},
     variant: options.variant ?? "report",
   });
 }
@@ -394,6 +396,43 @@ assert(
   "the real peer track renders beside the stored-only evidence",
 );
 assert(!historicalHtml.includes("report-field-overview"), "the collapsed row has no invented overview line");
+
+console.log("Instructions given to the assessor render Assessment criteria then authored guidance (#418)");
+const guidanceText = "## Guidance heading\n\nUse {{materials}} verbatim; do not resolve this token.\n\n- Check A\n- Check B";
+const withGuidanceHtml = renderedHtml(
+  breakdown([fieldResult({ description: "## Criteria heading\n\nThe stored **criteria** text." })], {
+    fieldGuidance: { risk_count: guidanceText },
+  }),
+);
+const withGuidanceText = renderedText(
+  breakdown([fieldResult({ description: "## Criteria heading\n\nThe stored **criteria** text." })], {
+    fieldGuidance: { risk_count: guidanceText },
+  }),
+);
+assert(withGuidanceHtml.includes("<h2>Criteria heading</h2>"), "the stored Assessment criteria render as markdown");
+assert(withGuidanceHtml.includes("<h2>Guidance heading</h2>"), "the stored Question-specific guidance renders as markdown");
+assert(withGuidanceHtml.includes("<strong>criteria</strong>"), "markdown emphasis in the stored criteria renders");
+assert(withGuidanceHtml.includes("<ul>") && withGuidanceHtml.includes("<li>Check A</li>"), "markdown lists in the guidance render");
+assert(
+  withGuidanceText.includes("Use {{materials}} verbatim; do not resolve this token."),
+  "the authored guidance is shown verbatim without template resolution",
+);
+const guidanceCriteriaAt = withGuidanceText.indexOf("Assessment criteria");
+const guidanceHeadingAt = withGuidanceText.indexOf("Question-specific guidance");
+assert(
+  guidanceCriteriaAt >= 0 && guidanceHeadingAt > guidanceCriteriaAt,
+  "the two labelled blocks read Assessment criteria then Question-specific guidance",
+);
+const withoutGuidanceText = renderedText(breakdown([fieldResult()]));
+assert(
+  withoutGuidanceText.includes("Assessment criteria") &&
+    !withoutGuidanceText.includes("Question-specific guidance"),
+  "a field with no authored guidance fabricates no Question-specific guidance block",
+);
+assert(
+  !withGuidanceHtml.includes("<script"),
+  "markdown in the instruction blocks stays on the sanitised renderer",
+);
 
 console.log("A live field renders Instructions → Scoring Criteria → evidence → Feedback (#180)");
 const live = fieldResult({

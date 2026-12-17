@@ -426,6 +426,16 @@ provider key, network, Python or sleeping) proving the read-only Session report:
   prints Function, Question type and Score out of 100 with no Question key and no
   image-materials row; a historical Session record renders only stored content and never
   fabricates an overview, tip or peer figure;
+- the report instructions and CSV export (#418): the instruction disclosure shows
+  **Assessment criteria** then, only when authored, **Question-specific guidance**, both
+  as sanitised markdown with template identifiers left verbatim; the Conversation
+  **Deliverable** text renders markdown with its generated Artifact rows intact; and the
+  admin-only **Export CSV** route returns one row per Rubric Field with the report and
+  Session metadata (Question, Assessment, Examinee, Attempt context, session score,
+  dimension weights and scores) repeated on every row, the stored criteria/guidance,
+  assessor scoring criteria and short evidence, safe quote/comma/newline escaping,
+  filename `session-<id>-report.csv`, no transcript or Deliverable content, and the same
+  401/403 admin authorisation and 404 foreign-Organization refusal as the report page;
 - the peer comparison seam (#179/#180): only other employees' stored **scored**
   Session records at the same Question count, the viewed employee is excluded, Preview
   Sessions are excluded, field averages come from stored per-field results, and a

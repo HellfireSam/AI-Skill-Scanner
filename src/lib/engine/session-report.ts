@@ -109,6 +109,18 @@ export interface SessionReport {
   questionKey: string;
   questionTitle: string;
   questionType: QuestionType;
+  /** The published Assessment this Session ran under; null for a direct Session or Preview Run. */
+  assessmentName: string | null;
+  /** The pinned published Assessment version number; null when the Session is not delivered. */
+  assessmentVersion: number | null;
+  /** The one-based Assessment-level Attempt number; null outside an Assessment Attempt. */
+  assessmentAttemptNumber: number | null;
+  /**
+   * The pinned Rubric Fields' stored Question-specific guidance, keyed by field
+   * key (#418). Authored text is kept verbatim (template identifiers are not
+   * resolved on the report); a field with no authored guidance is null.
+   */
+  fieldGuidance: Record<string, string | null>;
   /**
    * The Examinee's Department. A delivered Session resolves it from the live
    * Employee record; a Preview Session or a Session whose Employee row is gone
@@ -356,6 +368,12 @@ export function buildSessionReport(args: {
    * back to the pinned Session token limit.
    */
   tokenGoal?: number | null;
+  /** The published Assessment this Session ran under, when any (#418 CSV metadata). */
+  assessmentName?: string | null;
+  assessmentVersion?: number | null;
+  assessmentAttemptNumber?: number | null;
+  /** Pinned per-field Question-specific guidance, kept verbatim (#418). */
+  fieldGuidance?: Record<string, string | null>;
 }): SessionReport {
   const { session, events, departmentName, employee, conversation } = args;
   const preview = session.origin === "preview";
@@ -365,6 +383,10 @@ export function buildSessionReport(args: {
     questionKey: session.questionKey,
     questionTitle: session.questionTitle,
     questionType: session.questionType,
+    assessmentName: args.assessmentName ?? null,
+    assessmentVersion: args.assessmentVersion ?? null,
+    assessmentAttemptNumber: args.assessmentAttemptNumber ?? null,
+    fieldGuidance: args.fieldGuidance ?? {},
     departmentName,
     origin: session.origin,
     status: session.status,

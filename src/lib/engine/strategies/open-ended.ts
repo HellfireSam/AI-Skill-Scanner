@@ -8,9 +8,8 @@
  * the same transaction as `session_finished`. No request path runs Python.
  */
 
-import { buildJudgeRequest } from "../../judge";
+import { buildJudgeRequest, fieldsWithAssessorInstructions } from "../../judge";
 import { conversationTemplateValues } from "../../material-items";
-import { renderConversationSystemPrompt } from "../../conversation-template";
 import { clampRepeatCount } from "../../repeat-count";
 import type { AgentRunEvidence } from "../types";
 import { totalSessionTokens } from "../conversation";
@@ -146,10 +145,7 @@ export const openEndedStrategy: QuestionStrategy = {
       question.materials ?? [],
       question.materialAssets ?? [],
     );
-    const judgedFields = question.fields.map((field) => ({
-      ...field,
-      description: renderConversationSystemPrompt(field.description, templateValues),
-    }));
+    const judgedFields = fieldsWithAssessorInstructions(question.fields, templateValues);
     // Files the agent created are part of the deliverable (#324): the v2 judge
     // receives each file's extracted text under a file header, appended once to
     // the first run's output so a Repeat Count comparison stays fair.
