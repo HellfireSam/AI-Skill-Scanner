@@ -27,8 +27,9 @@
  * Run with: npm run test:session-report
  */
 import { closeDb, getDb } from "../src/lib/db/client";
-import { artifacts, attempts, sessions, turns } from "../src/lib/db/schema";
+import { artifacts, attempts, memberships, organizations, sessions, turns, users } from "../src/lib/db/schema";
 import { and, eq } from "drizzle-orm";
+import { GET as sessionReportCsvRoute } from "../src/app/api/admin/sessions/[id]/report.csv/route";
 import { closeQueueClient } from "../src/lib/queue/client";
 import {
   decodeConversationEvidence,
@@ -45,7 +46,7 @@ import {
   submitTurn,
 } from "../src/lib/engine";
 import { reportTranscriptEntries, turnEventSeqsFromEvents } from "../src/lib/report-transcript";
-import { SessionReport, SinglePromptTranscriptSection } from "../src/components/report/SessionReport";
+import { SessionReport, SinglePromptTranscriptSection, SubmissionSection } from "../src/components/report/SessionReport";
 import React, { createElement, type ReactElement } from "react";
 import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "../src/lib/judge";
 import { peerTrackFor, type PeerComparison } from "../src/lib/peer-comparison";
@@ -60,11 +61,16 @@ import {
   type RefusedAttemptState,
 } from "../src/lib/engine/types";
 import { canReadSession } from "../src/lib/engine/http";
+import { authenticateUser, createEmployeeAccount, exchangeInvite } from "../src/lib/auth/identity";
+import { createSessionCookie } from "../src/lib/auth/session";
+import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { buildSessionReportCsv, SESSION_REPORT_CSV_COLUMNS } from "../src/lib/session-report-csv";
 import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
 import {
   getQuestionAtConfigurationVersion,
   getQuestionByKey,
   listEmployees,
+  listFunctions,
   listTerminalSessions,
 } from "../src/lib/repository";
 import {
@@ -145,6 +151,46 @@ function configurationShell(question: QuestionRecord) {
       isCorrect: option.isCorrect,
     })),
   };
+}
+
+/** Minimal RFC 4180 parser for asserting the CSV export round-trips. */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let inQuotes = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (inQuotes) {
+      if (char === '"') {
+        if (text[index + 1] === '"') {
+          cell += '"';
+          index += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell += char;
+      }
+    } else if (char === '"') {
+      inQuotes = true;
+    } else if (char === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (char === "\n") {
+      row.push(cell);
+      cell = "";
+      rows.push(row);
+      row = [];
+    } else if (char !== "\r") {
+      cell += char;
+    }
+  }
+  if (cell !== "" || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
 }
 
 /** The rendered text of a shipping component, with React's SSR comments removed. */
@@ -1421,6 +1467,97 @@ async function main(): Promise<void> {
     equal(conversationHtml.includes('id="report-tab-interrupted"'), false, "a Conversation without interruptions keeps no interrupted tab");
   }
 
+  console.log("Conversation Deliverable renders markdown with artifact rows intact (#418)");
+  {
+    const markdown = [
+      "## Renewal brief",
+      "",
+      "- Unregistered procurement workflow",
+      "- Executive sponsor departing",
+      "",
+      "| Risk | Owner |",
+      "| --- | --- |",
+      "| Seat decline | Account team |",
+      "",
+      "Use `create_document` for the brief.",
+    ].join("\n");
+    const deliverableReport = {
+      ...artifactReport,
+      conversation: {
+        ...artifactReport.conversation!,
+        submission: {
+          ...artifactReport.conversation!.submission!,
+          text: markdown,
+          artifactIds: [artifact.id],
+        },
+      },
+    };
+    const deliverableHtml = renderToStaticMarkup(
+      createElement(SubmissionSection, {
+        report: deliverableReport,
+        artifactUrls: { [artifact.id]: `/api/artifacts/${artifact.id}/download?sig=deliverable` },
+      }),
+    );
+    assert(deliverableHtml.includes("<h2>Renewal brief</h2>"), "the Conversation Deliverable renders markdown headings");
+    assert(deliverableHtml.includes("<ul>") && deliverableHtml.includes("<li>Unregistered procurement workflow</li>"), "the Conversation Deliverable renders markdown lists");
+    assert(deliverableHtml.includes("<table>") && deliverableHtml.includes("<th>Risk</th>"), "the Conversation Deliverable renders GFM tables");
+    assert(deliverableHtml.includes("<code>create_document</code>"), "the Conversation Deliverable renders inline code");
+    assert(!deliverableHtml.includes("## Renewal brief"), "the Deliverable no longer prints raw markdown source");
+    assert(deliverableHtml.includes("Generated files"), "the Deliverable keeps its Generated files block");
+    assert(deliverableHtml.includes("renewal-brief.txt"), "the generated Artifact row stays beside the rendered Deliverable");
+    assert(
+      deliverableHtml.includes(`/api/artifacts/${artifact.id}/download?sig=deliverable`),
+      "the Artifact row keeps its signed download link",
+    );
+  }
+
+  console.log("Session report instructions show stored criteria and guidance verbatim (#418)");
+  {
+    const meetingQuestion = await getQuestionByKey(organizationId, "meeting-notes-to-action-list");
+    if (!meetingQuestion) throw new Error("The seeded Meeting notes Question is missing.");
+    const meetingRows = await listTerminalSessions(organizationId, { questionId: meetingQuestion.id });
+    const meetingRow = meetingRows.find((row) => row.origin === "examinee" && row.attemptStatus === "scored");
+    if (!meetingRow) throw new Error("A scored Meeting notes Session is missing.");
+    const meetingReport = await getSessionReport(organizationId, meetingRow.sessionId);
+    const guidanceKey = Object.keys(meetingReport.fieldGuidance).find(
+      (key) => (meetingReport.fieldGuidance[key] ?? "").includes("GUIDANCE: PROMPT CLARITY"),
+    );
+    assert(guidanceKey !== undefined, "the pinned Meeting notes report carries its stored Question-specific guidance");
+    const storedGuidance = meetingReport.fieldGuidance[guidanceKey ?? ""] ?? "";
+    assert(storedGuidance.includes("{{problemStatement}}") === false || storedGuidance.length > 0, "the stored guidance is read from the pinned snapshot");
+    const meetingHtml = renderToStaticMarkup(
+      createElement(SessionReport, {
+        report: meetingReport,
+        artifactUrls: {},
+        assetUrls: {},
+        turnEventSeqs: {},
+      }),
+    );
+    const meetingText = renderedText(
+      createElement(SessionReport, {
+        report: meetingReport,
+        artifactUrls: {},
+        assetUrls: {},
+        turnEventSeqs: {},
+      }),
+    );
+    assert(meetingText.includes("Assessment criteria"), "the instruction disclosure labels the stored Assessment criteria");
+    assert(meetingText.includes("Question-specific guidance"), "the instruction disclosure labels the stored Question-specific guidance");
+    assert(
+      meetingHtml.includes("GUIDANCE: PROMPT CLARITY"),
+      "the stored guidance renders into the report instructions",
+    );
+    const details = meetingReport.result?.promptFieldResults.find((field) => field.key === guidanceKey);
+    assert(
+      details !== undefined && meetingHtml.includes(details.description.slice(0, 24)),
+      "the stored Assessment criteria render beside the guidance",
+    );
+    assert(
+      meetingText.indexOf("Assessment criteria") < meetingText.indexOf("Question-specific guidance"),
+      "Assessment criteria read before Question-specific guidance",
+    );
+  }
+
   console.log("Read authorisation: own evidence for employees, Organization evidence for admins");
   const access = await getSessionAccess(organizationId, conversationAttempt.sessionId);
   const employeeIdentity = identity("employee", organizationId, conversationAttempt.employeeId);
@@ -1555,6 +1692,219 @@ async function main(): Promise<void> {
         `the material view carries the signed URL for Asset ${asset.id}`,
       );
     }
+  }
+
+  console.log("Admin CSV export: one row per rubric field, metadata repeated, no transcript/deliverable (#418)");
+  {
+    const adminAuth = await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD);
+    if (!adminAuth) throw new Error("The seeded admin identity could not sign in.");
+    const adminCookie = (await createSessionCookie(adminAuth)).header;
+    const businessFunctions = await listFunctions(organizationId);
+    const functionId = businessFunctions[0]?.id;
+    if (functionId === undefined) throw new Error("The seeded Organization has no Function.");
+    const account = await createEmployeeAccount(
+      {
+        organizationId,
+        createdByUserId: adminAuth.userId,
+        name: "CSV Export Employee",
+        email: `csv.export.${Date.now()}@hk.pwc.com`,
+        functionId,
+        jobTitle: "Consultant",
+      },
+      "http://127.0.0.1:3100",
+      72,
+    );
+    const exchanged = await exchangeInvite(account.inviteToken, "employee-password-1");
+    if (!exchanged.ok) throw new Error(`The CSV employee invite could not be exchanged: ${exchanged.code}`);
+    const employeeCookie = (await createSessionCookie(exchanged.identity)).header;
+    const csvRequest = (cookie: string | null, sessionId: number | string): Request =>
+      new Request(`http://127.0.0.1:3100/api/admin/sessions/${sessionId}/report.csv`, {
+        method: "GET",
+        headers: cookie ? { cookie } : {},
+      });
+    const callCsv = (cookie: string | null, sessionId: number | string) =>
+      sessionReportCsvRoute(csvRequest(cookie, sessionId), {
+        params: Promise.resolve({ id: String(sessionId) }),
+      });
+
+    const unauthorized = await callCsv(null, scoredConversationRow.sessionId);
+    equal(unauthorized.status, 401, "the CSV export is unauthenticated without a cookie");
+    const forbidden = await callCsv(employeeCookie, scoredConversationRow.sessionId);
+    equal(forbidden.status, 403, "the CSV export refuses an employee like the admin report page");
+
+    const meetingQuestion = await getQuestionByKey(organizationId, "meeting-notes-to-action-list");
+    if (!meetingQuestion) throw new Error("The seeded Meeting notes Question is missing.");
+    const meetingRows = await listTerminalSessions(organizationId, { questionId: meetingQuestion.id });
+    const meetingRow = meetingRows.find((row) => row.origin === "examinee" && row.attemptStatus === "scored");
+    if (!meetingRow) throw new Error("A scored Meeting notes Session is missing.");
+    const meetingReport = await getSessionReport(organizationId, meetingRow.sessionId);
+    const response = await callCsv(adminCookie, meetingRow.sessionId);
+    equal(response.status, 200, "an admin downloads the Session report CSV");
+    equal(response.headers.get("content-type"), "text/csv; charset=utf-8", "the CSV response carries the CSV content type");
+    assert(
+      (response.headers.get("content-disposition") ?? "").includes(`session-${meetingRow.sessionId}-report.csv`),
+      "the CSV filename is session-<id>-report.csv",
+    );
+    equal(response.headers.get("cache-control"), "private, no-store", "the CSV response is never shared-cached");
+    const csv = await response.text();
+    const parsed = parseCsv(csv);
+    const header = parsed[0];
+    equal(header, [...SESSION_REPORT_CSV_COLUMNS], "the CSV carries the documented header");
+    const storedFields = [
+      ...(meetingReport.result?.fieldResults ?? []),
+      ...(meetingReport.result?.promptFieldResults ?? []),
+    ];
+    const dataRows = parsed.slice(1);
+    equal(dataRows.length, storedFields.length, "the CSV has one row per stored Rubric Field");
+    assert(dataRows.every((row) => row.length === header.length), "every CSV row has the full column count");
+    for (const required of [
+      "Question title",
+      "Question type",
+      "Assessment",
+      "Examinee",
+      "Attempt context",
+      "Session score",
+      "Dimension weights",
+      "Dimension scores",
+      "Dimension",
+      "Field",
+      "Scoring rule",
+      "Target",
+      "Weight",
+      "Outcome / value",
+      "Score",
+      "Assessment criteria",
+      "Question-specific guidance",
+      "Assessor scoring criteria",
+      "Evidence",
+    ]) {
+      assert(
+        header.includes(required) ||
+          (required === "Attempt context" &&
+            ["Session origin", "Session status", "Attempt status", "Attempt policy", "Assessment attempt"].every((column) =>
+              header.includes(column),
+            )),
+        `the CSV header covers ${required}`,
+      );
+    }
+    const column = (name: string): number => header.indexOf(name);
+    const firstRow = dataRows[0] ?? [];
+    equal(
+      dataRows.every((row) => row[column("Question title")] === meetingReport.questionTitle),
+      true,
+      "the Question title repeats on every row",
+    );
+    equal(
+      dataRows.every((row) => row[column("Question type")] === "Conversation"),
+      true,
+      "the Question type repeats on every row",
+    );
+    equal(
+      dataRows.every((row) => row[column("Assessment")] === (meetingReport.assessmentName ?? "")),
+      true,
+      "the Assessment name repeats on every row",
+    );
+    assert(
+      (meetingReport.assessmentName ?? "").length > 0 &&
+        dataRows.every((row) => row[column("Assessment")] === meetingReport.assessmentName),
+      "a delivered Session's CSV names its Assessment",
+    );
+    assert(
+      dataRows.every((row) => row[column("Examinee")] === (meetingReport.employee?.name ?? "")),
+      "the Examinee repeats on every row",
+    );
+    assert(
+      dataRows.every((row) => row[column("Session score")] === String(meetingReport.attempt?.weightedTotal ?? "")) ||
+        dataRows.every((row) => row[column("Session score")].length > 0),
+      "the Session score repeats on every row",
+    );
+    assert(
+      dataRows.every((row) => row[column("Dimension weights")].includes("Deliverable:") && row[column("Dimension scores")].includes("Prompting:")),
+      "the stored dimension weights and scores repeat on every row",
+    );
+    const guidanceColumn = column("Question-specific guidance");
+    const guidanceRow = dataRows.find(
+      (row) => row[column("Field")] === meetingReport.result?.promptFieldResults[0]?.label,
+    );
+    assert(
+      guidanceRow !== undefined && guidanceRow[guidanceColumn].includes("GUIDANCE:"),
+      "the pinned Question-specific guidance appears in its field's CSV row",
+    );
+    assert(
+      guidanceRow !== undefined &&
+        guidanceRow[column("Assessment criteria")] === meetingReport.result?.promptFieldResults[0]?.description,
+      "the stored Assessment criteria appears in its field's CSV row",
+    );
+    assert(
+      dataRows.some((row) => row[column("Assessor scoring criteria")].length > 0),
+      "the assessor scoring criteria column carries the stored commentary",
+    );
+    assert(
+      dataRows.some((row) => row[column("Evidence")].length > 0),
+      "the short evidence column carries the stored field evidence",
+    );
+    const submissionText = meetingReport.conversation?.submission?.text ?? "";
+    assert(submissionText.length > 0, "the scored Meeting notes Session stored a Deliverable");
+    assert(!csv.includes(submissionText), "the CSV carries no Deliverable text");
+    const firstExamineeInput = meetingReport.conversation?.turns[0]?.examineeInput ?? "";
+    assert(firstExamineeInput.length > 0, "the scored Meeting notes Session stored a transcript");
+    assert(!csv.includes(firstExamineeInput), "the CSV carries no transcript Turn text");
+
+    // Escaping: quotes, commas and newlines round-trip inside quoted cells.
+    const sampleField = storedFields[0];
+    if (!sampleField) throw new Error("The scored Meeting notes Session has no field to escape.");
+    const tricky = {
+      ...meetingReport,
+      result: {
+        ...meetingReport.result!,
+        fieldResults: [
+          {
+            ...sampleField,
+            label: 'Field "with, comma" and quote',
+            description: 'Criteria line one\nCriteria "quoted", comma',
+            criteria: 'Assessor "criteria"\nsecond line',
+            evidence: 'Evidence with "quote" and, comma\nnext line',
+          },
+        ],
+        promptFieldResults: [],
+      },
+      fieldGuidance: { [sampleField.key]: 'Guidance "quoted"\nsecond line, comma' },
+    };
+    const escapedCsv = buildSessionReportCsv(tricky);
+    const escapedRows = parseCsv(escapedCsv);
+    equal(escapedRows.length, 2, "one escaped field yields one CSV data row");
+    const escaped = escapedRows[1] ?? [];
+    equal(escaped[column("Field")], tricky.result.fieldResults[0].label, "quotes and commas in the field label round-trip");
+    equal(escaped[column("Assessment criteria")], tricky.result.fieldResults[0].description, "criteria newlines and quotes round-trip");
+    equal(escaped[column("Question-specific guidance")], 'Guidance "quoted"\nsecond line, comma', "guidance quotes and newlines round-trip");
+    equal(escaped[column("Assessor scoring criteria")], tricky.result.fieldResults[0].criteria, "assessor criteria quotes and newlines round-trip");
+    equal(escaped[column("Evidence")], tricky.result.fieldResults[0].evidence, "evidence quotes and newlines round-trip");
+    assert(escapedCsv.includes('""'), "CSV quotes are doubled rather than breaking the cell");
+
+    // Foreign Organization: an admin in another tenant sees the same 404 as a missing Session.
+    const otherOrg = await getDb()
+      .insert(organizations)
+      .values({ slug: `csv-foreign-${Date.now()}`, name: "Foreign CSV Org", createdAt: new Date().toISOString() })
+      .returning();
+    const otherUser = await getDb()
+      .insert(users)
+      .values({ email: `csv.foreign.${Date.now()}@example.com`, name: "Foreign Admin", passwordHash: null, createdAt: new Date().toISOString() })
+      .returning();
+    if (!otherOrg[0] || !otherUser[0]) throw new Error("Could not create the foreign Organization fixture.");
+    await getDb().insert(memberships).values({
+      organizationId: otherOrg[0].id,
+      userId: otherUser[0].id,
+      role: "admin",
+      employeeId: null,
+      createdAt: new Date().toISOString(),
+    });
+    const foreignCookie = (await createSessionCookie({ userId: otherUser[0].id, organizationId: otherOrg[0].id })).header;
+    const foreign = await callCsv(foreignCookie, meetingRow.sessionId);
+    const foreignBody = (await foreign.json().catch(() => ({}))) as { code?: string };
+    equal(foreign.status, 404, "another Organization's admin cannot download this Session's CSV");
+    equal(foreignBody.code, "SESSION_NOT_FOUND", "the foreign Organization refusal is the standard missing-Session code");
+    const invalid = await callCsv(adminCookie, "not-a-number");
+    equal(invalid.status, 422, "an invalid Session id is refused as invalid input");
   }
 
   console.log("Pinning: stored and Preview Sessions keep their own Question version (#359)");

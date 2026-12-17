@@ -23,6 +23,8 @@ import {
   conversationJudgeIdentity,
 } from "../src/lib/question-configuration";
 import { scoreConversationAttempt } from "../src/lib/engine/conversation-scoring";
+import { openEndedStrategy } from "../src/lib/engine/strategies/open-ended";
+import type { TurnSnapshot } from "../src/lib/engine/types";
 import { DEFAULT_WEIGHTS } from "../src/lib/types";
 import type {
   DeveloperMaterial,
@@ -287,6 +289,100 @@ function testFilledGuidance(): void {
   );
 }
 
+/** A Single prompt Question sharing the pin's case Material and instrument. */
+function singlePromptQuestion(fields: RubricField[]): QuestionRecord {
+  const base = question(fields);
+  const material = base.material as DeveloperMaterial;
+  return {
+    ...base,
+    type: "open_ended",
+    material: {
+      ...material,
+      manifest: {
+        ...material.manifest,
+        testCases: [{ id: "case-1", label: "Case", input: "Invoice text.", goldenAnswer: "" }],
+      },
+      liveTestCaseId: "case-1",
+    },
+  };
+}
+
+async function testSinglePromptGuidance(): Promise<void> {
+  console.log("\nassessor context: the Single prompt judge request carries the same guidance as Conversation");
+  const guidance = "The case notes are in {{materials}}. Point at {{Case notes}} when the risk matters.";
+  const values = materialTemplateValues([materialItem()]);
+  const expectedGuidance = renderConversationTemplate(guidance, {
+    questionContext: GLOBAL_STATEMENT,
+    materials: values.materials,
+    ...values.byTitle,
+    ...values.byLegacyAlias,
+  });
+  const fields = conversationFields({ guidance });
+  const record = singlePromptQuestion(fields);
+  const turn = {
+    id: 7,
+    seq: 0,
+    examineeInput: "Write a prompt that reports the risk with evidence.",
+    agentOutput: "Recorded Single prompt reply.",
+    runsJson: JSON.stringify([
+      {
+        run: 0,
+        agentOutput: "Recorded Single prompt reply.",
+        tokens: { input: 5, output: 5, total: 10 },
+        agentDurationMs: 1,
+        model: "deepseek-flash",
+      },
+    ]),
+    toolsJson: null,
+    inputsJson: null,
+  } as unknown as TurnSnapshot;
+  const outcome = await openEndedStrategy.finalize({
+    question: record,
+    material: record.material,
+    session: {} as never,
+    turns: [turn],
+    activePath: [turn],
+    now: "2026-01-01T00:10:00.000Z",
+  });
+  assert(outcome.kind === "deferred", "a Single prompt finish builds a judge request");
+  if (outcome.kind !== "deferred") return;
+  const firstKey = FIXED_CONVERSATION_KEYS[0];
+  const promptField = outcome.request.promptFields.find((field) => field.key === firstKey);
+  equal(
+    promptField?.description,
+    `${fixedConversationFields()[0].description}\n\nQuestion-specific guidance for this question:\n${expectedGuidance}`,
+    "the Single prompt judge request appends the Question-specific guidance in the shared Conversation shape",
+  );
+  const outputField = outcome.request.outputFields.find((field) => field.key === "del_delivers_brief");
+  equal(
+    outputField?.description,
+    deliverableField().description,
+    "a Deliverable field with no guidance keeps its Assessment criteria alone",
+  );
+  assert(
+    outcome.request.promptFields.every((field) =>
+      field.key === firstKey ? field.description.includes(expectedGuidance) : !field.description.includes("Question-specific guidance"),
+    ),
+    "one field's guidance reaches only that field's Single prompt instructions",
+  );
+
+  const emptyRecord = singlePromptQuestion(conversationFields());
+  const emptyOutcome = await openEndedStrategy.finalize({
+    question: emptyRecord,
+    material: emptyRecord.material,
+    session: {} as never,
+    turns: [turn],
+    activePath: [turn],
+    now: "2026-01-01T00:10:00.000Z",
+  });
+  assert(emptyOutcome.kind === "deferred", "the empty-guidance Single prompt builds its judge request");
+  if (emptyOutcome.kind !== "deferred") return;
+  assert(
+    !emptyOutcome.request.promptFields.some((field) => field.description.includes("Question-specific guidance")),
+    "an empty guidance box fabricates no Single prompt guidance block",
+  );
+}
+
 function testDeliverableCriteria(): void {
   console.log("\nassessor context: a Deliverable field's criteria expand the same identifiers");
   const deliverable = deliverableField("Deliver the brief the task asks for. Use {{Case notes}}.");
@@ -441,11 +537,12 @@ function testInstrumentShape(): void {
   equal(deliverable.dimension, "output", "the authored Deliverable row is a separate output-dimension field");
 }
 
-function main(): void {
+async function main(): Promise<void> {
   console.log("Assessor context contract and rubric Ready gates (#292)\n");
   loadEnv();
   testEmptyGuidance();
   testFilledGuidance();
+  await testSinglePromptGuidance();
   testDeliverableCriteria();
   testReadyGate();
   testInstrumentShape();

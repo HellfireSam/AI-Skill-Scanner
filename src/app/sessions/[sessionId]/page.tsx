@@ -129,6 +129,15 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
           }
           actions={
             <>
+              {admin ? (
+                <a
+                  href={`/api/admin/sessions/${report.sessionId}/report.csv`}
+                  className="btn btn-secondary"
+                  download={`session-${report.sessionId}-report.csv`}
+                >
+                  Export CSV
+                </a>
+              ) : null}
               <Link href={backHref} className="btn btn-secondary">
                 {admin ? "Back to Sessions" : "Back to your home"}
               </Link>

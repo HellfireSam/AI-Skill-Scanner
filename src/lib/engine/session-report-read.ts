@@ -29,14 +29,15 @@ import {
   safeQuestionAssetDownloadUrl,
 } from "../artifact-url";
 import { assessmentContextForSession, deliveryFunctionName } from "../assessment-delivery";
+import { getAssessmentAttemptById } from "../assessment-attempts";
 import { getDb } from "../db/client";
 import { inAgentContextImageMaterials } from "../material-images";
 import type { PeerComparison } from "../peer-comparison";
 import { resolveFieldBehaviour, type FeedbackBehaviour } from "../classification-taxonomy";
 import { getEmployeeById } from "../repository";
 import { turnEventSeqsFromEvents } from "../report-transcript";
-import type { QuestionRecord } from "../types";
-import { tokenGoalsFromRubricSnapshot } from "./attempts";
+import type { QuestionRecord, RubricField } from "../types";
+import { rubricFieldsFromRubricSnapshot, tokenGoalsFromRubricSnapshot } from "./attempts";
 import { activePathTurns, buildConversationEvidence } from "./conversation";
 import { loadVerifiedSessionEvents } from "./event-store";
 import { getSessionProjectionSnapshot } from "./projections";
@@ -72,6 +73,13 @@ export interface SessionReportReadModel {
   /** Plain-word source reference per Rubric Field key from the pinned instrument. */
   /** Each pinned Rubric Field's resolved behaviour classification, keyed by field key. */
   fieldBehaviours: Record<string, FeedbackBehaviour | null>;
+  /**
+   * The Session's pinned Rubric Fields (#418), from the frozen rubric snapshot
+   * (falling back to the pinned Question record when the snapshot predates the
+   * field list). The Session report and CSV export read their guidance and
+   * unscored field rows from here.
+   */
+  rubricFields: RubricField[];
   /** Turn id -> prompt Event sequence anchor, from the Session's verified Event read. */
   turnEventSeqs: Record<number, number>;
 }
@@ -199,6 +207,21 @@ export async function loadSessionReportReadModel(
   // Session whose Employee row is gone) falls back to the delivering Assessment's
   // frozen Examinee Function (#336), then to the Question's legacy Function.
   const deliveryContext = await assessmentContextForSession(organizationId, session);
+  const assessmentAttempt =
+    session.assessmentAttemptId != null
+      ? await getAssessmentAttemptById(organizationId, session.assessmentAttemptId)
+      : null;
+  // The pinned Rubric Fields, from the Session's frozen snapshot (#418). A stored
+  // Session never borrows a later configuration version's fields; the fallback to
+  // the resolved Question applies only where the snapshot carries no field list.
+  const instrumentFields =
+    session.configurationVersion === null || resolved.pinned ? question.fields : [];
+  const snapshotFields = rubricFieldsFromRubricSnapshot(projection.session.rubricSnapshot);
+  const rubricFields = snapshotFields.length > 0 ? snapshotFields : instrumentFields;
+  const fieldGuidance: Record<string, string | null> = {};
+  for (const field of rubricFields) {
+    fieldGuidance[field.key] = (field.guidance ?? "").trim() === "" ? null : (field.guidance ?? null);
+  }
   const report = buildSessionReport({
     session,
     events,
@@ -219,13 +242,15 @@ export async function loadSessionReportReadModel(
     materialAssets: question.materialAssets,
     deliveredImages,
     tokenGoal,
+    assessmentName: deliveryContext?.assessment.name ?? null,
+    assessmentVersion: deliveryContext?.version.version ?? null,
+    assessmentAttemptNumber: assessmentAttempt?.attemptNumber ?? null,
+    fieldGuidance,
   });
 
   // A legacy Session with no pinned configuration version keeps its field
   // classifications; a pinned Session whose version row is gone falls back only
   // for identity and materials and never borrows the current version's fields.
-  const instrumentFields =
-    session.configurationVersion === null || resolved.pinned ? question.fields : [];
   const fieldBehaviours: Record<string, FeedbackBehaviour | null> = {};
   for (const field of instrumentFields) fieldBehaviours[field.key] = resolveFieldBehaviour(field);
 
@@ -233,6 +258,7 @@ export async function loadSessionReportReadModel(
     report,
     question,
     fieldBehaviours,
+    rubricFields,
     turnEventSeqs: turnEventSeqsFromEvents(events),
   };
 }

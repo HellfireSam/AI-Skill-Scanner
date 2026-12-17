@@ -16,7 +16,8 @@ import type { FieldDimension, FieldResult, QuestionType } from "@/lib/types";
  * Rubric Field is one collapsed row carrying its title, the judge's one-line
  * overview, the scoring rule immediately left of the percentage; expanding it
  * follows the approved order: **Instructions given to the assessor** (the stored
- * field description as sanitised markdown, full width, in a nested disclosure) →
+ * Assessment criteria and, when authored, the stored Question-specific guidance,
+ * both as sanitised markdown in a nested disclosure, #418) →
  * **Scoring Criteria** (the judge's explanation for this answer) → the counted or
  * found evidence (a # / Item / Description table with verbatim quotes for count
  * fields; one description for Yes/No) → **Feedback** with the tip or the
@@ -241,14 +242,19 @@ function ReportFieldRow({
   field,
   aids,
   variant,
+  guidance,
 }: {
   field: FieldResult;
   aids: ReportFieldAids;
   variant: ReportFieldBreakdownVariant;
+  /** The pinned field's stored Question-specific guidance; absent on historical/legacy rows. */
+  guidance?: string | null;
 }) {
   const scoreLabel = explainField(field).scoreLabel;
   const overview = trimmed(field.overview);
   const description = trimmed(field.description);
+  const guidanceText = guidance ?? "";
+  const guidanceAuthored = trimmed(guidanceText) !== "";
   const criteria = trimmed(field.criteria);
   return (
     <details className="report-field">
@@ -266,14 +272,25 @@ function ReportFieldRow({
         </span>
       </summary>
       <div className="report-field-body">
-        {description ? (
+        {description || guidanceAuthored ? (
           <details className="report-field-instructions">
             <summary>
               <span>Instructions given to the assessor</span>
               <ChevronRightIcon className="icon-sm report-field-instructions-chevron" />
             </summary>
             <div className="report-field-instructions-body">
-              <ChatMarkdown className="report-field-md">{field.description}</ChatMarkdown>
+              {description ? (
+                <div className="report-field-instruction-block">
+                  <div className="report-field-instruction-label">Assessment criteria</div>
+                  <ChatMarkdown className="report-field-md">{field.description}</ChatMarkdown>
+                </div>
+              ) : null}
+              {guidanceAuthored ? (
+                <div className="report-field-instruction-block">
+                  <div className="report-field-instruction-label">Question-specific guidance</div>
+                  <ChatMarkdown className="report-field-md">{guidanceText}</ChatMarkdown>
+                </div>
+              ) : null}
             </div>
           </details>
         ) : null}
@@ -309,6 +326,7 @@ export function ReportFieldBreakdown({
   dimensionScore,
   peerTrack = null,
   fieldAids = {},
+  fieldGuidance = {},
   variant = "report",
 }: {
   title: string;
@@ -321,6 +339,8 @@ export function ReportFieldBreakdown({
   peerTrack?: PeerTrackView | null;
   /** The peer track and source reference every row needs, keyed by field key. */
   fieldAids?: Record<string, ReportFieldAids | undefined>;
+  /** Each stored field's pinned Question-specific guidance, keyed by field key (#418). */
+  fieldGuidance?: Record<string, string | null | undefined>;
   /** The surface this breakdown serves; the replay variant omits Feedback and peer aids. */
   variant?: ReportFieldBreakdownVariant;
 }) {
@@ -352,6 +372,7 @@ export function ReportFieldBreakdown({
               key={field.key}
               field={field}
               aids={fieldAids[field.key] ?? { peerTrack: null, relatedCourses: [] }}
+              guidance={fieldGuidance[field.key] ?? null}
               variant={variant}
             />
           ))}

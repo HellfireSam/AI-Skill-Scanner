@@ -9,9 +9,8 @@
  * itself and queues judging.
  */
 
-import { buildJudgeRequest, runJudgeWorker, type JudgeAgentOutput } from "./judge";
+import { buildJudgeRequest, fieldsWithAssessorInstructions, runJudgeWorker, type JudgeAgentOutput } from "./judge";
 import { conversationTemplateValues } from "./material-items";
-import { renderConversationSystemPrompt } from "./conversation-template";
 import type { JudgeLlmConfig, JudgeWorkerRequest, JudgeWorkerRun, RunJudgeWorkerOptions } from "./judge";
 import { aggregateRuns, clampRepeatCount, type RunAggregate } from "./repeat-count";
 import { runHarnessAgent } from "./harness";
@@ -93,14 +92,8 @@ export async function runOpenEndedTurn(args: RunOpenEndedTurnArgs): Promise<Open
     prompt: args.prompt,
     testCase: { id: args.testCase.id, label: args.testCase.label, input: args.testCase.input },
     agentOutputs: agentRuns,
-    outputFields: args.outputFields.map((field) => ({
-      ...field,
-      description: renderConversationSystemPrompt(field.description, templateValues),
-    })),
-    promptFields: args.promptFields.map((field) => ({
-      ...field,
-      description: renderConversationSystemPrompt(field.description, templateValues),
-    })),
+    outputFields: fieldsWithAssessorInstructions(args.outputFields, templateValues),
+    promptFields: fieldsWithAssessorInstructions(args.promptFields, templateValues),
     llm: args.judgeLlm,
   });
   const judgeRun = args.judgeRunner

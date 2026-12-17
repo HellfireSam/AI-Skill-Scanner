@@ -51,6 +51,11 @@ export type {
 export { JudgeWorkerError, judgeWorkerScript, resolvePython, runConversationJudgeWorker, runJudgeWorker } from "./worker";
 export type { ConversationJudgeWorkerRun, JudgeWorkerRun, RunJudgeWorkerOptions } from "./worker";
 export { prepareConversationJudgePayload } from "./conversation-payload";
+export {
+  QUESTION_SPECIFIC_GUIDANCE_HEADING,
+  assessorFieldInstructions,
+  fieldsWithAssessorInstructions,
+} from "./field-instructions";
 export type { BuildConversationJudgePayloadArgs, PinnedArtifact, PinnedSubmission, PinnedTurn, PreparedConversationJudgePayload } from "./conversation-payload";
 export { JUDGE_PROTOCOL_VERSION, validateJudgeResponse } from "./protocol";
 export {

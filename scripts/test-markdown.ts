@@ -82,6 +82,25 @@ function main(): void {
   const htmlAnchor = render('<a href="javascript:alert(1)">raw anchor</a>');
   assert(!htmlAnchor.includes("javascript:"), "raw HTML anchors cannot smuggle a javascript: URL");
 
+  console.log("Report instructions and Deliverable share the one sanitising markdown renderer (#418)");
+  const reportGuidance = [
+    "## Guidance",
+    "",
+    "- **Check** `{{materials}}` stays verbatim",
+    "",
+    "| Field | Rule |",
+    "| --- | --- |",
+    "| Evidence | Yes / No |",
+    "",
+    "<script>window.__pwned = true;</script>",
+  ].join("\n");
+  const reportGuidanceHtml = render(reportGuidance);
+  assert(reportGuidanceHtml.includes("<h2>Guidance</h2>"), "report instructions render markdown headings");
+  assert(reportGuidanceHtml.includes("<li><strong>Check</strong> <code>{{materials}}</code> stays verbatim</li>"), "report instructions render lists and inline code with the template token left verbatim");
+  assert(reportGuidanceHtml.includes("<table>") && reportGuidanceHtml.includes("<th>Field</th>"), "report instructions render GFM tables");
+  assert(!reportGuidanceHtml.includes("<script"), "raw HTML in report instructions never executes");
+  assert(!reportGuidanceHtml.includes("window.__pwned"), "a script body in report instructions never reaches the DOM");
+
   console.log("The Conversation brief rail lists Materials as file rows (#286)");
   const renderRail = (materials: ExamineeMaterialItem[]): string =>
     renderToStaticMarkup(

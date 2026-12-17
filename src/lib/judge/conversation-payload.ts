@@ -15,7 +15,7 @@
  */
 
 import { conversationFieldSpecs } from "./protocol-v4";
-import { renderConversationTemplate } from "../conversation-template";
+import { fieldsWithAssessorInstructions } from "./field-instructions";
 import { conversationTemplateValues } from "../material-items";
 import type {
   ConversationJudgeAttachment,
@@ -149,17 +149,9 @@ export function prepareConversationJudgePayload(
   // Per-field context (#283): the locked description plus the author's optional
   // Question-specific guidance (Conversation) / Assessment criteria (Deliverable),
   // with material identifiers resolved into that field's instructions. No global
-  // statement or Material list enters the payload.
-  const judgedFields = question.fields.map((field) => {
-    const guidance = (field.guidance ?? "").trim();
-    const instructions = guidance === ""
-      ? field.description
-      : `${field.description}\n\nQuestion-specific guidance for this question:\n${guidance}`;
-    return {
-      ...field,
-      description: renderConversationTemplate(instructions, templateValues),
-    };
-  });
+  // statement or Material list enters the payload. The shared builder (#418) keeps
+  // this shape identical to the Single prompt judge path.
+  const judgedFields = fieldsWithAssessorInstructions(question.fields, templateValues);
   const evidence: ConversationJudgeEvidence = {
     tokens,
     timeSpentMs: args.timeSpentMs ?? wallClockMs,

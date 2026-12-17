@@ -713,7 +713,7 @@ export function SinglePromptTranscriptSection({
  * Path, with the files the Agent generated on that path. A historical Attempt
  * keeps whatever Submission it stored; nothing is backfilled or recomputed.
  */
-function SubmissionSection({
+export function SubmissionSection({
   report,
   artifactUrls,
 }: {
@@ -730,7 +730,9 @@ function SubmissionSection({
         </div>
         <div className="plate-body">
           {submission && submission.text.trim().length > 0 ? (
-            <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-ink">{submission.text}</p>
+            <div className="text-ink">
+              <ChatMarkdown className="report-md">{submission.text}</ChatMarkdown>
+            </div>
           ) : (
             <p className="text-[12.5px] text-muted">No final reply was stored.</p>
           )}
@@ -817,11 +819,13 @@ function ScoredFieldBreakdowns({
   questionType,
   peerTracks,
   fieldAids,
+  fieldGuidance,
 }: {
   result: EvaluationResult;
   questionType: QuestionType;
   peerTracks: ReportPeerTracks;
   fieldAids: Record<string, ReportFieldAids>;
+  fieldGuidance: Record<string, string | null>;
 }) {
   return (
     <>
@@ -833,6 +837,7 @@ function ScoredFieldBreakdowns({
         dimensionScore={dimensionScore(result, "output")}
         peerTrack={peerTracks.dimensions.output}
         fieldAids={fieldAids}
+        fieldGuidance={fieldGuidance}
       />
       <ReportFieldBreakdown
         title={reportBreakdownTitle(questionType, "prompt")}
@@ -842,6 +847,7 @@ function ScoredFieldBreakdowns({
         dimensionScore={dimensionScore(result, "prompt")}
         peerTrack={peerTracks.dimensions.prompt}
         fieldAids={fieldAids}
+        fieldGuidance={fieldGuidance}
       />
     </>
   );
@@ -853,12 +859,14 @@ function NonConversationScoring({
   tokenGoal,
   peerTracks,
   fieldAids,
+  fieldGuidance,
   showAgentOutput = true,
 }: {
   result: EvaluationResult;
   tokenGoal: number | null;
   peerTracks: ReportPeerTracks;
   fieldAids: Record<string, ReportFieldAids>;
+  fieldGuidance: Record<string, string | null>;
   /** Single prompt moves the stored Agent output to its Transcript (#411). */
   showAgentOutput?: boolean;
 }) {
@@ -872,6 +880,7 @@ function NonConversationScoring({
         questionType={result.type}
         peerTracks={peerTracks}
         fieldAids={fieldAids}
+        fieldGuidance={fieldGuidance}
       />
       {showAgentOutput && result.agentOutput ? <AgentOutputPanel agentOutput={result.agentOutput} /> : null}
       <ResultWarnings warnings={result.warnings} />
@@ -913,6 +922,7 @@ export function SessionReport({
   const conversation = report.questionType === "conversation";
   const singlePrompt = report.questionType === "open_ended";
   const result = report.result;
+  const fieldGuidance = report.fieldGuidance ?? {};
   const derived = result ? reportPeerTracks(result, peerComparison) : null;
   const peerTracks = derived?.peers ?? null;
   // The read model supplies each stored field's pinned Behaviour classification
@@ -943,6 +953,7 @@ export function SessionReport({
               questionType="conversation"
               peerTracks={peerTracks}
               fieldAids={fieldAids}
+              fieldGuidance={fieldGuidance}
             />
             <ResultWarnings warnings={result.warnings} title="Judge warnings" />
           </div>
@@ -977,6 +988,7 @@ export function SessionReport({
             tokenGoal={report.tokenGoal}
             peerTracks={peerTracks}
             fieldAids={fieldAids}
+            fieldGuidance={fieldGuidance}
             showAgentOutput={false}
           />
         ),
@@ -1004,6 +1016,7 @@ export function SessionReport({
           tokenGoal={report.tokenGoal}
           peerTracks={peerTracks}
           fieldAids={fieldAids}
+          fieldGuidance={fieldGuidance}
         />
       ),
     });
