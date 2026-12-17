@@ -42,10 +42,11 @@ export async function expectSimpleAnswerKeySurface(scope: Page | Locator): Promi
   return surface;
 }
 
-/** The weighted single-turn workspace (Single prompt) keeps rail, Materials and Expected output. */
+/** The weighted single-turn workspace (Single prompt) keeps the rail and Materials (Expected output shows when authored). */
 export async function expectWeightedSingleTurnWorkspace(scope: Page | Locator): Promise<void> {
   await expect(scope.locator(".chat-shell")).toBeVisible();
   await expect(scope.locator("#case-file-rail")).toBeVisible();
-  await expect(scope.getByRole("button", { name: "Brief", exact: true })).toBeVisible();
-  await expect(scope.getByText("Expected output", { exact: true })).toBeVisible();
+  await expect(scope.locator("[data-answer-key-surface]")).toHaveCount(0);
+  await expect(scope.getByRole("heading", { name: "Problem statement", exact: true })).toBeVisible();
+  await expect(scope.getByRole("heading", { name: "Materials", exact: true })).toBeVisible();
 }

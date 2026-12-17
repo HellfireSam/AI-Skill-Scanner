@@ -16,7 +16,7 @@
 
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "./db/client";
-import { assessmentAttempts, assessments, sessions } from "./db/schema";
+import { assessmentAttempts, assessmentExaminees, assessments, sessions } from "./db/schema";
 import type { AssessmentMonitoringCounts } from "./types";
 
 /** Monitoring counts for every Assessment in the Organization (or the named ones). */
@@ -46,7 +46,7 @@ export async function loadAssessmentMonitoringCounts(
   }
   if (ids.length === 0) return result;
 
-  const [attemptRows, examineeSessionRows, previewRows] = await Promise.all([
+  const [attemptRows, examineeSessionRows, previewRows, namedExamineeRows] = await Promise.all([
     db
       .select({
         assessmentId: assessmentAttempts.assessmentId,
@@ -77,6 +77,16 @@ export async function loadAssessmentMonitoringCounts(
           inArray(sessions.assessmentId, ids),
         ),
       ),
+    // Submission counts the named Examinees who have submitted (#415): an
+    // employee removed from the audience after submitting no longer makes the
+    // column read `N of M` with N > M.
+    db
+      .select({
+        assessmentId: assessmentExaminees.assessmentId,
+        employeeId: assessmentExaminees.employeeId,
+      })
+      .from(assessmentExaminees)
+      .where(inArray(assessmentExaminees.assessmentId, ids)),
   ]);
 
   const starters = new Map<number, Set<number>>();
@@ -117,9 +127,19 @@ export async function loadAssessmentMonitoringCounts(
     const counts = result.get(assessmentId);
     if (counts) counts.startedCount = set.size;
   }
+  const namedExaminees = new Map<number, Set<number>>();
+  for (const row of namedExamineeRows) {
+    const set = namedExaminees.get(row.assessmentId) ?? new Set<number>();
+    set.add(row.employeeId);
+    namedExaminees.set(row.assessmentId, set);
+  }
   for (const [assessmentId, set] of submitters) {
     const counts = result.get(assessmentId);
-    if (counts) counts.submittedEmployeeCount = set.size;
+    if (!counts) continue;
+    const named = namedExaminees.get(assessmentId);
+    counts.submittedEmployeeCount = named
+      ? [...set].filter((employeeId) => named.has(employeeId)).length
+      : 0;
   }
   return result;
 }

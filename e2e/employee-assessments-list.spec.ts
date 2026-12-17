@@ -69,8 +69,8 @@ async function createEmployee(
   await admin.getByLabel("Name").fill(input.name);
   await admin.getByLabel("Email").fill(input.email);
   await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
-  await admin.getByLabel("Function").selectOption({ label: input.functionName });
-  await admin.getByLabel("Department").selectOption({ label: input.department });
+  await admin.locator("#employee-access-drawer").getByLabel("Function").selectOption({ label: input.functionName });
+  await admin.locator("#employee-access-drawer").getByLabel("Department").selectOption({ label: input.department });
   await admin.getByRole("button", { name: "Create account & invite" }).click();
   const inviteLink = admin.locator("code").filter({ hasText: "/invite/" }).first();
   await expect(inviteLink).toBeVisible();
@@ -147,7 +147,9 @@ async function createDedicatedAssessment(
 
   const sections = admin.getByRole("tablist", { name: "Assessment sections" });
 
-  // Details: the display-only due date in the past (overdue wording in the list).
+  // Details: the display-only due date in the past (overdue wording in the list),
+  // and a distinct Assessment type so the type facet can be proven to narrow.
+  await admin.getByLabel("Assessment type").selectOption({ label: "Building AI Skills" });
   await admin.getByLabel("Due date").fill(input.dueDate);
   await admin.getByRole("button", { name: "Save draft" }).first().click();
   await expect(admin.getByText("Saved just now")).toBeVisible();
@@ -462,7 +464,7 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
 
       // No match: honest filtered empty state.
       await keyword.fill("no assessment matches this");
-      await expect(controls.getByRole("status")).toHaveText("0 assessments");
+      await expect(controls.getByRole("status")).toHaveText("Showing 0 of 3 assessments");
       const filteredEmpty = assessmentsPanel(employee, "Outstanding");
       await expect(
         filteredEmpty.getByRole("heading", { name: "No Assessments match" }),

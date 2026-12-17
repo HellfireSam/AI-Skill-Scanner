@@ -99,8 +99,8 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
       await admin.getByLabel("Name").fill(employeeName);
       await admin.getByLabel("Email").fill(employeeEmail);
       await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
-      await admin.getByLabel("Function").selectOption({ label: EMPLOYEE_FUNCTION });
-      await admin.getByLabel("Department").selectOption({ label: EMPLOYEE_DEPARTMENT });
+      await admin.locator("#employee-access-drawer").getByLabel("Function").selectOption({ label: EMPLOYEE_FUNCTION });
+      await admin.locator("#employee-access-drawer").getByLabel("Department").selectOption({ label: EMPLOYEE_DEPARTMENT });
       await admin.getByRole("button", { name: "Create account & invite" }).click();
       const inviteLink = admin.locator("code").filter({ hasText: "/invite/" }).first();
       await expect(inviteLink).toBeVisible();

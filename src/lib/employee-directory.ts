@@ -102,7 +102,7 @@ export function employeeDirectorySpec(
     sortOptions: EMPLOYEE_DIRECTORY_SORT_OPTIONS,
     defaultSort: EMPLOYEE_DIRECTORY_DEFAULT_SORT,
     keywordLabel: "Keyword",
-    keywordPlaceholder: "Search name, email or job title",
+    keywordPlaceholder: "Search name, email, job title, Function or Department",
     sortLabel: "Sort by",
     controlLabel: "Directory controls",
   };

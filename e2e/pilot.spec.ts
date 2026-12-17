@@ -495,7 +495,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.getByRole("button", { name: "New account", exact: true }).click();
       // Departments live under Functions: choosing IT narrows the Department list
       // before the form goes back to the Business Function the journey invites into.
-      await admin.getByLabel("Function").selectOption({ label: "IT" });
+      await admin.locator("#employee-access-drawer").getByLabel("Function").selectOption({ label: "IT" });
       await expect(admin.locator('select[name="departmentId"] option')).toHaveText([
         "IT Service Desk",
         "IT Infrastructure",
@@ -503,8 +503,8 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.getByLabel("Name").fill(EMPLOYEE_NAME);
       await admin.getByLabel("Email").fill(employeeEmail);
       await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
-      await admin.getByLabel("Function").selectOption({ label: EMPLOYEE_FUNCTION });
-      await admin.getByLabel("Department").selectOption({ label: EMPLOYEE_DEPARTMENT });
+      await admin.locator("#employee-access-drawer").getByLabel("Function").selectOption({ label: EMPLOYEE_FUNCTION });
+      await admin.locator("#employee-access-drawer").getByLabel("Department").selectOption({ label: EMPLOYEE_DEPARTMENT });
       await admin.getByRole("button", { name: "Create account & invite" }).click();
       // #234: the directory shows the authored job title, the Function and the
       // Department within it.

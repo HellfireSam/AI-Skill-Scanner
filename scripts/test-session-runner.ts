@@ -1196,7 +1196,7 @@ suite("session-runner", async () => {
     );
     assert(copyBlocked.includes('data-copy-allowed="false"'), "the statement honours the Allow copying setting");
     assert(
-      copyBlocked.includes("Copying the problem statement is turned off for this Assessment."),
+      copyBlocked.includes("Copying the problem statement is turned off for this Question."),
       "a copy-blocked answer-key statement states the restriction",
     );
   }

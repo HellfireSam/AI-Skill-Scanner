@@ -382,27 +382,6 @@ export function buildEmployeeAssessmentListViews(
 }
 
 /** One Assessment-type group inside a tab (#393). */
-export interface EmployeeAssessmentTypeGroup {
-  type: AssessmentType;
-  rows: EmployeeAssessmentListView[];
-}
-
-/**
- * Groups one tab's rows by Assessment type, in the taxonomy's Learning-category
- * order; rows keep their relative order within a type. Working from the taxonomy
- * list means a future category appears without touching this helper.
- */
-export function groupEmployeeAssessmentViewsByType(
-  views: readonly EmployeeAssessmentListView[],
-  typeOrder: readonly AssessmentType[] = ASSESSMENT_TYPES,
-): EmployeeAssessmentTypeGroup[] {
-  const known = [...typeOrder];
-  for (const view of views) if (!known.includes(view.type)) known.push(view.type);
-  return known
-    .map((type) => ({ type, rows: views.filter((view) => view.type === type) }))
-    .filter((group) => group.rows.length > 0);
-}
-
 /** Splits mapped rows into the two design tabs, preserving order within each. */
 export function groupEmployeeAssessmentViewsByTab(
   views: readonly EmployeeAssessmentListView[],

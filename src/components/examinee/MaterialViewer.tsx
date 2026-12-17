@@ -482,7 +482,7 @@ export function MaterialViewer({
                 </a>
               ) : null}
               <span className="viewer-copy-note" role="status" aria-live="polite">
-                {copyAllowed ? copyNotice : "Copying is turned off for this Assessment."}
+                {copyAllowed ? copyNotice : "Copying is turned off for this Question."}
               </span>
             </span>
           </div>

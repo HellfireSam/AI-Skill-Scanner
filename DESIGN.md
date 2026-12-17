@@ -391,9 +391,8 @@ their configuration names, **Prompt injection** and **Relevance check**.
   server-driven lists with a GET/navigation that preserves the query; **controlled mode** serves
   client-side lists through caller-owned state. The pure helpers parse and serialise the canonical
   query, resolve sort order and match keywords and facets. List filters render as labelled selects with
-  an All option; active state is colour/underline only. The admin Assessments list adopts the URL-held
-  toolbar (#415); the remaining list surfaces adopt it as they are reworked (#416–#417), until then
-  their bespoke filters remain.
+  an All option; active state is colour/underline only. The admin Assessments list, Manage Accounts,
+  the Session register and the employee Assessments list all use the shared toolbar (#415–#417).
 - **Summary band**: one flat grey band of measured facts with units and n (`SummaryBand`/`SummaryCell`) —
   never a KPI-card grid and never four separate cards.
 - **Charts**: flat horizontal bars on a hairline grid, charcoal/orange/tangerine/faint-grey, labelled with
@@ -560,10 +559,11 @@ their configuration names, **Prompt injection** and **Relevance check**.
   closes it and leaves the link in the **Invite links to pass on out of band** band above the
   Directory, and the new account appears in the Directory with its **Invite pending** state and
   Reissue link action. The Directory table keeps the Account column and the Invite / Reissue
-  semantics (Not invited · Invite pending · Active), and adds the Question log's flat filter
-  treatment: Function and Department filter buttons on the shared `.filter-link` treatment, a Keyword
-  search over name, email, job title, Function and Department, a live `Showing … people` status and
-  the honest empty state.
+  semantics (Not invited · Invite pending · Active), and uses the shared **List controls** toolbar
+  (#416): a Keyword search over name, email, job title, Function and Department, Function and
+  Department facets (Function narrows Department), `Sort by` Name A–Z / Function / Department /
+  Account state held in the URL with client-side filtering over the loaded Directory, the live
+  `Showing … people` status and the honest empty state.
   The retired `/admin/employees` path permanently redirects to `/admin/people`.
 - **Config workbench (Config View)**: one save bar above four task tabs, with the **Validation** rail
   fixed in the aside. Reading down, the save action bar (**Save** · **Save & validate** · **Archive /
@@ -571,12 +571,15 @@ their configuration names, **Prompt injection** and **Relevance check**.
   tab panel. An imported configuration adds a neutral **Imported** draft note in that same slot (it is
   not a save result), and import refusals render as an alert beside the config-file actions. A right-aligned config-file cluster holds **Import config** immediately left of
   **Export config**: Export downloads the last saved version as `<key>-config-v<version>.json`, a
-  `pfe-question-config/1` file carrying the immutable snapshot plus provenance (Question key and
-  type, version, saved-at, actor and the three fingerprints), and is disabled with its reason
-  until a version exists; Import validates the picked file against the same contract, asks before
-  discarding unsaved edits and loads it as an **unsaved draft**, so Save remains the only writer
-  and import never appends a version by itself. The file is same-Question only because file
-  Material Items reference immutable Question Assets by id. The tabs are **Question · Scoring ·
+  `pfe-question-config/2` file carrying the immutable snapshot plus provenance (Question key and
+  type, version, saved-at, actor and the three fingerprints) and an `assets` array with the bytes
+  of every referenced file Material, image Material and reference upload (#426, ADR-0084), and is
+  disabled with its reason until a version exists; Import validates the picked file against the
+  same contract, asks before discarding unsaved edits and loads it as an **unsaved draft**, so
+  Save remains the only writer and import never appends a version by itself. A v2 import recreates
+  the content-addressed immutable Question Assets from the embedded bytes, so it works without the
+  source deployment; legacy `pfe-question-config/1` files still import while their Asset ids
+  resolve. The file cap is 10 MiB. Answer-key files carry no Materials or assets (#421). The tabs are **Question · Scoring ·
   Agent** and, on a Conversation, **Reference
   conversation** (a Single prompt keeps **Reference Prompt** there because its tab stores Test cases, not
   a conversation). Every section opens with exactly one **one-line section head**: a single 2px rule,
@@ -962,14 +965,19 @@ mentions "demo".
   The design-ticket mock's extra Building AI Skills score, in-progress Assessment and sample
   coaching copy are not hardcoded; the live home renders the stored data it has.
 - **Assessments list** (`/employee/assessments`): the shared 52px header, a white hero ("Assessments"
-  + **Back to home** over the faceted art), three tabs **Outstanding / Scoring in Progress / Completed**
-  (`?tab=outstanding|scoring|completed`, each with an honest empty state), and the flat table variant A
-  — **Assessment · Attempts · Time limit · Due · Final Score (Completed only) · actions**. Rows carry
-  the Assessment name (link), description and state line; no Question counts and no inline Attempts
-  expansion. Actions are **Start** / **Resume**, **View report**, and **New attempt** on a Completed row
-  only while the Attempt Policy allows another Attempt (never when exhausted, never Retake). The Final
-  Score cell shows the value with its context (`from Attempt 2 · highest score`, or the average
-  wording). Attempts are reached from the report's Attempts selector; no per-Question scores exist here.
+  + **Back to home** over the faceted art), two tabs **Outstanding / Completed** (`?tab=outstanding|completed`,
+  with legacy `?tab=scoring` resolving to Completed, each with an honest empty state), the shared
+  **List controls** toolbar (keyword, Assessment type, Status, `Sort by` Due date / Completion date
+  most recent / Score high-to-low / Name A–Z, URL-held and client-side) and one flat table —
+  **Assessment · Assessment type · Attempts · Time limit · Due · Status · Completion date · Score
+  (Completed only) · View report · New attempt**, with an **Action** column (Start / Resume) on
+  Outstanding rows (#417). The Assessment cell carries only the name link; description and state copy
+  are gone. Attempts read `N of N` or `Unlimited`; Status reads Not started / In progress / Completed
+  / Scoring in progress. View report and New attempt are separate aligned columns whose buttons stay
+  present and grey out when unavailable; New attempt is enabled only on completed rows where the
+  Attempt Policy allows it (never while scoring). **Score** is the normal header with no Attempt or
+  aggregation context; **Final Score** stays the report and domain term. Attempts are reached from the
+  report's Attempts selector; no per-Question scores exist here.
 - **Attempt entry** (`/employee/assessments/[assessmentId]`): resolve-only — there is no overview page.
   An in-progress Attempt resumes straight at its current Question (or the last-Question Submit state);
   a not-started Assessment starts its Attempt and opens Question 1; `?action=start` and

@@ -32,7 +32,7 @@ export function AnswerKeySurface({
         <section className="answer-key-statement" aria-label="Question statement" data-answer-key-statement>
           {allowCopy.problemStatement ? null : (
             <p className="micro muted" role="note">
-              Copying the problem statement is turned off for this Assessment.
+              Copying the problem statement is turned off for this Question.
             </p>
           )}
           <CopyGuard allowed={allowCopy.problemStatement} label="Problem statement text">

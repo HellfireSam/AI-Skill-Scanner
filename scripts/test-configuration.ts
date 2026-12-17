@@ -1985,6 +1985,14 @@ async function testQuestionConfigV2EmbeddedAssets(
     !oversizeParsed.ok && /larger than the 10 MB configuration-file limit/.test(oversizeParsed.error),
     "an over-cap v2 file is refused before parsing with the 10 MB limit message",
   );
+  const understated = parseQuestionConfigFile(
+    JSON.stringify({ ...JSON.parse(exportedText), pad: "x".repeat(QUESTION_CONFIG_FILE_MAX_BYTES) }),
+    { questionKey: source.key, questionType: source.type, byteLength: 1 },
+  );
+  assert(
+    !understated.ok && /larger than the 10 MB configuration-file limit/.test(understated.error),
+    "a client-understated byteLength cannot bypass the server-measured 10 MB cap",
+  );
 
   // Answer-key files never emit or retain Materials in v2.
   const answerKey = await reload(organizationId, "it-json-incident-extraction");

@@ -304,14 +304,21 @@ export function AssessmentBuilder({
     goTo(sections[nextIndex].id);
   };
 
+  // User edits clear the last save/publish message and show Unsaved changes:
+  // the status line never keeps claiming "Saved just now" over a changed draft.
+  const editDraft: typeof setDraft = (action) => {
+    setMessage(null);
+    setDraft(action);
+  };
+
   const setField = <K extends keyof AssessmentDraft>(key: K, value: AssessmentDraft[K]) =>
-    setDraft((current) => ({ ...current, [key]: value }));
+    editDraft((current) => ({ ...current, [key]: value }));
 
   const addQuestionOption = (question: AssessmentQuestionOption) => {
     setQuestionOptions((current) =>
       current.some((entry) => entry.id === question.id) ? current : [...current, question],
     );
-    setDraft((current) =>
+    editDraft((current) =>
       current.questionIds.includes(question.id)
         ? current
         : { ...current, questionIds: [...current.questionIds, question.id] },
@@ -324,23 +331,23 @@ export function AssessmentBuilder({
       <QuestionsSection
         assessmentId={assessment.id}
         draft={draft}
-        setDraft={setDraft}
+        setDraft={editDraft}
         questionOptions={questionOptions}
         selectedQuestions={selectedQuestions}
         onQuestionAdded={addQuestionOption}
       />
     ),
-    scoring: <ScoringSection draft={draft} setDraft={setDraft} weightedCount={weightedQuestions.length} />,
+    scoring: <ScoringSection draft={draft} setDraft={editDraft} weightedCount={weightedQuestions.length} />,
     examinees: (
       <ExamineesSection
         draft={draft}
-        setDraft={setDraft}
+        setDraft={editDraft}
         functionOptions={functionOptions}
         employeeOptions={employeeOptions}
         examineeCount={examineeCount}
       />
     ),
-    "attempt-policy": <AttemptPolicySection draft={draft} setDraft={setDraft} />,
+    "attempt-policy": <AttemptPolicySection draft={draft} setDraft={editDraft} />,
     publish: (
       <PublishSection
         draft={draft}

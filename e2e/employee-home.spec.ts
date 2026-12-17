@@ -72,8 +72,8 @@ async function createEmployee(
   await admin.getByLabel("Name").fill(input.name);
   await admin.getByLabel("Email").fill(input.email);
   await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
-  await admin.getByLabel("Function").selectOption({ label: input.functionName });
-  await admin.getByLabel("Department").selectOption({ label: input.department });
+  await admin.locator("#employee-access-drawer").getByLabel("Function").selectOption({ label: input.functionName });
+  await admin.locator("#employee-access-drawer").getByLabel("Department").selectOption({ label: input.department });
   await admin.getByRole("button", { name: "Create account & invite" }).click();
   const inviteLink = admin.locator("code").filter({ hasText: "/invite/" }).first();
   await expect(inviteLink).toBeVisible();

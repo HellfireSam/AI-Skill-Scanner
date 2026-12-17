@@ -162,7 +162,11 @@ export interface ParseQuestionConfigFileContext {
   questionKey?: string;
   /** The Question's fixed type. Omitted on New question, where the file declares it. */
   questionType?: QuestionType;
-  /** The file's byte length already measured by the caller (the picker). */
+  /**
+   * An optional caller-measured byte length (the picker). It may only make the
+   * check stricter: the parser always also measures the actual text, so a small
+   * or crafted client value can never bypass the cap.
+   */
   byteLength?: number;
 }
 
@@ -498,7 +502,7 @@ export function parseQuestionConfigFile(
   text: string,
   context: ParseQuestionConfigFileContext,
 ): ParseQuestionConfigFileResult {
-  const byteLength = context.byteLength ?? byteLengthOf(text);
+  const byteLength = Math.max(context.byteLength ?? 0, byteLengthOf(text));
   if (byteLength > QUESTION_CONFIG_FILE_MAX_BYTES) {
     return {
       ok: false,

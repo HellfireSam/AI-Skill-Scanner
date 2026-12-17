@@ -143,8 +143,8 @@ test("Manage Accounts: directory-led page, New account drawer, filters and invit
   await page.getByLabel("Name").fill(newName);
   await page.getByLabel("Email").fill(newEmail);
   await page.getByLabel("Job title").fill("Senior Consultant");
-  await page.getByLabel("Function").selectOption({ label: "IT" });
-  await page.getByLabel("Department").selectOption({ label: "IT Service Desk" });
+  await page.locator("#employee-access-drawer").getByLabel("Function").selectOption({ label: "IT" });
+  await page.locator("#employee-access-drawer").getByLabel("Department").selectOption({ label: "IT Service Desk" });
   await dialog.getByRole("button", { name: "Create account & invite" }).click();
   await expect(dialog.getByText("Invite links to pass on out of band", { exact: true })).toBeVisible();
   const resultInvite = dialog.locator("code").filter({ hasText: "/invite/" });
@@ -186,8 +186,8 @@ test("Manage Accounts: directory-led page, New account drawer, filters and invit
   await page.getByLabel("Name").fill(secondName);
   await page.getByLabel("Email").fill(secondEmail);
   await page.getByLabel("Job title").fill("Manager");
-  await page.getByLabel("Function").selectOption({ label: "IT" });
-  await page.getByLabel("Department").selectOption({ label: "IT Infrastructure" });
+  await page.locator("#employee-access-drawer").getByLabel("Function").selectOption({ label: "IT" });
+  await page.locator("#employee-access-drawer").getByLabel("Department").selectOption({ label: "IT Infrastructure" });
   await dialog.getByRole("button", { name: "Create account & invite" }).click();
   await expect(dialog.getByText("Invite links to pass on out of band", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Create another account" }).click();

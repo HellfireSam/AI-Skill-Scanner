@@ -62,7 +62,7 @@ export function ChatRail({
         <h2>Problem statement</h2>
         {allowCopy.problemStatement ? null : (
           <p className="micro muted" role="note">
-            Copying the problem statement is turned off for this Assessment.
+            Copying the problem statement is turned off for this Question.
           </p>
         )}
         <CopyGuard allowed={allowCopy.problemStatement} label="Problem statement text">
@@ -77,7 +77,7 @@ export function ChatRail({
             <div className="disclosure-body">
               {allowCopy.expectedOutput ? null : (
                 <p className="micro muted" role="note">
-                  Copying the expected output is turned off for this Assessment.
+                  Copying the expected output is turned off for this Question.
                 </p>
               )}
               <CopyGuard allowed={allowCopy.expectedOutput} label="Expected output text">
@@ -92,7 +92,7 @@ export function ChatRail({
         <h2>Materials</h2>
         {allowCopy.materials ? null : (
           <p className="micro muted" role="note">
-            Copying Materials is turned off for this Assessment.
+            Copying Materials is turned off for this Question.
           </p>
         )}
         <CopyGuard allowed={allowCopy.materials} label="Materials">
