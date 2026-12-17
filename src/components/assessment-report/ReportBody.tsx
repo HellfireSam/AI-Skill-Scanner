@@ -5,8 +5,9 @@
  *
  * The body owns the report cards — the C · Dossier rail (score ring, peer
  * comparison, learner label and its four definitions), Next steps, Result
- * breakdown, and the two-up What you did well / What to work on feedback — plus
- * the Attempts selector and the scoring/incomplete/not-applicable panels. The
+ * breakdown, and the two-up What you did well / What to work on feedback (each
+ * card lists at most its three highest-priority points) — plus the Attempts
+ * selector and the scoring/incomplete/not-applicable panels. The
  * page frames own the chrome and pass a `ReportPresentation` context for the
  * Attempt versus Preview Run wording and the actions each pending state offers.
  * The figures, card markup and card copy therefore live once: a report change
@@ -32,6 +33,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatHomeDate } from "@/components/employee-home/presentation";
 import {
+  FEEDBACK_POINT_LIMIT,
   LEARNER_LABEL_BANDS,
   MCQ_NOT_APPLICABLE_COPY,
   type AssessmentReportComparison,
@@ -413,6 +415,9 @@ function FeedbackCard({
   emptyNote: string | null;
   footerNotes?: ReadonlyArray<string | null>;
 }) {
+  // The model keeps every feedback point for Next steps and coverage; each
+  // coaching card shows only its three highest-priority points.
+  const visiblePoints = points.slice(0, FEEDBACK_POINT_LIMIT);
   return (
     <section
       className={`${styles.repCard} ${styles.feedbackCard} ${cardClassName}`}
@@ -425,9 +430,9 @@ function FeedbackCard({
           {title}
         </h2>
       </div>
-      {points.length > 0 ? (
+      {visiblePoints.length > 0 ? (
         <ul className={styles.points}>
-          {points.map((point) => (
+          {visiblePoints.map((point) => (
             <FeedbackItem key={`${point.lead}:${point.detail}`} point={point} />
           ))}
         </ul>

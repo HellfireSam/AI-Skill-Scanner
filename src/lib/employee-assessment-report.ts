@@ -41,8 +41,10 @@
  *   the employee surface. The six-behaviour taxonomy is only the course
  *   classification layer, resolved from the explicit field mapping or an authored
  *   Behaviour tag. Token Efficiency keeps its dimension-level point. Each bullet
- *   is one sentence with no em-dash. An MCQ-only or field-outcome-free Attempt
- *   yields no invented copy.
+ *   is one sentence with no em-dash. The report body renders at most three points
+ *   per coaching card (`FEEDBACK_POINT_LIMIT`), best strengths and worst gaps
+ *   first; the model keeps every point for Next steps and coverage. An MCQ-only
+ *   or field-outcome-free Attempt yields no invented copy.
  * - **Coverage.** The model exposes the feedback coverage facts (scored,
  *   unscored, failed and unanswered Questions; fields with outcomes, without
  *   outcomes, not elicited, with/without commentary and unclassified) and turns
@@ -442,6 +444,13 @@ export const MCQ_NOT_APPLICABLE_COPY = {
 // ---------------------------------------------------------------------------
 // Comparison and behaviour thresholds (documented and tested)
 // ---------------------------------------------------------------------------
+
+/**
+ * Each coaching card ("What you did well" / "What to work on") renders at most
+ * this many points: the best strengths and the worst gaps the model ordered.
+ * The model keeps every point for Next steps and feedback coverage.
+ */
+export const FEEDBACK_POINT_LIMIT = 3;
 
 /** Show the peer average once at least this many peer Attempts exist (#392: ≥1). */
 export const COMPARISON_AVERAGE_MIN_ATTEMPTS = 1;

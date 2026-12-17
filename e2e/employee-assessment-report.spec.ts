@@ -618,14 +618,21 @@ test("seeded completed Assessment report: peer values, markers, legend and 1440Ã
     await expect(employee.getByText("Result breakdown", { exact: true })).toBeVisible();
 
     // Two-up feedback: the seeded 100-scoring Attempt met every scored Rubric
-    // Field in full, so "What you did well" lists the fields and "What to work
-    // on" shows the honest full-marks note (no em-dash in either). The Single
-    // prompt records no overviews, so the coverage note explains the label-only
-    // wording; no generated prompting tip is invented for a met field.
-    await expect(employee.getByRole("heading", { name: "What you did well" })).toBeVisible();
-    await expect(employee.getByRole("heading", { name: "What to work on" })).toBeVisible();
-    await expect(employee.getByText("Discrepancies found", { exact: true }).first()).toBeVisible();
-    await expect(employee.getByText("Format violations", { exact: true }).first()).toBeVisible();
+    // Field in full, so "What you did well" shows its three highest-priority
+    // points and "What to work on" shows the honest full-marks note (no em-dash
+    // in either). The Single prompt records no overviews, so the coverage note
+    // explains the label-only wording; no generated prompting tip is invented
+    // for a met field.
+    const wellCard = employee.locator('section[aria-labelledby="result-well-title"]');
+    const workCard = employee.locator('section[aria-labelledby="result-work-title"]');
+    await expect(wellCard.getByRole("heading", { name: "What you did well" })).toBeVisible();
+    await expect(workCard.getByRole("heading", { name: "What to work on" })).toBeVisible();
+    await expect(wellCard.locator("li")).toHaveCount(3);
+    for (const label of ["Context", "Format violations", "Output Format"]) {
+      await expect(wellCard.getByText(label, { exact: true })).toBeVisible();
+    }
+    await expect(employee.getByText("Discrepancies found", { exact: true })).toHaveCount(0);
+    await expect(workCard.locator("li")).toHaveCount(0);
     await expect(
       employee.getByText("Every scored Rubric Field was met in full in this Attempt.", {
         exact: true,

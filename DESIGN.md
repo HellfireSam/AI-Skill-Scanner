@@ -891,14 +891,16 @@ mentions "demo".
   score, date, selected state, the **Highest score** (or other aggregation) flag on the Final Score
   source. A full-height left rail carries the overall score ring, the Assessment comparison (peer
   average and percentile at their thresholds, or the honest fallback), and the learner label — the four
-  **Foundational / Emerging / Practicing / Fluent** bands with their issuer definitions; only when the
-  version has a weighted Question, otherwise **No learner label for this Assessment**. The right column
+  **Foundational / Emerging / Practicing / Fluent** bands with their issuer definitions stacked at
+  their natural height; only when the version has a weighted Question, otherwise **No learner label
+  for this Assessment**. The right column
   carries **Next steps** (up to three course rows with plain `1 2 3` numerals, category · length, and
   the **Open Course Library** footer; fallback **No recommended next steps for this Attempt.**), **Result
   breakdown** (dimension rows with weights and, when the cohort qualifies, peer value + marker +
   "Peer average" legend; otherwise no peer markers), and two-up **What you did well** / **What to work
-  on** feedback. Any dimension with weight 0 is removed entirely from the report — no breakdown row, no
-  related gap and no related course. States: **incomplete**, **scoring**, and completed (with the
+  on** feedback, each card showing at most its three highest-priority points. Any dimension with
+  weight 0 is removed entirely from the report — no breakdown row, no related gap and no related
+  course. States: **incomplete**, **scoring**, and completed (with the
   zero-flag note); no per-Question detail. Context wording is `first score` / `latest score` /
   `highest score` / `average score`; the source Attempt is named when the Final Score comes from a
   different Attempt. At 1440×900 the report fits one screen with no page scroll; the left rail and score

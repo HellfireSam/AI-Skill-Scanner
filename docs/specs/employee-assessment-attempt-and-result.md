@@ -342,8 +342,10 @@ feedback, course names only, course catalogue in its notes).
   bands. Distinct from the retired per-Question Proficiency Bands.
 - **Strengths/gaps and coaching.** Derived per **Rubric Field** from the stored field outcomes
   (`fieldResults` / `promptFieldResults`): every elicited field **short of full marks** (the same
-  deterministic full-marks rule the assessor uses) appears under **What to work on**; **What you
-  did well** contains only fields met in full. A behaviour mean or the old 75 threshold no longer
+  deterministic full-marks rule the assessor uses) is a gap eligible for **What to work on**;
+  **What you did well** contains only fields met in full. Each coaching card renders at most the
+  three highest-priority points (best strengths, worst gaps); the model keeps every point for
+  **Next steps** and feedback coverage. A behaviour mean or the old 75 threshold no longer
   selects feedback, so one missed Instruction Structure field cannot be averaged away by other
   fields or Questions. Each point names the Rubric Field and, in a multi-Question Attempt, the
   Question(s); repeated occurrences of the same field across Questions are grouped and counted.

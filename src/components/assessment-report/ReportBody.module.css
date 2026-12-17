@@ -334,7 +334,7 @@
 /* learner label */
 .labelBlock {
   min-width: 0;
-  flex: 1 1 auto;
+  flex: none;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -364,13 +364,12 @@
   color: var(--rp-ink);
 }
 
-/* The four label definitions fill the rail to its bottom padding. */
+/* The four label definitions stack at their natural height with a tight gap. */
 .labelCards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: calc(4px * var(--rep-dh)) calc(10px * var(--rep-dh));
-  flex: 1 1 auto;
-  align-content: space-between;
+  gap: calc(3px * var(--rep-dh));
+  align-content: start;
 }
 
 .labelCard {
@@ -1136,9 +1135,6 @@
   }
   .scoreBody {
     flex-wrap: wrap;
-  }
-  .labelCards {
-    align-content: start;
   }
   .brow {
     grid-template-columns: minmax(0, 1fr) auto;

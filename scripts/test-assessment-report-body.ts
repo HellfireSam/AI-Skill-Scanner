@@ -609,9 +609,23 @@ suite("assessment-report-body", async () => {
       "the percentile sentence renders from the three peer Attempts (#392)",
     );
 
-    // Strengths, gaps and their Next steps course links.
-    for (const point of [...report.strengths, ...report.gaps]) {
+    // Strengths, gaps and their Next steps course links. Each coaching card
+    // shows at most three points; this fixture has four strengths and one gap.
+    assert(report.strengths.length > 3, "the fixture exercises the three-point strength cap");
+    for (const point of [...report.strengths.slice(0, 3), ...report.gaps.slice(0, 3)]) {
       assert(text.includes(point.lead) && text.includes(point.detail), `the feedback renders ${point.lead}`);
+    }
+    for (const point of report.strengths.slice(3)) {
+      assert(
+        !text.includes(point.lead),
+        `the strength card caps at three points (${point.lead} is hidden)`,
+      );
+    }
+    const feedbackLists = html.match(/<ul class="points">[\s\S]*?<\/ul>/g) ?? [];
+    equal(feedbackLists.length, 2, "the two coaching cards each render a points list");
+    for (const list of feedbackLists) {
+      const bulletCount = (list.match(/<li>/g) ?? []).length;
+      assert(bulletCount <= 3, `a coaching card renders at most three bullets (got ${bulletCount})`);
     }
     assert(text.includes("Task · Question 2"), "a multi-Question point names its Question");
     assert(text.includes("The task was implied rather than stated."), "the gap renders the stored overview");
@@ -633,6 +647,69 @@ suite("assessment-report-body", async () => {
       html.includes('href="/employee/course-library"'),
       "the Next steps footer links to the Course Library",
     );
+  }
+
+  console.log("Coaching cards cap both lists at three points while the model keeps every point");
+  {
+    const manyFields = JSON.stringify({
+      fieldResults: [
+        { key: "unsupported_claims", label: "Unsupported claims", dimension: "output", score: 100 },
+        { key: "evidence_gaps", label: "Missing evidence quotes", dimension: "output", score: 100 },
+        { key: "del_no_pii", label: "Contains no personal data", dimension: "output", score: 100 },
+        { key: "del_requested_sections", label: "Delivers the requested structure", dimension: "output", score: 100 },
+      ],
+      promptFieldResults: [
+        { key: "prompt_role", label: "Role", dimension: "prompt", score: 0 },
+        { key: "prompt_task", label: "Task", dimension: "prompt", score: 0 },
+        { key: "prompt_context", label: "Context", dimension: "prompt", score: 0 },
+        { key: "conv_audience_defined", label: "Audience Defined", dimension: "prompt", score: 0 },
+      ],
+      dimensions: [
+        { dimension: "token_efficiency", label: "Token Efficiency", score: 50, weight: 10, applicable: true, basis: "" },
+      ],
+    });
+    const report = computeEmployeeAssessmentReport(
+      buildReportInput({
+        seeds: [
+          openSeed({
+            weightedTotal: 60,
+            outputScore: 60,
+            promptScore: 60,
+            tokenScore: 50,
+            resultJson: manyFields,
+          }),
+        ],
+      }),
+    );
+    assert(report.strengths.length > 3, "the fixture has more than three strengths");
+    assert(report.gaps.length > 3, "the fixture has more than three gaps");
+    const html = renderToStaticMarkup(
+      createElement(ReportBody, {
+        report,
+        presentation: attemptReportPresentation({
+          scoringActions: actionLink("Refresh report", report.reportHref),
+          incompleteActions: actionLink("Continue assessment", report.actions.continueAssessmentHref),
+        }),
+      }),
+    );
+    const text = textFromHtml(html);
+    const lists = html.match(/<ul class="points">[\s\S]*?<\/ul>/g) ?? [];
+    equal(lists.length, 2, "both coaching cards render a points list");
+    for (const list of lists) {
+      equal(
+        (list.match(/<li>/g) ?? []).length,
+        3,
+        "each coaching card renders exactly three of its many points",
+      );
+    }
+    for (const point of [...report.strengths.slice(0, 3), ...report.gaps.slice(0, 3)]) {
+      assert(html.includes(`<b>${point.lead}</b>`), `the capped card renders ${point.lead}`);
+    }
+    for (const point of [...report.strengths.slice(3), ...report.gaps.slice(3)]) {
+      assert(!html.includes(`<b>${point.lead}</b>`), `the capped card hides ${point.lead}`);
+    }
+    equal(report.strengths.length + report.gaps.length, 9, "the model still carries every feedback point");
+    assert(text.includes("What to work on"), "the capped work card still renders its heading");
   }
 
   console.log("Preview Run context: the same cards, presentation notes and no rewrite shim");

@@ -510,8 +510,9 @@ suite (described under the persistence foundation above).
   Next-step links/fallback — in the employee Attempt and Preview Run contexts; the scoring, incomplete
   and Multiple choice-only not-applicable panels with Preview Run wording and actions from the
   presentation context; notes from the model or the preview presentation context with the report
-  computation read-only and no rewrite shim; and the preview frame with no second card implementation,
-  copied report-card CSS or note rewrite.
+  computation read-only and no rewrite shim; each coaching card capped at three points while the
+  model keeps every point; and the preview frame with no second card implementation, copied
+  report-card CSS or note rewrite.
 - **`test:assessment-attempts`** (`scripts/test-assessment-attempts.ts`, #338; canonical result #357;
   deferred scoring #366): see the persistence section for the full scenario list (lifecycle, deadline,
   policy across versions, Submit/auto-submit, equal-question@1, Final Score, read models and Ready
