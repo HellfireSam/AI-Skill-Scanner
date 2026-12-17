@@ -106,6 +106,7 @@ export const SUITES: SuiteEntry[] = [
   { id: "parity", script: "test:parity", file: "scripts/parity/check.ts", lane: "fast", mode: "script", description: "Frozen scoring oracle, offline", gates: ["G2"] },
   { id: "config", script: "test:config", file: "scripts/test-config.ts", lane: "fast", mode: "harness", description: "Boot configuration and provider catalog" },
   { id: "question-bank", script: "test:question-bank", file: "scripts/test-question-bank.ts", lane: "fast", mode: "harness", description: "Question-bank seed material and instruments", gates: ["G12"] },
+  { id: "mcq-bank", script: "test:mcq-bank", file: "scripts/test-mcq-bank.ts", lane: "fast", mode: "harness", description: "Supplied 134-question MCQ bank seed mapping and category Assessments (#429)", gates: ["G1"] },
   { id: "harness", script: "test:harness", file: "scripts/test-harness.ts", lane: "fast", mode: "harness", description: "Harness Agent-run contract (no DB/network/Python)" },
   { id: "registry", script: "test:registry", file: "scripts/test-registry.ts", lane: "fast", mode: "harness", description: "Suite registry, lane selection, shard plan and harness contract" },
   { id: "session-limits", script: "test:session-limits", file: "scripts/test-session-limits.ts", lane: "fast", mode: "harness", description: "The one Session token-limit seam" },
