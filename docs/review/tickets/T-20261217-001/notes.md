@@ -277,4 +277,20 @@ longer appears in this card. Row heights, title wrapping and the rest of the lay
 1440×900 and 1920×1080 remain single screen and shorter canvases scroll. If you wanted an orange
 outline/text rather than an orange fill, it is a one-rule change.
 
+
+## Revision round 7 — peer-average bars restored (2026-12-17)
+
+**R7-1 — peer average side-by-side bars in Your Performance.** All three categories again show a
+two-bar pair: **You** (orange) beside **Peer average** (grey), with each bar's value above it and
+the "You / Peer average" legend restored in the chart head. Values: Foundational you 50 / peers
+62.1; Using AI Skills you 100 / peers 82.1; Building AI Skills you 60 / peers 68.4. The Building
+peer value is mock (the seed has no Building peers or assessments); Foundational 62.1 and Using
+82.1 are the shipped baseline peer averages. The chart aria-label names both series.
+
+The round-1 removals that stay: the left block still shows only "Your score" (70/100), the
+"Your performance vs peers" heading stays gone, and the overall Peer average number is not
+re-added. The chart title stays "Score", the 80 target line and its below/above labels stay, and
+the card width/rows are unchanged. If you want the overall Peer average number back in the left
+block alongside "Your score", say so.
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.
