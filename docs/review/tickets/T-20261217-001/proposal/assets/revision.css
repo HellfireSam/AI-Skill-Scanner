@@ -47,6 +47,10 @@
   grid-row: 1 / span 2;
   justify-content: center;
 }
+/* 25 — the larger label descriptions use a little of the card's bottom padding */
+.rev-fluency {
+  padding-bottom: calc(var(--vs) * 5px);
+}
 .rev-defs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -67,8 +71,8 @@
 }
 .rev-def dd {
   margin: 2px 0 0;
-  font-size: calc(var(--fs-small) * 0.9);
-  line-height: 1.28;
+  font-size: calc(var(--fs-small) * 0.96);
+  line-height: 1.3;
   color: var(--fc-mut);
 }
 .rev-def--current {

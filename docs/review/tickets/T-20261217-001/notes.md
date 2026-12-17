@@ -334,4 +334,21 @@ unlabelled in the chart; the aria-label still names the target and both series' 
 height goes to the plot: it grows from ~110px to ~127px at 1440×900. Bars, legend, values and card
 height are unchanged; no data or layout change beyond the removed lines.
 
+
+## Revision round 11 — label descriptions slightly larger (2026-12-17)
+
+**R11-1 — description type up, more of the bottom padding used.** The four learner-label
+description lines step from ~11.7px to **~12.5px** (`calc(var(--fs-small) * 0.96)`) with
+line-height 1.28 → 1.3, and the AI fluency card's bottom padding goes from 10px to **5px** so the
+larger text extends a little into it. At 1440 the description block's bottom moves from 407.2px to
+414.1px against a card bottom of 423.2px (gap 9px, was 16px). The 13px label names (dt), the dial,
+the learner label and the ladder are unchanged; the longest description (Practicing) still sets the
+row at 7 lines with no clipping. Row heights stay 253 / 211 / 232 at 1440×900.
+
+**Fit note.** With the one-line first course (round 8), the removed x-axis meta (round 10) and these
+slightly larger descriptions, the dashboard now fits with no page scroll at **1280×800,
+1366×768, 1440×790 and 1390×720** as well as 1440×900 and 1920×1080 (doc scroll equals the viewport
+at every one). The below-860px content-height fallback stays in the CSS for still shorter
+canvases, but it no longer produces a page scrollbar at the verified sizes.
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.
