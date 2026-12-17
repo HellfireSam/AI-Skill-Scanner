@@ -10,9 +10,10 @@
  * - a Session started inside an Attempt links `sessions.assessment_attempt_id`,
  *   carries the remaining Attempt seconds as its time limit, enforces snapshot
  *   order and one Session per Question, and cannot start or finish past the deadline;
- * - Submit is explicit, idempotent and refused while any Question is unfinished;
- *   the deadline auto-submits, a Session with a Turn becomes a judged Session record,
- *   a zero-Turn Session is abandoned, and unanswered Questions count 0;
+ * - Submit is explicit, idempotent and accepted at any stage (#420): live Sessions
+ *   are settled before the Attempt is submitted (Turns finish into a pending
+ *   Session record, zero Turns are abandoned), unanswered Questions count 0, and
+ *   the deadline auto-submits;
  * - the equal-question@1 Attempt score and the Final Score per aggregation
  *   (first / latest / highest / average) resolve from stored Sessions;
  * - the list, Attempt state, entry, result-input, home and monitoring read models
@@ -703,7 +704,7 @@ suite("assessment-attempts", async () => {
       return { assessmentId: created.id, versionId: published.version.id, questions };
     };
 
-    console.log("Start, Resume, ordered progression, Submit and Retake");
+    console.log("Start, Resume, skip-enabled progression, Submit and Retake");
     const lifecycle = await publishAssessmentWith("Attempt lifecycle", {
       questions: [q1, q2],
       employeeIds: [employee],
@@ -746,9 +747,10 @@ suite("assessment-attempts", async () => {
     equal(initialState!.questionsTotal, 2, "the state lists the ordered Questions");
     equal(initialState!.currentQuestionKey, q1.key, "the current Question is the first in snapshot order");
     equal(initialState!.remainingSeconds, 600, "the one Assessment clock starts with the full limit");
-    equal(initialState!.submitEligible, false, "Submit is not eligible while Questions are unfinished");
+    equal(initialState!.submitEligible, true, "Submit is eligible at any stage of an in-progress Attempt (#420)");
+    equal(initialState!.unansweredCount, 2, "both Questions are initially unanswered");
     equal(initialState!.questions[0]?.canOpen, true, "the current Question can be opened");
-    equal(initialState!.questions[1]?.canOpen, false, "a later Question cannot be opened yet");
+    equal(initialState!.questions[1]?.canOpen, true, "a later Question can be opened by skipping (#420)");
 
     const initialResult = await buildAssessmentAttemptResultInput({
       organizationId,
@@ -762,22 +764,6 @@ suite("assessment-attempts", async () => {
     equal(initialResult!.result.zeroFlag, false, "an unattempted Question is not yet a zero");
     equal(initialResult!.result.dimensions.length, 0, "an in-progress result fabricates no dimensions");
     equal(initialResult!.result.questionsDone, 0, "no Question is done before a Session starts");
-
-    await expectEngineError(
-      () =>
-        startSession(
-          organizationId,
-          {
-            questionKey: q2.key,
-            origin: "examinee",
-            employeeId: employee,
-            assessmentId: lifecycle.assessmentId,
-          },
-          engineOptions(at(0)),
-        ),
-      "QUESTION_OUT_OF_ORDER",
-      "a later Question cannot open before the current one finishes",
-    );
 
     const sessionOne = await startSession(
       organizationId,
@@ -800,22 +786,15 @@ suite("assessment-attempts", async () => {
     );
     await finishSession(organizationId, sessionOne.id, engineOptions(at(10)));
 
-    const incompleteSubmit = await expectEngineError(
-      () =>
-        submitAttempt({
-          organizationId,
-          assessmentId: lifecycle.assessmentId,
-          employeeId: employee,
-          attemptNumber: 1,
-          now: at(20),
-        }),
-      "ATTEMPT_INCOMPLETE",
-      "Submit is refused while an earlier Question has no finished Session",
-    );
-    assert(
-      JSON.stringify(incompleteSubmit.details).includes(q2.key),
-      "the refusal names the unfinished Question",
-    );
+    const earlyState = await buildAssessmentAttemptState({
+      organizationId,
+      assessmentId: lifecycle.assessmentId,
+      employeeId: employee,
+      now: at(20),
+    });
+    assert(earlyState !== null, "the in-progress Attempt state is readable with an unanswered Question");
+    equal(earlyState!.submitEligible, true, "Submit stays eligible while an earlier Question is unanswered (#420)");
+    equal(earlyState!.unansweredCount, 1, "the unanswered Question is counted as unanswered");
     // This Attempt is Multiple choice only, so it runs as the quiz journey: an
     // answered Question can be reopened and re-answered. The latest Session is the
     // Question's answer; the earlier finished Session stays readable.
@@ -1153,6 +1132,118 @@ suite("assessment-attempts", async () => {
       3,
     );
     equal(autoSubmitted?.submissionReason, "time_limit", "the refused late start auto-submitted the Attempt");
+
+    console.log("Explicit early Submit settles live Sessions before marking the Attempt submitted (#420)");
+    const settleEmployee = await newEmployee("Early submit");
+    const settlementAssessment = await publishAssessmentWith("Early submit settlement", {
+      questions: [q1, q2],
+      employeeIds: [settleEmployee],
+      maxAttempts: 2,
+      aggregation: "highest",
+      timeLimitSeconds: 600,
+    });
+    const settlementAttempt = await startAttempt({
+      organizationId,
+      assessmentId: settlementAssessment.assessmentId,
+      employeeId: settleEmployee,
+      now: at(0),
+    });
+    const liveTurnQ1 = await startSession(
+      organizationId,
+      {
+        questionKey: q1.key,
+        origin: "examinee",
+        employeeId: settleEmployee,
+        assessmentId: settlementAssessment.assessmentId,
+      },
+      engineOptions(at(5)),
+    );
+    await submitTurn(
+      organizationId,
+      liveTurnQ1.id,
+      { selectedOptionIds: correctOptionIds(q1), timeSpentMs: 1000 },
+      engineOptions(at(6)),
+    );
+    const liveZeroQ2 = await startSession(
+      organizationId,
+      {
+        questionKey: q2.key,
+        origin: "examinee",
+        employeeId: settleEmployee,
+        assessmentId: settlementAssessment.assessmentId,
+      },
+      engineOptions(at(7)),
+    );
+    equal(liveZeroQ2.timeLimitSeconds, 593, "the second live Session runs inside the same Attempt clock");
+    const settledEarly = await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: settlementAssessment.assessmentId,
+      employeeId: settleEmployee,
+      attemptNumber: 1,
+      now: at(10),
+    });
+    equal(settledEarly.status, "submitted", "an early Submit completes the Attempt before its deadline");
+    equal(settledEarly.submissionReason, "employee", "an early Submit records the employee reason");
+    equal(settledEarly.submittedAt, at(10), "an early Submit records its completion instant");
+    const [liveTurnQ1Row] = await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, liveTurnQ1.id));
+    equal(liveTurnQ1Row?.status, "finished", "a live Session with Turns is finished before Submit");
+    const [liveZeroQ2Row] = await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, liveZeroQ2.id));
+    equal(liveZeroQ2Row?.status, "abandoned", "a live zero-Turn Session is abandoned before Submit");
+    const liveTurnQ1Records = await getDb().select().from(schema.attempts).where(eq(schema.attempts.sessionId, liveTurnQ1.id));
+    equal(liveTurnQ1Records.length, 1, "the finished live Session creates its pending Session record");
+    equal(liveTurnQ1Records[0]?.status, "scored", "the settled Session record is scored once at Submit");
+    equal(liveTurnQ1Records[0]?.weightedTotal, 100, "the settled Multiple choice answer scores its key");
+    const liveZeroQ2Records = await getDb().select().from(schema.attempts).where(eq(schema.attempts.sessionId, liveZeroQ2.id));
+    equal(liveZeroQ2Records.length, 0, "the abandoned zero-Turn Session creates no Session record");
+    const settledEarlyResult = await buildAssessmentAttemptResultInput({
+      organizationId,
+      assessmentId: settlementAssessment.assessmentId,
+      employeeId: settleEmployee,
+      attemptNumber: 1,
+      now: at(11),
+    });
+    assert(settledEarlyResult !== null, "the early-submitted Attempt result is readable");
+    equal(settledEarlyResult!.result.score, 50, "the unanswered Question counts 0 under the 0-rule");
+    assert(settledEarlyResult!.result.zeroFlag, "the unanswered Question sets the zero flag");
+    assert(
+      settledEarlyResult!.result.countedAsZeroQuestionIds.includes(q2.id),
+      "the unanswered Question is the counted-as-zero Question",
+    );
+    const [settlementListRow] = (await buildEmployeeAssessmentsList({
+      organizationId,
+      employeeId: settleEmployee,
+      now: at(12),
+    })).filter((row) => row.assessmentId === settlementAssessment.assessmentId);
+    assert(settlementListRow !== undefined, "the early-submitted Assessment is listed");
+    equal(settlementListRow!.attemptsUsed, 1, "an early Submit consumes one Attempt under the Attempt Policy");
+    equal(settlementListRow!.state, "completed", "the early-submitted Assessment reads completed");
+    const earlyQ1EventCount = (await getSessionEvents(organizationId, liveTurnQ1.id)).length;
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: settlementAssessment.assessmentId,
+      employeeId: settleEmployee,
+      attemptNumber: 1,
+      now: at(13),
+    });
+    equal(
+      (await getSessionEvents(organizationId, liveTurnQ1.id)).length,
+      earlyQ1EventCount,
+      "a repeat Submit after an early Submit never re-scores the settled Session",
+    );
+    const nextAfterEarly = await startAttempt({
+      organizationId,
+      assessmentId: settlementAssessment.assessmentId,
+      employeeId: settleEmployee,
+      now: at(20),
+    });
+    equal(nextAfterEarly.attempt.attemptNumber, 2, "the next Attempt is numbered 2 after an early Submit");
+    assert(
+      nextAfterEarly.attempt.id !== settlementAttempt.attempt.id,
+      "an early Submit finishes the Attempt and consumes one under the Attempt Policy",
+    );
+    // Leave the free Attempt in progress; the following aggregation scenarios use
+    // their own Assessments and employees.
+    void nextAfterEarly;
 
     console.log("Final Score per aggregation policy");
     const aggregationScores: Record<string, number | null> = {};

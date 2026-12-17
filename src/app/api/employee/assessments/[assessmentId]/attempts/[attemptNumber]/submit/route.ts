@@ -13,10 +13,11 @@ export const dynamic = "force-dynamic";
  * (`POST /api/employee/assessments/[assessmentId]/attempts/[attemptNumber]/submit`,
  * #343) → `{ ok: true, attempt, reportHref }`.
  *
- * The server is authoritative: an incomplete Attempt before the deadline is
- * refused with `ATTEMPT_INCOMPLETE` (`missingQuestionKeys` on the envelope); a
- * repeat Submit is a no-op; at/after the deadline the Attempt completes as
- * `time_limit` and any live Sessions are finalized first.
+ * The server is authoritative: Submit is accepted at any stage (#420), every
+ * live examinee Session in the Attempt is settled first (Turns finish into their
+ * pending Session record, zero Turns are abandoned), and unanswered Questions
+ * count 0. A repeat Submit is a no-op; at/after the deadline the Attempt
+ * completes as `time_limit`.
  */
 export async function POST(
   request: Request,

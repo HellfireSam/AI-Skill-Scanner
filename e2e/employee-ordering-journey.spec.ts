@@ -32,11 +32,13 @@ import { expectAnswerKeyReport } from "./support/answer-key-report";
  *     to the answer key with the keyboard fallback (Alt + Arrow); Next saves the
  *     answer with no per-Question score; Previous reopens the saved arrangement
  *     in the submitted order, not a fresh scramble; Next returns to Question 2
- *   → leaving Question 2 in its stable scrambled (wrong) order and clicking the
- *     one Submit assessment opens the consolidated Assessment report: score 50
- *     (100 + 0), composition Ordering: 2, the one-card answer-key report (the
- *     Emerging label with all four definitions, the peer fallback below the
- *     wheel and the three Foundational AI Skills Next steps)
+ *   → an untouched Ordering scramble skips (no Session record, still unanswered);
+ *     touching Question 2's arrangement saves it as the wrong order on the next
+ *     arrow move; with every Question answered the one Submit assessment proceeds
+ *     directly and opens the consolidated Assessment report: score 50 (100 + 0),
+ *     composition Ordering: 2, the one-card answer-key report (the Emerging label
+ *     with all four definitions, the peer fallback below the wheel and the three
+ *     Foundational AI Skills Next steps)
  *   → the admin Session reports for both Ordering Sessions show the Answer-key
  *     plate: the exact-order match for Question 1 and the mismatch for Question 2
  *     (with the optional Rationale).
@@ -321,15 +323,60 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
       await expect(employee.getByRole("heading", { name: QUESTION_TITLE, exact: true })).toBeVisible();
       await expect.poll(() => orderingTexts(employee)).toEqual(ITEM_TEXTS);
 
-      // Return to Question 2; leave its stable scrambled (wrong) order and submit.
+      // Return to Question 2: an untouched scramble skips on navigation, leaving
+      // Question 2 unanswered with no Session record.
+      await employee.locator("[data-attempt-shell]").getByRole("button", { name: "Next question" }).click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/questions/${secondKey}\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 30_000 },
+      );
+      const secondScrambled = await expectOrderingScrambled(employee, SECOND_ITEMS);
+      await employee.locator("[data-attempt-shell]").getByRole("button", { name: "Previous question" }).click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/questions/${orderingKey}\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 30_000 },
+      );
+      const afterUntouchedQ2 = await employee.evaluate(async (url) => {
+        const response = await fetch(url);
+        const body = (await response.json()) as { state?: { questionsDone?: number } };
+        return body.state;
+      }, `/api/employee/assessments/${assessmentId}/attempts/1`);
+      expect(afterUntouchedQ2?.questionsDone).toBe(1);
+
+      // Touch Question 2 by dragging its first item to the end: a touched
+      // arrangement is saved (as a wrong order) when navigating away.
       await employee.locator("[data-attempt-shell]").getByRole("button", { name: "Next question" }).click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/questions/${secondKey}\\?assessmentId=${assessmentId}&attempt=1$`),
         { timeout: 30_000 },
       );
       await expectOrderingScrambled(employee, SECOND_ITEMS);
+      await dragOrderingFirstItemToEnd(employee);
+      const secondTouched = [secondScrambled[1], secondScrambled[2], secondScrambled[3], secondScrambled[0]];
+      await expect.poll(() => orderingTexts(employee)).toEqual(secondTouched);
+      await employee.locator("[data-attempt-shell]").getByRole("button", { name: "Previous question" }).click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/questions/${orderingKey}\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 30_000 },
+      );
+      const afterTouchedQ2 = await employee.evaluate(async (url) => {
+        const response = await fetch(url);
+        const body = (await response.json()) as { state?: { questionsDone?: number } };
+        return body.state;
+      }, `/api/employee/assessments/${assessmentId}/attempts/1`);
+      expect(afterTouchedQ2?.questionsDone).toBe(2);
+
+      // Reopen Question 2 in its submitted order; with both Questions answered
+      // Submit proceeds directly with no confirmation dialog.
+      await employee.locator("[data-attempt-shell]").getByRole("button", { name: "Next question" }).click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/questions/${secondKey}\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 30_000 },
+      );
+      await expect.poll(() => orderingTexts(employee)).toEqual(secondTouched);
       const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
       await expect(submit).toBeEnabled();
+      await expect(employee.getByRole("dialog")).toHaveCount(0);
       await submit.click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),

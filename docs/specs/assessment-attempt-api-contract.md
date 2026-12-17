@@ -58,7 +58,7 @@ error envelope (`{ ok: false, code, error, details? }`).
 | `GET /api/employee/assessments/[assessmentId]/attempts` | Entry state: `{ ok: true, entry }` (`AssessmentAttemptEntry`) for the delivered Assessment. | read |
 | `POST /api/employee/assessments/[assessmentId]/attempts` | Start or resume the one in-progress Attempt (Retake is the same call after a completed Attempt while the policy allows). Returns `{ ok: true, attempt, state }`. Body optional `{}`. | write |
 | `GET /api/employee/assessments/[assessmentId]/attempts/[attemptNumber]` | `AssessmentAttemptState` for one Attempt: `{ ok: true, state }`. | read |
-| `POST /api/employee/assessments/[assessmentId]/attempts/[attemptNumber]/submit` | Explicit Submit (idempotent, server-authoritative) → `{ ok: true, attempt, reportHref }`. | write |
+| `POST /api/employee/assessments/[assessmentId]/attempts/[attemptNumber]/submit` | Explicit Submit (idempotent, server-authoritative, accepted at any stage of an in-progress Attempt) → `{ ok: true, attempt, reportHref }`. | write |
 | `POST /api/sessions` (existing) | Existing Session start shape plus optional `attempt` (`attemptNumber`); returns `SessionState` with `assessmentAttemptId`. | write |
 
 Mapping the write wrappers (all in the production adapter
@@ -82,9 +82,7 @@ Session-only finaliser `engineSessionFinaliser` and binds it through
 | `ATTEMPT_LIMIT_REACHED` | 409 | Start/Retake while the Attempt Policy allows no more finished Attempts (`details.maxAttempts`, `details.attemptsUsed`). |
 | `ATTEMPT_NOT_FOUND` | 404 | Attempt absent, or not this employee's, for the Assessment. |
 | `ATTEMPT_NOT_ACTIVE` | 409 | Opening a Session inside an already-submitted Attempt. |
-| `ATTEMPT_INCOMPLETE` | 409 | Explicit Submit before the deadline while a Question has no finished Session (`details.missingQuestionKeys`). |
 | `ATTEMPT_DEADLINE_PASSED` | 409 | Starting a Session, or resolving Start/Resume, after the Attempt deadline: the Attempt auto-submits first (`details.reportHref`). |
-| `QUESTION_OUT_OF_ORDER` | 409 | Opening a not-yet-answered Question before the current unanswered one is answered (`details.expectedQuestionKey`). An answered Question may be reopened and re-answered on the quiz journey. |
 | `SESSION_ACTIVE` | 409 | A live Session exists at the Question; resume it instead. |
 
 ## Read-model module exports
@@ -108,9 +106,13 @@ production scoring binding is `engineAttemptScorer` (defined in
 submitted Attempt into `scored` (answer key), `scoring` (judge job enqueued) or
 `unscored` (no-rubric Conversation) exactly once. `engineSessionFinaliser` is the
 production finaliser binding; `reconcileAttemptClock` is the production-bound
-reconcile helper. No other module checks the Attempt deadline or runs an expiry
-loop; the Session Engine's public `expireIfDue`/`finishSession` settle the
-Attempt through the clock after a Session is finalised.
+reconcile helper. `settleLiveAttemptSessions({ organizationId, attemptId, now?, finalizeSession, engineOptions? })`
+settles every live examinee Session of one Attempt before an explicit Submit marks
+it submitted, calling the finaliser with `settle: true` (Turns finish into their
+pending Session record; zero Turns abandon) regardless of the Session's own clock.
+No other module checks the Attempt deadline or runs an expiry loop; the Session
+Engine's public `expireIfDue`/`finishSession` settle the Attempt through the clock
+after a Session is finalised.
 
 ### `src/lib/assessment-attempt-result.ts` (the one Attempt result computation, #357)
 
@@ -142,9 +144,12 @@ Lifecycle: `startOrResumeAssessmentAttempt`, `resolveAssessmentAttemptForSession
 `finalizeSession` port and the `scorePendingSessions` deferred-scoring port (plus
 optional `engineOptions`) and settle a due Attempt through `reconcileDueAttempts`;
 production and tests supply the ports through `assessment-attempt-runtime.ts` or
-fake ports respectively. Explicit Submit calls the scoring port after the Attempt
-is stored submitted, and a repeat Submit calls it again so any remaining pending
-Session records can be retried idempotently.
+fake ports respectively. Explicit Submit is accepted at any stage (#420): before
+marking the Attempt submitted it settles every live examinee Session through
+`settleLiveAttemptSessions` (Turns finish into pending records; zero Turns are
+abandoned) and counts unanswered Questions 0; it then calls the scoring port after
+the Attempt is stored submitted. A repeat Submit calls the scoring port again so
+any remaining pending Session records can be retried idempotently.
 
 Derivation: `describeAssessmentDueDate` (`Due 3 days ago` overdue wording); the
 Attempt result and Final Score derivation live in
@@ -222,17 +227,28 @@ started work and are reported separately.
   ids: an unanswered Ordering Question reopens in its stable scrambled order, an
   answered one reopens in the submitted order, and a pure reorder of the same items
   is a changed answer that is saved again. A finished Conversation reopens
-  read-only. Starting a later unanswered Question early is refused
-  (`QUESTION_OUT_OF_ORDER`).
+  read-only. A later unanswered Question can be opened (skipping is allowed, #420):
+  Next advances when navigation is ready, an empty Multiple choice / untouched
+  Ordering / empty Single prompt / zero-Turn Conversation creates no Session
+  record and counts 0 at Submit, while a touched Ordering arrangement and a
+  Conversation with Turns save. A non-empty Single prompt below 10 characters
+  keeps its minimum-length block.
 - **One clock.** `deadline_at = started_at + snapshot.timeLimitSeconds`, never paused.
   A Session's `time_limit_seconds` is the remaining Attempt seconds at start, and
   `sessions.assessment_attempt_id` links it to its Attempt. Starting/finishing a
   Session past the deadline is refused/expired server-side.
-- **Submit.** Explicit, idempotent, only while every Question in the pinned version
-  has a finished Session; a repeat Submit is a no-op. At/after the deadline the
-  Attempt completes as `submission_reason = time_limit` regardless (unanswered
-  Questions count 0). Submit triggers the idempotent scoring of the Attempt's
-  `pending` Session records: Multiple choice and Ordering are scored synchronously
+- **Submit.** Explicit, idempotent, available at any stage of an in-progress
+  Attempt while not submitting; a repeat Submit is a no-op. Before the Attempt is
+  marked submitted, every live examinee Session in it is settled (with Turns it
+  finishes into its pending Session record; with zero Turns it abandons);
+  unanswered Questions count 0. An early Submit finishes as
+  `submission_reason = employee` and consumes one Attempt under the Attempt
+  Policy. At/after the deadline the Attempt completes as `submission_reason =
+  time_limit` regardless (unanswered Questions count 0). The header opens one
+  confirmation dialog only when unanswered Questions remain (`N Questions are
+  unanswered and will count as 0`; Keep working primary, Submit assessment
+  secondary); with all Questions answered Submit proceeds directly. Submit
+  triggers the idempotent scoring of the Attempt's `pending` Session records: Multiple choice and Ordering are scored synchronously
   against their answer keys (Ordering by exact sequence match — 100 or 0 — with no
   judge); Single prompt and instrumented Conversation enqueue their existing
   per-Question judge jobs (Session record `scoring`, Session `judge_status =

@@ -33,9 +33,13 @@ import {
   measureTimeSpent,
   opensMaterialsInitially,
   previewQuestionBanner,
+  quizPromptBlocksNavigation,
+  quizSubmitNeedsConfirmation,
+  quizUnansweredCount,
   sameForwardedMaterialIds,
   sessionTimeActive,
   singlePromptAnswerUnchanged,
+  singleTurnQuizAnswerIsSkipped,
   singleTurnResultFooter,
   singleTurnRetryLabel,
   skipsSubmitConfirmation,
@@ -380,6 +384,114 @@ suite("session-runner", async () => {
       { label: "Preview", parts: ["Examinee view · Preview Run — no Attempt recorded"] },
       "a Ready Question preview carries the one Preview Run line only",
     );
+  }
+
+  console.log("Quiz skip, save and Submit confirmation policies (#420)");
+  {
+    equal(quizPromptBlocksNavigation(""), false, "an empty Single prompt does not block quiz navigation");
+    equal(quizPromptBlocksNavigation("   "), false, "a whitespace-only Single prompt is a skip");
+    equal(
+      quizPromptBlocksNavigation("short"),
+      true,
+      "a non-empty Single prompt below 10 characters keeps the existing block",
+    );
+    equal(
+      quizPromptBlocksNavigation("1234567890"),
+      false,
+      "a Single prompt at the 10-character minimum may advance",
+    );
+
+    const skipArgs = {
+      isMultipleChoice: false,
+      isOrdering: false,
+      savedSessionId: null,
+      selectionLength: 0,
+      prompt: "",
+      orderingTouched: false,
+    };
+    equal(
+      singleTurnQuizAnswerIsSkipped({ ...skipArgs, isMultipleChoice: true }),
+      true,
+      "an empty Multiple choice selection is a skip",
+    );
+    equal(
+      singleTurnQuizAnswerIsSkipped({
+        ...skipArgs,
+        isMultipleChoice: true,
+        selectionLength: 1,
+      }),
+      false,
+      "a Multiple choice selection is saved",
+    );
+    equal(
+      singleTurnQuizAnswerIsSkipped({ ...skipArgs, isOrdering: true, selectionLength: 4 }),
+      true,
+      "an untouched Ordering scramble is a skip",
+    );
+    equal(
+      singleTurnQuizAnswerIsSkipped({
+        ...skipArgs,
+        isOrdering: true,
+        selectionLength: 4,
+        orderingTouched: true,
+      }),
+      false,
+      "a touched Ordering arrangement is saved",
+    );
+    equal(singleTurnQuizAnswerIsSkipped(skipArgs), true, "an empty Single prompt is a skip");
+    equal(
+      singleTurnQuizAnswerIsSkipped({ ...skipArgs, prompt: "short" }),
+      true,
+      "a below-minimum Single prompt is not saved",
+    );
+    equal(
+      singleTurnQuizAnswerIsSkipped({ ...skipArgs, prompt: "This prompt is long enough." }),
+      false,
+      "a valid Single prompt is saved",
+    );
+
+    equal(
+      quizUnansweredCount({
+        questionTotal: 2,
+        questionsDone: 1,
+        currentQuestionAnswered: false,
+        currentQuestionAlreadyCounted: false,
+      }),
+      1,
+      "an unanswered current Question leaves one Question unanswered",
+    );
+    equal(
+      quizUnansweredCount({
+        questionTotal: 2,
+        questionsDone: 1,
+        currentQuestionAnswered: true,
+        currentQuestionAlreadyCounted: false,
+      }),
+      0,
+      "a saveable current answer counts toward every Question answered",
+    );
+    equal(
+      quizUnansweredCount({
+        questionTotal: 2,
+        questionsDone: 1,
+        currentQuestionAnswered: true,
+        currentQuestionAlreadyCounted: true,
+      }),
+      1,
+      "an already-counted current Question is not counted twice",
+    );
+    equal(
+      quizUnansweredCount({
+        questionTotal: 2,
+        questionsDone: 2,
+        currentQuestionAnswered: true,
+        currentQuestionAlreadyCounted: true,
+      }),
+      0,
+      "unanswered count never goes negative",
+    );
+    equal(quizSubmitNeedsConfirmation(0), false, "Submit proceeds directly when all Questions are answered");
+    equal(quizSubmitNeedsConfirmation(1), true, "Submit confirms when an unanswered Question remains");
   }
 
   console.log("Finish outcomes route the Conversation and single-turn session");

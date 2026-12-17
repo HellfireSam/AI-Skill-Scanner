@@ -15,10 +15,14 @@ import { createOwnedMcqQuestion, createReadyWeightedCopy } from "./support/owned
  *   → employee enters from the home Upcoming Assessments row, answers Question 1 with the
  *     Next arrow recording it (no per-Question submit), reviews it with Previous
  *     (saved selection shown), returns to Question 2
- *   → Question 2 has no per-Question Submit; Submit assessment stays inert until
- *     the prompt is written; no score or result appears before Submit
- *   → Submit assessment runs the prompt, saves the answer and opens the
- *     Assessment report (the judge may still be scoring in fixture mode)
+ *   → Next always advances when navigation is ready (#420): the empty Multiple
+ *     choice can be skipped, while a non-empty Single prompt below 10 characters
+ *     keeps its minimum-length block
+ *   → Question 2 has no per-Question Submit; Submit assessment stays available at
+ *     any stage; no score or result appears before Submit
+ *   → Submit assessment runs the prompt, saves the answer and (with every
+ *     Question answered) proceeds directly to the Assessment report (the judge
+ *     may still be scoring in fixture mode)
  *
  * The Single prompt judge is not replayed in fixture mode, so the Assessment can
  * stay in Amara's "Scoring in Progress" list after this journey. It is delivered
@@ -134,10 +138,10 @@ test("mixed MCQ + Single prompt Attempt: arrows, saved answers, no early judging
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toContainText("Question 1 of 2");
       await expect(shell.getByRole("button", { name: "Previous question" })).toBeDisabled();
-      await expect(shell.getByRole("button", { name: "Next question" })).toBeDisabled();
+      await expect(shell.getByRole("button", { name: "Next question" })).toBeEnabled();
       await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toHaveCount(0);
-      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeDisabled();
-      await expect(employee.getByText("Answer every question to submit", { exact: true })).toBeVisible();
+      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeEnabled();
+      await expect(employee.getByText("Answer every question to submit", { exact: true })).toHaveCount(0);
 
       // The seeded MCQ's options are A and B; either answer is a recorded answer.
       await employee.getByRole("button", { name: /^A\b/ }).click();
@@ -177,8 +181,8 @@ test("mixed MCQ + Single prompt Attempt: arrows, saved answers, no early judging
     await test.step("Question 2 has no per-Question submit; Submit assessment enables on a valid prompt and opens the report", async () => {
       const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
       await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toHaveCount(0);
-      await expect(submit).toBeDisabled();
-      await expect(employee.getByText("Answer every question to submit", { exact: true })).toBeVisible();
+      await expect(submit).toBeEnabled();
+      await expect(employee.getByText("Answer every question to submit", { exact: true })).toHaveCount(0);
 
       // PROMPT is the committed fixture's request; do not change it without
       // re-recording the fixture in data/provider-fixtures/acceptance.json.

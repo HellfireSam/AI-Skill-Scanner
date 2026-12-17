@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChatComposer } from "@/components/examinee/ChatComposer";
@@ -20,6 +20,7 @@ import type { SessionState } from "@/lib/engine/types";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { sessionTokenUsage } from "@/lib/session-limits";
 import { AttemptQuestionComplete } from "@/components/assessment-attempt/AttemptQuestionComplete";
+import { AttemptSubmitDialog } from "@/components/assessment-attempt/AttemptSubmitDialog";
 import {
   AttemptRequestError,
   attemptRequest,
@@ -30,6 +31,8 @@ import {
   conversationFinishHref,
   newTurnClientRequestId,
   opensMaterialsInitially,
+  quizSubmitNeedsConfirmation,
+  quizUnansweredCount,
   sessionTimeActive,
   skipsSubmitConfirmation,
   type DeliveryAdapter,
@@ -54,7 +57,6 @@ const RECONNECT_BASE_MS = 400;
 const RECONNECT_MAX_MS = 10_000;
 /** Real failures before the surface admits the connection is a problem. */
 const RECONNECT_NOTICE_AFTER = 3;
-const QUIZ_SUBMIT_REASON = "Answer every question to submit";
 
 /** The machine-readable error code a Session request failed with, when present. */
 function errorCode(error: unknown): string | undefined {
@@ -96,10 +98,10 @@ export function ConversationSurface({
   // conversation and no Question-finished handoff overlay.
   const quiz = adapter.mode === "attempt" && adapter.attempt?.quiz === true;
   const [state, dispatch] = useReducer(reduceTranscript, initialTranscriptState);
-  const submitReasonId = useId();
   const initialCurrentFinished = useRef(quiz && adapter.attempt?.savedSessionStatus === "finished");
   const [quizBusy, setQuizBusy] = useState(false);
   const [quizSubmitting, setQuizSubmitting] = useState(false);
+  const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
   const [quizError, setQuizError] = useState<{ title: string; message: string } | null>(null);
   const [composer, setComposer] = useState("");
   const [editTurnId, setEditTurnId] = useState<number | null>(null);
@@ -553,25 +555,28 @@ export function ConversationSurface({
 
   const hasTurns = Object.keys(state.turns).length > 0;
   // A Conversation Question is answered when it holds a saved Conversation (or an
-  // open one with at least one Turn); the current Question counts toward Submit
-  // only when it was not already counted in the state's questionsDone.
+  // open one with at least one Turn); a zero-Turn Conversation is a skip (#420)
+  // and counts as unanswered (0 at Submit). The current Question counts only when
+  // it was not already counted in the state's questionsDone.
   const quizCurrentAnswered =
     state.status === "finished" ||
     state.status === "expired" ||
     (state.status === "active" && hasTurns);
-  const quizAdditionalCount =
-    quizCurrentAnswered && !initialCurrentFinished.current ? 1 : 0;
   const quizQuestionsDone = adapter.attempt?.questionsDone ?? 0;
+  const quizUnanswered =
+    adapter.attempt === null
+      ? 0
+      : quizUnansweredCount({
+          questionTotal: adapter.attempt.questionTotal,
+          questionsDone: quizQuestionsDone,
+          currentQuestionAnswered: quizCurrentAnswered,
+          currentQuestionAlreadyCounted: initialCurrentFinished.current,
+        });
   const quizNavigationReady = !starting && !streaming && startError === null;
-  const quizNextEnabled =
-    state.status === "finished" ||
-    state.status === "expired" ||
-    (state.status === "active" && hasTurns && quizNavigationReady);
-  const quizCanSubmit =
-    quiz &&
-    adapter.attempt !== null &&
-    quizNavigationReady &&
-    quizQuestionsDone + quizAdditionalCount >= adapter.attempt.questionTotal;
+  // Next always advances when navigation is ready (#420), including a zero-Turn
+  // Conversation skip; starting, streaming or busy keeps the arrows inert.
+  const quizNextEnabled = quizNavigationReady && !quizBusy && !quizSubmitting;
+  const quizSubmitReady = !starting && !streaming;
 
   /**
    * Records the open Conversation before the employee moves or submits: a
@@ -616,7 +621,7 @@ export function ConversationSurface({
 
   /** The one scoring submission: finish the open Conversation, then Submit. */
   const submitQuiz = useCallback(async () => {
-    if (adapter.attempt === null || quizBusy || quizSubmitting || !quizCanSubmit) return;
+    if (adapter.attempt === null || quizBusy || quizSubmitting || starting || streaming) return;
     setQuizSubmitting(true);
     setQuizError(null);
     try {
@@ -650,7 +655,15 @@ export function ConversationSurface({
     } finally {
       setQuizSubmitting(false);
     }
-  }, [adapter.attempt, persistConversation, quizBusy, quizCanSubmit, quizSubmitting, router]);
+  }, [adapter.attempt, persistConversation, quizBusy, quizSubmitting, router, starting, streaming]);
+  const requestQuizSubmit = useCallback(() => {
+    if (adapter.attempt === null || quizBusy || quizSubmitting || !quizSubmitReady) return;
+    if (quizSubmitNeedsConfirmation(quizUnanswered)) {
+      setSubmitDialogOpen(true);
+      return;
+    }
+    void submitQuiz();
+  }, [adapter.attempt, quizBusy, quizSubmitting, quizSubmitReady, quizUnanswered, submitQuiz]);
   const empty = state.status === "active" && !chatHasTurns(items) && !streaming && !starting && startError === null;
   const showTranscript = !starting && startError === null;
 
@@ -673,22 +686,14 @@ export function ConversationSurface({
         onOpenMaterials={workspace.onOpenMaterials}
         submitAction={
           quiz ? (
-            <>
-              {quizCanSubmit ? null : (
-                <span className="session-submit-reason" id={submitReasonId}>
-                  {QUIZ_SUBMIT_REASON}
-                </span>
-              )}
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!quizCanSubmit || quizBusy || quizSubmitting}
-                aria-describedby={quizCanSubmit ? undefined : submitReasonId}
-                onClick={() => void submitQuiz()}
-              >
-                {quizSubmitting ? "Submitting…" : "Submit assessment"}
-              </button>
-            </>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!quizSubmitReady || quizBusy || quizSubmitting}
+              onClick={() => requestQuizSubmit()}
+            >
+              {quizSubmitting ? "Submitting…" : "Submit assessment"}
+            </button>
           ) : state.sessionId !== null && state.status === "active" ? (
             <SubmitConversationCard
               key={state.sessionId}
@@ -816,6 +821,18 @@ export function ConversationSurface({
         open={!quiz && (state.status === "finished" || state.status === "expired") && !handoffDismissed}
         onStay={dismissHandoff}
       />
+      {quiz ? (
+        <AttemptSubmitDialog
+          open={submitDialogOpen}
+          unansweredCount={quizUnanswered}
+          submitting={quizSubmitting}
+          onKeepWorking={() => setSubmitDialogOpen(false)}
+          onConfirm={() => {
+            setSubmitDialogOpen(false);
+            void submitQuiz();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

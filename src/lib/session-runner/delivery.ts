@@ -281,6 +281,56 @@ export function singlePromptAnswerUnchanged(args: {
 }
 
 /**
+ * Whether a Single prompt draft blocks quiz navigation (#420): a non-empty prompt
+ * below its 10-character minimum keeps the existing block, while an empty prompt
+ * is a skip. A valid prompt or an unchanged saved answer may advance.
+ */
+export function quizPromptBlocksNavigation(input: string): boolean {
+  const trimmed = input.trim();
+  return trimmed.length > 0 && trimmed.length < 10;
+}
+
+/**
+ * Whether the current single-turn quiz draft is a skip rather than a saved
+ * answer (#420): an empty Multiple choice, an untouched Ordering scramble, or an
+ * empty/below-minimum Single prompt. A touched Ordering arrangement and a valid
+ * Single prompt are saved.
+ */
+export function singleTurnQuizAnswerIsSkipped(args: {
+  isMultipleChoice: boolean;
+  isOrdering: boolean;
+  savedSessionId: number | null;
+  selectionLength: number;
+  prompt: string;
+  orderingTouched: boolean;
+}): boolean {
+  if (args.isOrdering) return !args.orderingTouched;
+  if (args.isMultipleChoice) return args.savedSessionId === null && args.selectionLength === 0;
+  return args.prompt.trim().length < 10;
+}
+
+/**
+ * How many Questions remain unanswered at Submit (#420), counting the current
+ * Question's draft answer once when it will be saved and was not already counted
+ * in the server's questionsDone. Skipped Questions count as unanswered and 0.
+ */
+export function quizUnansweredCount(args: {
+  questionTotal: number;
+  questionsDone: number;
+  currentQuestionAnswered: boolean;
+  currentQuestionAlreadyCounted: boolean;
+}): number {
+  const currentAdditional =
+    args.currentQuestionAnswered && !args.currentQuestionAlreadyCounted ? 1 : 0;
+  return Math.max(0, args.questionTotal - (args.questionsDone + currentAdditional));
+}
+
+/** Whether Submit must confirm first: only when unanswered Questions remain. */
+export function quizSubmitNeedsConfirmation(unansweredCount: number): boolean {
+  return unansweredCount > 0;
+}
+
+/**
  * Whether the single-turn countdown auto-submits at zero. Direct delivery and a
  * Question preview auto-submit; an Attempt's expiry is server-driven and an
  * Assessment preview never enforces the limit.

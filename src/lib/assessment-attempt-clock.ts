@@ -67,6 +67,13 @@ export interface SessionFinaliserArgs {
   organizationId: number;
   sessionId: number;
   now: string;
+  /**
+   * When true, settle the Session regardless of its own time limit: a Session
+   * with Turns is finished (creating its pending Session record) and a zero-Turn
+   * Session is abandoned. Explicit early Submit uses this; deadline
+   * reconciliation leaves it unset so only Sessions past their limit expire.
+   */
+  settle?: boolean;
   engineOptions?: EngineOptions;
 }
 
@@ -103,6 +110,44 @@ export interface ReconcileDueAttemptsArgs {
   /** The idempotent pending-Session scorer (production binds the Session Engine). */
   scorePendingSessions: AttemptScoring;
   engineOptions?: EngineOptions;
+}
+
+/**
+ * Settles every live examinee Session belonging to one Attempt before an explicit
+ * Submit marks the Attempt submitted: a Session with Turns is finished into its
+ * pending Session record, a zero-Turn Session is abandoned. The injected
+ * finaliser receives `settle: true` so it acts regardless of the Session's own
+ * clock. A finaliser failure propagates so Submit cannot store `submitted` while
+ * a live Session's work is unsettled.
+ */
+export async function settleLiveAttemptSessions(args: {
+  organizationId: number;
+  attemptId: number;
+  now?: string;
+  finalizeSession: SessionFinaliser;
+  engineOptions?: EngineOptions;
+}): Promise<void> {
+  const now = resolveNow(args.now);
+  const liveSessions = await getDb()
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.organizationId, args.organizationId),
+        eq(sessions.origin, "examinee"),
+        eq(sessions.status, "active"),
+        eq(sessions.assessmentAttemptId, args.attemptId),
+      ),
+    );
+  for (const session of liveSessions) {
+    await args.finalizeSession({
+      organizationId: args.organizationId,
+      sessionId: session.id,
+      now,
+      settle: true,
+      engineOptions: args.engineOptions,
+    });
+  }
 }
 
 /**

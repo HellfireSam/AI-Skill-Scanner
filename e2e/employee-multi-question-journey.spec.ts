@@ -23,15 +23,17 @@ import { expectAnswerKeyReport } from "./support/answer-key-report";
  *     and no handoff overlay, and opens Question 2
  *   → the **Previous** arrow reopens Question 1 showing its saved answer; a
  *     changed answer is recorded as the new answer
- *   → an early Submit while Question 2 is unanswered is refused (409
- *     ATTEMPT_INCOMPLETE) — the one header Submit assessment is inert until every
- *     Question is answered
- *   → answering Question 2 enables the one **Submit assessment**; it persists
- *     the answer and opens exactly one consolidated Assessment report
- *     (Attempt 1 of 1): the answer-key Questions complete immediately with Final
- *     Score 100, the one-card answer-key report (Fluent label, peer fallback and
- *     foundation Next steps), and no per-Question
- *     report link
+ *   → Next always advances when navigation is ready: an empty Multiple choice
+ *     Question can be skipped (no Session record, Question stays unanswered)
+ *   → an early Submit while Question 2 is unanswered opens one confirmation
+ *     dialog (1 Question is unanswered and will count as 0; Keep working primary
+ *     / Submit assessment secondary); Keep working keeps the Attempt in progress
+ *   → answering Question 2 leaves the one **Submit assessment** available; with
+ *     every Question answered it proceeds directly, persists the answer and opens
+ *     exactly one consolidated Assessment report (Attempt 1 of 1): the answer-key
+ *     Questions complete immediately with Final Score 100, the one-card
+ *     answer-key report (Fluent label, peer fallback and foundation Next steps),
+ *     and no per-Question report link
  *   → Back to home shows the all-clear Upcoming Assessments card and the
  *     completed status; the Assessments list holds the Completed row with the
  *     Final Score and View report to the same report; the policy is exhausted
@@ -288,10 +290,12 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
     await test.step("the quiz band offers Previous/Next arrows and no per-Question Submit & evaluate", async () => {
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell.getByRole("button", { name: "Previous question" })).toBeDisabled();
-      await expect(shell.getByRole("button", { name: "Next question" })).toBeDisabled();
+      // Next always advances when navigation is ready (#420): an empty Multiple
+      // choice is a skip, not a blocker. Submit is always available in progress.
+      await expect(shell.getByRole("button", { name: "Next question" })).toBeEnabled();
       await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toHaveCount(0);
-      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeDisabled();
-      await expect(employee.getByText("Answer every question to submit")).toBeVisible();
+      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeEnabled();
+      await expect(employee.getByText("Answer every question to submit")).toHaveCount(0);
       await expectNoScoreOrResult(employee);
     });
 
@@ -310,7 +314,7 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toContainText("Question 2 of 2");
       await expect(shell).toContainText("Attempt 1 of 1");
-      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeDisabled();
+      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeEnabled();
 
       const state = await readAttemptState(employee, assessmentId, 1);
       expect(state?.status).toBe("in_progress");
@@ -344,21 +348,19 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       await expectNoScoreOrResult(employee);
     });
 
-    await test.step("an early Submit while Question 2 is unanswered is refused with ATTEMPT_INCOMPLETE", async () => {
-      const refusal = await employee.evaluate(
-        async ({ url }) => {
-          const response = await fetch(url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({}),
-          });
-          return { status: response.status, body: (await response.json()) as Record<string, unknown> };
-        },
-        { url: `/api/employee/assessments/${assessmentId}/attempts/1/submit` },
-      );
-      expect(refusal.status).toBe(409);
-      expect(refusal.body.code).toBe("ATTEMPT_INCOMPLETE");
-      expect(refusal.body.missingQuestionKeys).toEqual([questionTwoKey]);
+    await test.step("an early Submit while Question 2 is unanswered opens one confirmation; Keep working keeps the Attempt in progress", async () => {
+      const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
+      await expect(submit).toBeEnabled();
+      await submit.click();
+      const dialog = employee.getByRole("dialog", { name: "Submit assessment?" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText("1 Question is unanswered and will count as 0");
+      const keepWorking = dialog.getByRole("button", { name: "Keep working", exact: true });
+      await expect(keepWorking).toHaveClass(/btn-primary/);
+      const confirm = dialog.getByRole("button", { name: "Submit assessment", exact: true });
+      await expect(confirm).toHaveClass(/btn-secondary/);
+      await keepWorking.click();
+      await expect(dialog).toHaveCount(0);
 
       // Still in progress with no result and no report: the page stays on Question 2.
       const state = await readAttemptState(employee, assessmentId, 1);
@@ -366,7 +368,7 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       expect(state?.resultState).toBeNull();
       expect(state?.score).toBeNull();
       expect(state?.questionsDone).toBe(1);
-      expect(state?.submitEligible).toBe(false);
+      expect(state?.submitEligible).toBe(true);
       await expect(employee.getByRole("heading", { name: questionTwoTitle })).toBeVisible();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/questions/${questionTwoKey}\\?assessmentId=${assessmentId}&attempt=1$`),
@@ -374,7 +376,7 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       await expectNoScoreOrResult(employee);
     });
 
-    await test.step("answering Question 2 enables the one Submit assessment — still no score before Submit", async () => {
+    await test.step("answering Question 2 leaves the one Submit assessment available — still no score before Submit", async () => {
       // Question 2's answer key is option A.
       await employee.getByRole("button", { name: /^A\b/ }).click();
       const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
@@ -384,13 +386,14 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       await expectNoScoreOrResult(employee);
 
       // The answer is saved only when the employee moves or submits, so the
-      // server-side Attempt still reports Question 2 unanswered until Submit.
+      // server-side Attempt still reports Question 2 unanswered until Submit;
+      // submitEligible is true for every in-progress Attempt before the deadline.
       const beforeSubmit = await readAttemptState(employee, assessmentId, 1);
       expect(beforeSubmit?.status).toBe("in_progress");
       expect(beforeSubmit?.resultState).toBeNull();
       expect(beforeSubmit?.score).toBeNull();
       expect(beforeSubmit?.questionsDone).toBe(1);
-      expect(beforeSubmit?.submitEligible).toBe(false);
+      expect(beforeSubmit?.submitEligible).toBe(true);
     });
 
     await test.step("Submit assessment opens exactly one consolidated Assessment report and scoring completes", async () => {

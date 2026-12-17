@@ -7,7 +7,9 @@ Submit, four learner labels, three learning categories and the Dossier C report;
 all-assessment quiz journey #376/#377/#378: Previous/Next arrows and one Submit assessment for
 every Attempt; amended 17 December 2026 by [ADR-0079](0079-answer-key-only-assessment-report.md):
 a completed answer-key-only Attempt uses the one-card answer-key report and shows its learner
-label). Spec:
+label; amended 17 December 2026 by
+[ADR-0083](0083-skip-questions-and-submit-at-any-stage.md): skip Questions and submit at any
+stage). Spec:
 [Employee Assessment attempt, completion and report](../specs/employee-assessment-attempt-and-result.md)
 (accepted 14 December 2026; revised 16 December 2026); published contract:
 [Assessment-level Attempt — route, read-model and API contract](../specs/assessment-attempt-api-contract.md).
@@ -192,6 +194,26 @@ extended it to Single prompt, Conversation and mixed Attempts):
 - The Attempt clock, Exit/resume, multi-select, the Attempt Policy, the report, the legacy direct
   take route and Admin Preview Runs (which keep their per-Question finish and their Submit &
   evaluate / Submit conversation) are unchanged. Everything else in this ADR stands.
+
+## Amendment — skip Questions and submit at any stage (17 December 2026, #420)
+
+[ADR-0083](0083-skip-questions-and-submit-at-any-stage.md) amends the completion rules above. In
+the quiz journey **Next** always advances when navigation is ready: advancing with no answer is a
+skip with no Session record, the Question stays unanswered and counts 0 at Submit under the 0-rule
+(no skipped state, schema or Session status). An empty Multiple choice, an untouched Ordering
+scramble, an empty Single prompt and a zero-Turn Conversation skip; a non-empty Single prompt
+below its 10-character minimum keeps the block; a touched Ordering arrangement saves, and a
+Conversation with Turns finishes/saves. **Submit assessment** is always available in an
+in-progress Attempt while not submitting; the server no longer refuses `ATTEMPT_INCOMPLETE` for
+missing Sessions, `submitEligible` is in progress + before deadline + Questions, and unanswered
+Questions count 0. Submit saves the current answer first; on the server every live examinee
+Session in the Attempt is settled before it is marked submitted (Turns finish into their pending
+Session record; zero Turns are abandoned), then deferred scoring runs once. An early Submit
+finishes as `employee` and consumes one Attempt; the deadline auto-submit is unchanged. When
+unanswered Questions remain Submit opens one confirmation dialog (Keep working primary, Submit
+assessment secondary); with every Question answered it proceeds directly. The snapshot-order gate
+on a later unanswered Question is removed (skipping and reopening is allowed), and the entry
+routing that opens the last Question when all are done is unchanged.
 
 ## Consequences
 

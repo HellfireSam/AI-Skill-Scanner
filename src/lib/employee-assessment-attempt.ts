@@ -102,7 +102,8 @@ export interface AttemptEntryView {
   /**
    * Where the journey resumes/lands now: the current Question, the last Question
    * (when every Question is finished and the explicit Submit is offered) or the
-   * per-Attempt Assessment report. Null before an Attempt exists.
+   * per-Attempt Assessment report. Null before an Attempt exists. Submit is
+   * available at any stage (#420); this routing itself is unchanged.
    */
   journeyHref: string | null;
 }
@@ -407,9 +408,9 @@ export async function buildEmployeeAttemptTakeView(args: {
 
   // Every Attempt is the quiz journey: every Question is reachable through the
   // arrows, an answered Question reopens to show its saved answer (and can be
-  // re-answered where the surface supports it), and a later unanswered Question
-  // still waits for the ordered progression. The answer is saved when the
-  // employee moves away from the Question or submits the whole Attempt.
+  // re-answered where the surface supports it), and an unanswered Question may be
+  // skipped and opened later (#420). The answer is saved when the employee moves
+  // away from the Question or submits the whole Attempt.
   if (state.quiz) {
     const latestSessionId = questionState.activeSessionId ?? questionState.finishedSessionId;
     if (!questionState.available && latestSessionId === null) {
