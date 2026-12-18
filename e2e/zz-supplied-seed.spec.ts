@@ -66,7 +66,7 @@ test("supplied seed: four Assessments, their Questions and the Finance April Con
     await expect(foundations.locator('td[data-label="Submission"]')).toHaveText("66 of 66");
     const finance = page.locator("tr").filter({ hasText: "Finance April Revenue Review" }).first();
     await expect(finance.locator('td[data-label="Questions"]')).toHaveText("1");
-    await expect(finance.locator('td[data-label="Submission"]')).toHaveText("5 of 46");
+    await expect(finance.locator('td[data-label="Submission"]')).toHaveText("5 of 66");
   });
 
   await test.step("the AI Foundations Check builder lists the five Multiple choice and one Ordering Questions", async () => {

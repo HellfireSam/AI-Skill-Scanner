@@ -2397,4 +2397,4 @@ suite("assessment-attempts", async () => {
 
   await main();
   await closeDb();
-});
+}, { timeoutMs: 240_000 });

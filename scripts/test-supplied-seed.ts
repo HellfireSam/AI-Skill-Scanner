@@ -121,6 +121,7 @@ async function assertProfile(profile: "pilot" | "full"): Promise<void> {
   ];
   equal(assessmentRows.map((row) => row.name).sort(), [...expectedNames].sort(), `${profile}: exactly the expected Assessments exist`);
   assert(assessmentRows.every((row) => row.status === "published"), `${profile}: every seeded Assessment is published`);
+  assert(assessmentRows.every((row) => row.maxAttempts === 1), `${profile}: every seeded Assessment allows one Attempt`);
 
   const membershipRows = await db.select().from(assessmentQuestions);
   const keyByQuestionId = new Map(questions.map((question) => [question.id, question.key] as const));
@@ -141,8 +142,7 @@ async function assertProfile(profile: "pilot" | "full"): Promise<void> {
       `${profile}: ${name} owns its supplied Questions`,
     );
     const examinees = await db.select().from(assessmentExaminees).where(eq(assessmentExaminees.assessmentId, row.id));
-    const expectedExaminees = name === "AI Foundations Check" ? 66 : 46;
-    equal(examinees.length, expectedExaminees, `${profile}: ${name} is delivered to its intended audience`);
+    equal(examinees.length, 66, `${profile}: ${name} is delivered to all 66 Employees`);
   }
   if (profile === "full") {
     for (const group of MCQ_BANK_CATEGORY_GROUPS) {

@@ -497,8 +497,8 @@ export interface SeedAssessmentPlan {
  * `pilot` authors the four supplied Assessments: **AI Foundations Check** (five
  * Multiple choice + one Ordering, delivered to all 66 Employees, one Attempt
  * each), **Reusable Prompting Practice**, **Finance April Revenue Review** and
- * **Meeting Notes to Action Items** (one Conversation each, delivered to the 46
- * Business Employees with a five-employee Attempt cohort). `full` adds the
+ * **Meeting Notes to Action Items** (one Conversation each, delivered to all 66
+ * Employees with a five-employee Attempt cohort). `full` adds the
  * three published answer-key Assessments for the supplied 134-row MCQ bank
  * (#429), one per Learning category, delivered to all 66 Employees with no
  * seeded Attempt history. `legacy`/`legacy-pilot` delegate to the frozen old
@@ -540,6 +540,7 @@ export function seedAssessmentPlans(profile: SeedProfile, questionKeys: Readonly
         "Practise giving one consolidated, reusable prompt that turns a weekly status table into a manager-ready summary.",
       type: "Using AI Skills",
       functionSlug: "business",
+      audience: "all",
       questionKeys: keys(["operations-weekly-status-reusable-prompt"]),
       maxAttempts: 1,
       aggregation: "highest",
@@ -552,6 +553,7 @@ export function seedAssessmentPlans(profile: SeedProfile, questionKeys: Readonly
         "Analyse April's revenue drop against historical performance and the close notes, then recommend what the board should do.",
       type: "Using AI Skills",
       functionSlug: "business",
+      audience: "all",
       questionKeys: keys(["finance-april-revenue-review"]),
       maxAttempts: 1,
       aggregation: "highest",
@@ -564,6 +566,7 @@ export function seedAssessmentPlans(profile: SeedProfile, questionKeys: Readonly
         "Turn rough meeting notes into a clear action list with an owner and a due date for every item.",
       type: "Using AI Skills",
       functionSlug: "business",
+      audience: "all",
       questionKeys: keys(["meeting-notes-to-action-list"]),
       maxAttempts: 1,
       aggregation: "highest",
