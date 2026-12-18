@@ -21,7 +21,8 @@ import { loadFixtures } from "../../src/lib/fixtures";
 import { defaultWeights } from "../../src/lib/question-config";
 import { loadDeveloperMaterial } from "../../src/lib/developer-material";
 import { fieldResultsFor } from "../../src/lib/scoring";
-import { SEED_FUNCTIONS, SEED_QUESTIONS, type SeedQuestion } from "../../src/lib/seed-content";
+import { SEED_FUNCTIONS } from "../../src/lib/seed-content";
+import { SEED_QUESTIONS, type SeedQuestion } from "../../src/lib/legacy-seed-content";
 import type {
   DimensionScore,
   FieldJudgement,

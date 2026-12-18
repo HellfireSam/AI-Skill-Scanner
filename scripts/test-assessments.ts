@@ -155,7 +155,7 @@ suite("assessments", async () => {
     );
 
     console.log("seeded Organization and readiness");
-    const { summary } = await database("pilot");
+    const { summary } = await database("legacy-pilot");
     const organizationId = summary.organization.id;
     const questions = await listQuestions(organizationId);
     const validations = await getLatestValidations(

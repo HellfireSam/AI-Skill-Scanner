@@ -22,8 +22,8 @@ import { addExamineeInBuilder, selectedExamineesRows } from "./support/owned-que
  * (#365/#366/#367/#368/#369).
  *
  * One journey over the real compose stack in fixture mode, seeded with the
- * **pilot** profile (#168): the stack seeds the three-Question pilot bank and the
- * journey drives the retained Conversation Question
+ * test-only **legacy-pilot** fixture catalogue: the journey drives the retained
+ * Conversation Question
  * (`operations-fix-prioritisation-evidence`) end to end:
  *
  *   admin login → admin Preview Run of the Conversation, confirmed through the

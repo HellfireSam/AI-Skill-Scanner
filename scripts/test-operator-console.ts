@@ -27,7 +27,7 @@ import { isOperatorConsoleEnabled } from "../src/lib/operator-console";
 import { createQuestion, getQuestionByKey } from "../src/lib/repository";
 import { defaultWeights } from "../src/lib/question-config";
 import type { SeedSummary } from "../src/lib/seed";
-import { SEED_QUESTIONS } from "../src/lib/seed-content";
+import { SEED_QUESTIONS } from "../src/lib/legacy-seed-content";
 import { suite, assert, database, withEnv } from "../tests/harness/index";
 
 suite("operator-console", async () => {
@@ -307,7 +307,7 @@ async function testRegister(summary: SeedSummary): Promise<void> {
 async function main(): Promise<void> {
   console.log("Operator console read model test (ticket #27, Phases 1-3)\n");
   testPlatformRecord();
-  const { databaseName, summary } = await database("full");
+  const { databaseName, summary } = await database("legacy");
   console.log(`\nTest database "${databaseName}"`);
   await testRegister(summary);
   await closeDb();

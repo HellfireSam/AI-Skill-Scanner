@@ -31,7 +31,7 @@ import { allFieldsFullMarks } from "../src/lib/scoring";
 import { listQuestions } from "../src/lib/repository";
 import { getDemoOrganizationId } from "../src/lib/tenancy";
 import { closeDb } from "../src/lib/db/client";
-import { PROMPT_VARIANTS, SEED_QUESTIONS } from "../src/lib/seed-content";
+import { PROMPT_VARIANTS, SEED_QUESTIONS } from "../src/lib/legacy-seed-content";
 import type { FieldResult, RubricField, ValidationCaseResult } from "../src/lib/types";
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {

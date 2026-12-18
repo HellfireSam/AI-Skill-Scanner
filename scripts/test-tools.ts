@@ -528,7 +528,7 @@ async function main(): Promise<void> {
     await testBuilders();
     await testToolkit();
 
-    const { databaseName, summary } = await database("full");
+    const { databaseName, summary } = await database("legacy");
     console.log(`\nTest database "${databaseName}"\n`);
     const organizationId = summary.organization.id;
     const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");

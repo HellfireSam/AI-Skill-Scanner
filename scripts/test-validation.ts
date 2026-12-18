@@ -399,7 +399,7 @@ async function main(): Promise<void> {
   console.log("Queued Validation test");
   testTokenGoalRollup();
   await testFixtureModeConversationJudgeReplay();
-  const { databaseName, summary } = await database("full");
+  const { databaseName, summary } = await database("legacy");
   if (!databaseName.endsWith("_test")) {
     throw new Error(`Refusing to run against "${databaseName}": the database name must end in "_test".`);
   }

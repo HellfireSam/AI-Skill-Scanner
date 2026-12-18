@@ -1,9 +1,11 @@
 /**
  * Inputs shared by the G5 acceptance journey and the committed provider fixtures.
  *
- * The journey drives the **retained pilot Conversation Question**
- * (`operations-fix-prioritisation-evidence`, #168/#170) from the Admin Preview Run
- * through an employee Attempt to its Session report. Its Turns are the Question's
+ * The journey drives the retained legacy-pilot Conversation Question
+ * (`operations-fix-prioritisation-evidence`, #168/#170) from the Admin Preview
+ * Run through an employee Attempt to its Session report. The e2e stack seeds the
+ * test-only legacy-pilot fixture profile; the shipped pilot's Finance April
+ * Conversation is covered by the supplied-seed integration suite. Its Turns are the Question's
  * Reference Conversation Turns, and the Agent replies are that Reference
  * Conversation's **already-recorded** replay, so the committed provider fixtures
  * are derived from a real recording rather than a synthetic stub (see
@@ -19,7 +21,7 @@
 import goldenScript from "../questions/operations-fix-prioritisation-evidence/golden-script.json";
 import conversationReplays from "../data/fixtures/conversation-replays.json";
 
-/** The retained Conversation Question of the pilot bank (#168). */
+/** The retained Conversation Question of the legacy-pilot fixture profile (#168). */
 export const CONVERSATION_KEY = "operations-fix-prioritisation-evidence";
 /** Its admin-authored title, used to find it in the Ready list and the Session register. */
 export const CONVERSATION_TITLE = "Prioritisation of engineering fixes supported by evidence";
@@ -51,13 +53,13 @@ interface RecordedReplayTurn {
   output: string;
 }
 
-/** The retained Question's committed Reference Conversation replay. */
+/** The Question's committed Reference Conversation replay. */
 const referenceReplay = conversationReplays.replays.find(
   (replay) => replay.questionKey === CONVERSATION_KEY,
 );
 if (!referenceReplay) {
   throw new Error(
-    `The retained acceptance Question ${CONVERSATION_KEY} has no recorded Reference Conversation replay.`,
+    `The acceptance Question ${CONVERSATION_KEY} has no recorded Reference Conversation replay.`,
   );
 }
 

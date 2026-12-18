@@ -171,7 +171,7 @@ suite("mcq-bank", async () => {
     pilotSeeds.every((question) => !bankKeys.includes(question.key)),
     "the pilot profile selects no bank Question",
   );
-  equal(pilotSeeds.length, 5, "the pilot profile stays the curated five Questions");
+  equal(pilotSeeds.length, 9, "the pilot profile carries the nine supplied Questions");
 
   console.log("Category-to-Assessment-type grouping");
   equal(MCQ_BANK_CATEGORY_GROUPS.length, 3, "the bank forms three category groups");
@@ -195,31 +195,29 @@ suite("mcq-bank", async () => {
   const fullPlans = seedAssessmentPlans("full", allKeys);
   const pilotPlans = seedAssessmentPlans("pilot", allKeys);
   const existingNames = [
-    "Prompt foundations",
-    "Vendor spend audit",
-    "Incident response essentials",
-    "Ordering essentials",
-    "Meeting notes to action list",
-    "Q3 customer insight",
+    "AI Foundations Check",
+    "Reusable Prompting Practice",
+    "Finance April Revenue Review",
+    "Meeting Notes to Action Items",
   ];
   equal(
     pilotPlans.map((plan) => plan.name),
     existingNames,
-    "the pilot profile keeps exactly the six existing Assessments, unchanged",
+    "the pilot profile authors exactly the four supplied Assessments",
   );
-  equal(fullPlans.length, 9, "the full profile authors the six existing Assessments plus three bank Assessments");
+  equal(fullPlans.length, 7, "the full profile authors the four supplied Assessments plus three bank Assessments");
   equal(
-    fullPlans.slice(0, 6).map((plan) => plan.name),
+    fullPlans.slice(0, 4).map((plan) => plan.name),
     existingNames,
-    "the six existing Assessments keep their order and names in the full profile",
+    "the four supplied Assessments keep their order and names in the full profile",
   );
   equal(
-    fullPlans.map((plan) => plan.name).slice(6),
+    fullPlans.map((plan) => plan.name).slice(4),
     ["Foundational AI Skills", "Using AI Skills", "Building AI Skills"],
     "the three bank Assessments are named for the Learning categories",
   );
   for (const [index, group] of MCQ_BANK_CATEGORY_GROUPS.entries()) {
-    const plan = fullPlans[6 + index];
+    const plan = fullPlans[4 + index];
     if (!plan) throw new Error(`Missing bank Assessment plan for ${group.assessmentName}.`);
     equal(plan.name, group.assessmentName, "the Assessment is named for its Learning category");
     equal(plan.type, group.assessmentName, "the Assessment type is its Learning category");
@@ -255,16 +253,16 @@ suite("mcq-bank", async () => {
   );
 
   console.log("Canonical seed counts");
-  equal(SEED_COUNTS.pilot.questions, 5, "pilot stays at 5 Questions");
-  equal(SEED_COUNTS.pilot.readyQuestions, 5, "pilot stays at 5 Ready Questions");
-  equal(SEED_COUNTS.pilot.assessments, 6, "pilot stays at 6 Assessments");
-  equal(SEED_COUNTS.full.questions, 155, "full carries the 21 earlier Questions plus the 134 bank Questions");
-  equal(SEED_COUNTS.full.readyQuestions, 154, "full Ready is 154 (one earlier Single prompt stays Not Ready)");
-  equal(SEED_COUNTS.full.assessments, 9, "full carries the six earlier Assessments plus the three bank Assessments");
+  equal(SEED_COUNTS.pilot.questions, 9, "pilot carries the nine supplied Questions");
+  equal(SEED_COUNTS.pilot.readyQuestions, 9, "pilot carries nine Ready Questions");
+  equal(SEED_COUNTS.pilot.assessments, 4, "pilot carries the four supplied Assessments");
+  equal(SEED_COUNTS.full.questions, 143, "full carries the nine supplied Questions plus the 134 bank Questions");
+  equal(SEED_COUNTS.full.readyQuestions, 143, "full Ready is 143 (the nine supplied plus the 134 bank)");
+  equal(SEED_COUNTS.full.assessments, 7, "full carries the four supplied Assessments plus the three bank Assessments");
   equal(SEED_COUNTS.full.questions, SEED_QUESTIONS.length, "the canonical full count matches the seed catalogue");
   equal(
     SEED_COUNTS.full.readyQuestions - SEED_COUNTS.pilot.readyQuestions,
-    149,
-    "full adds the 134 bank Questions, the 15 other full-bank Questions and keeps the one Not Ready item",
+    134,
+    "full adds exactly the 134 bank Questions",
   );
 });

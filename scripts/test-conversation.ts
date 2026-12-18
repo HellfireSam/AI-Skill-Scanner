@@ -277,7 +277,7 @@ function installConversationProviderFixture(args: {
 }
 
 async function main(): Promise<void> {
-  const { databaseName, summary } = await database("full");
+  const { databaseName, summary } = await database("legacy");
   console.log(`Conversation engine test against database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
   const adminIdentity = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;

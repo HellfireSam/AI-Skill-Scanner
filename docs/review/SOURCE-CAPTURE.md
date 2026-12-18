@@ -16,10 +16,13 @@ The captured pages live under `docs/review/src/pages/`. The generated manifest i
 
 ## Refresh the source tree
 
-1. Start the seeded application (`npm run seed` for the pilot dataset first):
+1. Start the seeded application. The current source-tree inventory still captures
+   the frozen `legacy-pilot` fixture catalogue (the shipped `npm run seed` now
+   creates the supplied nine-Question seed pack, which the review inventory has
+   not yet been migrated to), so seed that fixture first:
 
    ```bash
-   npm run seed
+   npm run seed -- --profile=legacy-pilot
    npm run dev
    ```
 

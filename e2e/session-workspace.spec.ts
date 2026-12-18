@@ -7,7 +7,7 @@ import { addQuestionInBuilder } from "./support/owned-questions";
  * Browser coverage for the Conversation session's material workspace (#288).
  *
  * The journey prepares its own Conversation Question so it never depends on the
- * pilot bank's state: create the Question, author one Reference conversation Turn
+ * fixture seed's state: create the Question, author one Reference conversation Turn
  * and one Deliverable field (so the configuration gate passes), upload three real
  * files (Markdown, CSV, PDF), then open the admin Examinee preview.
  *

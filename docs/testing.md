@@ -24,8 +24,8 @@ The lane table below is generated from the suite registry by `npm run status:gen
 | Command | Lane | What it runs |
 |---|---|---|
 | `npm test` | fast | every fast-lane suite — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (42 suites; the parity oracle runs as a standalone script) |
-| `npm run test:integration` | integration | every integration-lane suite (35 suites; seeded suites clone template databases, while schema/storage/materials-files/template and build-dependent `boot` keep their own setup — `boot` needs `npm run build` first, which CI's quality job provides) |
-| `npm run test:all` | both | every non-e2e suite (77 suites) |
+| `npm run test:integration` | integration | every integration-lane suite (36 suites; seeded suites clone template databases, while schema/storage/materials-files/template and build-dependent `boot` keep their own setup — `boot` needs `npm run build` first, which CI's quality job provides) |
+| `npm run test:all` | both | every non-e2e suite (78 suites) |
 <!-- suite-lanes:end -->
 
 Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text>`, `--shard i/n`, `--workers <n>`, `--watch` (fast lane), `--list`, `--dry-run`.
@@ -347,8 +347,9 @@ answer-option ids.
 npm run test:analytics
 ```
 
-A real-Postgres suite over **both seed profiles**. It proves the pilot dashboard on the
-default **pilot** profile first:
+A real-Postgres suite over **the frozen legacy-pilot and legacy-full fixture profiles** (the
+shipped supplied-seed profiles are proved by `test:supplied-seed`). It proves the legacy pilot
+dashboard first:
 
 - groups the pilot Session records (the per-Question `attempts` rows) by Function with counts
   and derived Final Scores (the 20 IT Multiple Choice, 20 IT Ordering and 41 Business Single
@@ -366,8 +367,8 @@ default **pilot** profile first:
   token spend to the per-Question usage figure;
 - narrows all of it with the Function filter, which now offers **Business** and **IT**.
 
-It then reseeds the explicit **full** profile and repeats its original assertions over the
-whole demo: 288 scored Session records (288 Assessment-level Attempts in total, with no
+It then reseeds the legacy **full** profile and repeats its original assertions over the
+whole legacy demo: 288 scored Session records (288 Assessment-level Attempts in total, with no
 pre-instrument unscored rows left after the clean reseed #394) with the instrumented
 Conversation Session records in the scored set, per-Question scored/awaiting splits (all
 awaiting counts are 0) and recorded Agent Under Test token usage — including the not-ready
@@ -744,11 +745,12 @@ npm run test:mcq-bank                   # pure: the supplied 134-question MCQ ba
   Examinees, asset recreation/dedup, the 25 MiB Assessment cap and the 10 MiB nested-Question cap, with
   part-naming refusals and auth/Origin rules. `test:answer-key-config` keeps answer-key files Materials-free;
   `e2e/config-file-actions.spec.ts` covers Question export/import and Assessment export/import.
-- **Seed (#429)**: `test:mcq-bank` proves the 134-row workbook mapping (IDs/keys, titles, scenario+stem,
+- **Seed (#429, supplied pack)**: `test:mcq-bank` proves the 134-row workbook mapping (IDs/keys, titles, scenario+stem,
   A–D options, choose-two multi-select pairs, rationales, time limits) and the 70/32/32 category grouping;
-  `test:persistence` proves the three full-only published bank Assessments delivered to all employees,
-  Ready Questions, no bank Attempt history and the unchanged six demo Assessments in both profiles;
-  `test:analytics`/`test:assessment-*` expectations follow the full-profile catalogue.
+  `test:supplied-seed` proves both shipped profiles: the nine supplied Questions in four Assessments
+  (AI Foundations Check 5 MCQ + 1 Ordering; the three Conversation Assessments), all Ready, the exact
+  audiences/history, and full adding exactly the three published bank Assessments delivered to all
+  employees with no bank Attempt history; no retired demo Question is seeded.
 
 ## Answer-key family and Ordering suites (#400–#404)
 
@@ -947,40 +949,45 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave (including the Question + content hash + file name unique index for repeated Material content, #407), boot configuration is read, and `GET /api/health` reports the database up.
-- **`test:assessments`** proves the Assessment entity, rules and repository: the seeded six pilot Assessments, the draft round-trip (ordered Questions owned by that Assessment, explicit named-Examinee membership, weights, Attempt policy, time limit and due date), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the answer-key-only no-weights snapshot, the publish gate, Organization scoping, and deletion: an Assessment with no recorded history deletes safely, one with recorded Attempts/Sessions refuses until forced, and the forced delete removes its Attempts, Sessions, versions and memberships while leaving unrelated Sessions untouched. A historical snapshot that still carries the retired report-granularity value resolves inert (T-20261214-003).
+- **`test:assessments`** proves the Assessment entity, rules and repository: the seeded pilot Assessments (legacy fixture profile), the draft round-trip (ordered Questions owned by that Assessment, explicit named-Examinee membership, weights, Attempt policy, time limit and due date), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the answer-key-only no-weights snapshot, the publish gate, Organization scoping, and deletion: an Assessment with no recorded history deletes safely, one with recorded Attempts/Sessions refuses until forced, and the forced delete removes its Attempts, Sessions, versions and memberships while leaving unrelated Sessions untouched. A historical snapshot that still carries the retired report-granularity value resolves inert (T-20261214-003).
 - **`test:assessment-delivery`** proves the #334 delivery contract under the Assessment-level model: a Session started inside a delivered Attempt links its Attempt and pinned published version, runs with that version's weights and the remaining Attempt seconds as its Session limit, and its Session record stores the effective weights/policy snapshot and Assessment/version link; a later draft edit never rewrites it; the Assessment policy gates new Attempts (delivery-scoped) while legacy direct Sessions keep their stored behaviour; strict Question ownership (#394) refuses sharing a Question across Assessments and refuses detaching an owned Question with recorded history; and old Sessions/records without an Assessment link stay readable. It also proves the canonical employee read models (`buildEmployeeAssessmentsList`, `buildAssessmentAttemptEntry`) list the delivered Assessments and resolve their attempted counts, Final Score, live Session and delivery refusals, and that a Question outside the pinned version is refused on the canonical take path.
 - **`test:assessment-attempts`** proves the #338 Assessment-level Attempt domain against real Postgres with a scripted clock: one in-progress Attempt with a deadline and pinned policy/version, idempotent Start/Resume, a second in-progress Attempt refused; the Attempt Policy counting finished Attempts across versions, an in-progress Attempt never consuming one, Retake starting the next numbered Attempt, a republish mid-Attempt keeping the pinned version without resetting used Attempts; Sessions linking `sessions.assessment_attempt_id`, carrying the remaining Attempt seconds, one Session per Question, skipping/openable-unanswered Questions and refused/expired past the deadline; explicit idempotent Submit accepted at any stage (an early Submit settles live Sessions — Turns finish into their pending record, zero Turns abandon — scores once, counts unanswered Questions 0 and consumes one Attempt); deadline auto-submit with a zero-Turn Session abandoned and unanswered Questions counted 0; the equal-question@1 Attempt score and Final Score per aggregation (`first`/`latest`/`highest`/`average`); the list, Attempt-state (`submitEligible` in progress + before deadline + Questions), entry, result-input, home and monitoring read models (Preview Runs excluded from counts and peers); the Ready gate inside an Attempt; and Organization/employee scoping.
 - **`test:attempt-clock`** proves the #356 Attempt clock: the due predicate and one-clock arithmetic, reconciliation with an injected fake Session finaliser (live Sessions first, then the `time_limit` auto-submit; idempotent; not-yet-due Attempts untouched), every Attempt read surface getting already-expired state without expiring first, and the direct-Question access gate delegating its live Sessions to the same clock and Session Engine finaliser.
-- **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds **2 Functions (Business and IT), 5 Departments, 66 Employees**, exactly 5 Questions (one Multiple choice, one Ordering, one Single prompt and two Conversation Questions, all Ready), 3 Validations, **91 scored Session records** (the per-Question `attempts` rows: 20 IT Multiple Choice + 20 IT Ordering + 41 Business Single prompt + the pilot Conversation's 5 + Meeting notes' 5, #169/#396/#405) and **91 Assessment-level Attempts** (Prompt foundations 5, Vendor spend audit 41, Incident response essentials 20, Ordering essentials 20, Meeting notes to action list 5); the explicit **full** profile rebuilds the same 2 Functions, 5 Departments and 66 Employees, **155 Questions** (154 Ready: the earlier catalogue of 21 items plus the supplied MCQ bank's 134 rows), 16 Validations, **288 Attempts** (288 scored Session records) and **96 Assessment-level Attempts** (Prompt foundations 46 × three Questions, Vendor spend audit 5 × nine, Incident response essentials 20 × four, Ordering essentials 20 × one, Meeting notes 5 × one); the three published MCQ-bank Assessments are delivered to all 66 Employees and carry no seeded Attempt history, and the six existing Assessments keep their exact Question membership in both profiles; every Session record is an Attempt Session and no direct Session remains. In both it proves every Session record is a real engine Session (finished, with a verifiable hash-chained Event log), every Assessment-level Attempt is pinned to a published Assessment version and its Sessions (the seeded Attempts finish their Questions `pending` and are scored through the Submit-time scoring path, #366), and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, readiness and the real Employee dashboard backend derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the scored Conversation Session records store a protocol v5 result with Turn-anchored field evidence, and the Meeting notes Question's file Material is forwarded on Reference Turn 1 (#396).
+- **`test:supplied-seed`** proves the shipped **pilot** and **full** profiles into Postgres **offline** from committed fixtures. Both rebuild **2 Functions (Business and IT), 5 Departments, 66 Employees** and exactly the nine supplied Questions: five Multiple choice and one Ordering in **AI Foundations Check** (delivered to all 66 Employees, one Attempt each), and the **Reusable Prompting Practice**, **Finance April Revenue Review** and **Meeting Notes to Action Items** Conversations (delivered to the 46 Business Employees, five cohort Attempts each). Both profiles create **411 Attempts** (**411 scored Session records**) and **81 Assessment-level Attempts**, 3 Validation certificates (one per Conversation) and four published Assessments; every Question is Ready and no retired demo Question or Assessment is seeded. The explicit **full** profile adds exactly the supplied 134-question MCQ bank as the three published category Assessments (**Foundational AI Skills** 70, **Using AI Skills** 32, **Building AI Skills** 32), delivered to all 66 Employees with no seeded Attempt history, for **143 Questions**, **7 Assessments** and the same 411 Sessions / 81 Attempts. Both prove every Session record is a real engine Session with a verifiable hash-chained Event log, every Assessment-level Attempt is pinned to a published version, and every Validation is a settled run with harness/model provenance; re-running does not duplicate data; readiness, dashboard and Employee backend derive from Postgres; another Organization's data is invisible and unwritable; and no `node:sqlite` import or local database file remains. `test:persistence` and `test:analytics` keep their older feature scenarios on the frozen **test-only** `legacy`/`legacy-pilot` fixture catalogue (`src/lib/legacy-seed-content.ts`); the shipped npm `seed`/`seed:full` commands never select those profiles (the acceptance stack passes `--profile=legacy-pilot` explicitly).
 
 ### Seed profiles and demo data
 
 The seed takes an **explicit profile** (`src/lib/seed-content.ts` defines it; `src/lib/seed.ts`
 requires it; `scripts/seed.ts` passes it). There is no ambient default in the seed function, and
-every test suite pins the profile it depends on.
+every test suite pins the profile it depends on. The shipped profiles are `pilot` (default) and
+`full`; the hidden `legacy`/`legacy-pilot` profiles exist only for frozen feature-suite fixtures and
+the acceptance stack, reached only by an explicit `--profile=legacy*` flag (the npm `seed`/`seed:full`
+scripts never select them).
 
 | | `npm run seed` — **pilot** (default) | `npm run seed:full` — **full** |
 |---|---|---|
-| Questions | **5**: `it-json-incident-extraction` (Multiple Choice), `it-incident-response-order` (Ordering), `finance-vendor-invoice-audit` (Single prompt), `operations-fix-prioritisation-evidence` and `meeting-notes-to-action-list` (Conversation) | **155** — 137 Multiple Choice (the 134-row MCQ bank plus three earlier items), 1 Ordering, 5 Single prompt, 12 Conversation |
-| Ready | **5 / 5** | **154 / 155** — `operations-supplier-escalation-summary` stays Not Ready pending a Reference Answer; all 134 bank rows are Ready from their answer keys |
-| Session records (per-Question `attempts`) | **91 scored** — 20 IT Multiple Choice + 20 IT Ordering + 41 Business Single prompt + the pilot Conversation's 5 + Meeting notes' 5 (#169, #396, #405); no unscored rows | **288 scored** — 46 Business × 3 Prompt foundations + 5 cohort × 9 Vendor spend + 20 IT × 4 Incident response + 20 IT × 1 Ordering essentials + 5 cohort × 1 Meeting notes; no unscored rows and no direct Sessions |
-| Assessment-level Attempts (`assessment_attempts`) | **91** — Prompt foundations 5, Vendor spend audit 41, Incident response essentials 20, Ordering essentials 20, Meeting notes 5 | **96** — Prompt foundations 46, Vendor spend audit 5, Incident response essentials 20, Ordering essentials 20, Meeting notes 5 |
-| Validation certificates | **3** (one Single prompt and two Conversation certificates) | **16** |
-| Assessments | **6** (five published, one Q3 draft) authored through the repository seam | **9** — the same six plus the three published MCQ-bank answer-key Assessments (`Foundational AI Skills` 70, `Using AI Skills` 32, `Building AI Skills` 32), delivered to all 66 Employees with no Attempt history |
+| Questions | **9**: `ai-reviewer-capacity`, `repeated-prompt-variation`, `clear-instruction-writing`, `policy-chatbot-features`, `agent-memory-strategy` (Multiple choice), `fact-based-article-workflow` (Ordering), `operations-weekly-status-reusable-prompt`, `finance-april-revenue-review` and `meeting-notes-to-action-list` (Conversation) | **143** — the same nine supplied Questions plus the 134-question MCQ bank |
+| Ready | **9 / 9** | **143 / 143** |
+| Session records (per-Question `attempts`) | **411 scored** — 66 × 6 AI Foundations Check answer-key Sessions + 5 × 3 Conversation Sessions; no unscored rows | **411 scored** — the bank adds no Session history |
+| Assessment-level Attempts (`assessment_attempts`) | **81** — AI Foundations Check 66, Reusable Prompting Practice 5, Finance April Revenue Review 5, Meeting Notes to Action Items 5 | **81** — the bank Assessments carry no seeded Attempt history |
+| Validation certificates | **3** (one per Conversation) | **3** |
+| Assessments | **4** (all published): AI Foundations Check (all 66 Employees), Reusable Prompting Practice, Finance April Revenue Review, Meeting Notes to Action Items (46 Business Employees each) | **7** — the same four plus the three published MCQ-bank answer-key Assessments (`Foundational AI Skills` 70, `Using AI Skills` 32, `Building AI Skills` 32), delivered to all 66 Employees with no Attempt history |
 | Functions / Departments / Employees | **2** / 5 / 66 (Business: Finance 18, Operations 8, Sales 20; IT: IT Service Desk 12, IT Infrastructure 8) | **2** / 5 / 66 |
 
-The full profile's three MCQ-bank Assessments come from the supplied workbook (`AI Skill Scanner_Question Bank_vdraft.xlsx`, Question Bank sheet, 134 rows: Foundational AI 70, Using AI 32, Building AI 32). The mapped content is committed in `src/lib/mcq-bank-content.ts`, generated by `scripts/generate-mcq-bank.py`; `npm run test:mcq-bank` proves the mapping, grouping, choose-two pairs and full-only boundary. The bank Questions are answer-key Multiple choice with no Materials and no seeded Attempt history.
+The supplied nine-Question pack is covered by `test:supplied-seed` and the Question/config fixtures under `questions/`; the three Conversation Questions carry their file Materials, authored rubrics and offline Validation fixtures. The full profile's three MCQ-bank Assessments come from the supplied workbook (`AI Skill Scanner_Question Bank_vdraft.xlsx`, Question Bank sheet, 134 rows: Foundational AI 70, Using AI 32, Building AI 32). The mapped content is committed in `src/lib/mcq-bank-content.ts`, generated by `scripts/generate-mcq-bank.py`; `npm run test:mcq-bank` proves the mapping, grouping, choose-two pairs and full-only boundary. The bank Questions are answer-key Multiple choice with no Materials and no seeded Attempt history.
 
 Both profiles seed through the engine from committed fixtures with no provider key, network or
 token spend; the seeded replays and protocol v5 verdicts are recorded-shape and must be re-recorded
-against a live Provider before a live pilot. `test:persistence` proves the pilot profile first and
-then reseeds the full profile, including the seeded Assessment-level Attempts (#347) and the split
-between Attempt Sessions and legacy direct Session records; `test:analytics` and `test:question-log`
-do the same; the remaining DB suites pin `profile: "full"` where they need Questions outside the
-pilot bank. The G5 acceptance stack seeds the pilot profile. The canonical Assessment-level Attempt
-counts are `SEED_COUNTS.pilot.assessmentAttempts` (91) and `SEED_COUNTS.full.assessmentAttempts`
-(96); the generated `STATUS.md` seed table's "Attempts (scored / awaiting)" column lists the
-per-Question Session records (`attempts`), not Assessment-level Attempts.
+against a live Provider before a live pilot. `test:supplied-seed` proves both shipped profiles and
+their exact catalogue; feature DB suites that need the older rich demo Questions pin the frozen
+`legacy`/`legacy-pilot` test profiles, and `test:persistence`/`test:analytics` keep their legacy
+scenarios there. The G5 feature journeys seed the frozen `legacy-pilot` fixture (local globalSetup
+and the CI seed step); the final `e2e/zz-supplied-seed.spec.ts` reseeds the shipped `npm run seed`
+pilot and verifies the four supplied Assessments and Finance April Conversation in the browser.
+The canonical Assessment-level Attempt counts are `SEED_COUNTS.pilot.assessmentAttempts` (81) and
+`SEED_COUNTS.full.assessmentAttempts` (81); the generated `STATUS.md` seed table's "Attempts
+(scored / awaiting)" column lists the per-Question Session records (`attempts`), not
+Assessment-level Attempts.
 
 **What the pilot cut changed in the suites.** `test:question-bank` and `test:configuration` cover the
 constant Conversation template and the authored-revision-only seed path; `test:rubric-display`
@@ -1670,12 +1677,15 @@ change counts as a new saved answer.
 npm run test:e2e
 ```
 
-The Playwright specs run in **fixture mode** against a **pilot-seeded** stack — no provider key,
-public network or token spend, and no journey step references a Question outside the pilot bank
-(#170). Locally `npm run test:e2e` starts a fixture-mode webServer on free ports `3100`/`3101`: it
-builds the production app and serves web and worker itself, and its globalSetup rebuilds the pilot
-seed once. CI's acceptance job keeps the default URL and reuses its already-healthy compose stack
-(`reuseExistingServer` is enabled under `CI`), skipping that setup seed (`E2E_SKIP_SEED=1`).
+The Playwright specs run in **fixture mode** against a **legacy-pilot-seeded** stack — no provider
+key, public network or token spend. The feature journeys use the frozen `legacy-pilot` fixture
+catalogue; the final `e2e/zz-supplied-seed.spec.ts` reseeds the shipped `npm run seed` pilot and checks
+the supplied four Assessments in the browser. Locally `npm run test:e2e` starts a fixture-mode
+webServer on free ports `3100`/`3101`: it builds the production app and serves web and worker
+itself, and its globalSetup rebuilds the legacy-pilot fixture once. CI's acceptance job keeps the
+default URL and reuses its already-healthy compose stack (`reuseExistingServer` is enabled under
+`CI`), skipping that setup seed (`E2E_SKIP_SEED=1`); its seed step uses the same legacy-pilot
+fixture before the browser journeys.
 The employee report and walkthrough specs sign in as the seeded review Employee `REVIEW_EMPLOYEE_*`;
 the seed creates those review logins only when the `REVIEW_*` variables are configured. Locally they
 come from `.env.local`; the CI acceptance job sets them and `infra/compose.yml` passes them into the
@@ -1903,8 +1913,7 @@ to end. It is retargeted to the refreshed UI by #186 to assert:
   report** (Attempt 1, Final Score
   context, no Retake, Back to home / Return to Assessments / View Attempts), and the admin later
   opens the stored Session record's **Session report**. In fixture mode the committed judge
-  verdicts replay through the real judge path, so the Session record settles **scored** (91 for
-  the recorded transaction) with the recorded Turn-anchored evidence; no provider key, public
+  verdicts replay through the real judge path, so the Session record settles **scored** (for the recorded transaction) with the recorded Turn-anchored evidence; no provider key, public
   network or Python is used.
 - Copied interface labels carry no terminal full stop. The seeded Session-record and
   Assessment-level Attempt counts are pinned by the non-e2e suites (`test:persistence`,

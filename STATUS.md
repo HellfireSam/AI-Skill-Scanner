@@ -31,7 +31,7 @@ The G5 browser journey itself (`npm run test:e2e`) runs in the **acceptance** jo
 | `quality` | Typecheck, lint, build and fast lane | `npm ci` → `npm run typecheck` → `npm run typecheck:test` → `npm run lint` → `npm run check:docs` → `npm run build` → `npm run db:migrate` → `npm run test:boot` → `npm test` |
 | `integration` | Integration shard ${{ matrix.shard }}/4 | `npm ci` → `npm run test:integration -- --shard ${{ matrix.shard }}/4 --exclude boot --workers 2` |
 | `docker-image` | Build the pilot image | `docker compose -f infra/compose.yml config > /dev/null` → `docker build -f infra/Dockerfile -t prompting-fluency-evaluation:local .` → `docker save prompting-fluency-evaluation:local | gzip -1 > pilot-image.tar.gz` |
-| `acceptance` | G5 Playwright acceptance (fixture-mode compose stack) | `npm ci` → `npx playwright install --with-deps chromium` → `gunzip -c pilot-image.tar.gz | docker load` → `docker compose -f infra/compose.yml up -d --no-build` → `for attempt in $(seq 1 90); do …` → `docker compose -f infra/compose.yml --profile demo run --rm seed` → `npm run ship:preflight` → `npm run ship:verify` → `npm run test:e2e` → `docker compose -f infra/compose.yml down -v` |
+| `acceptance` | G5 Playwright acceptance (fixture-mode compose stack) | `npm ci` → `npx playwright install --with-deps chromium` → `gunzip -c pilot-image.tar.gz | docker load` → `docker compose -f infra/compose.yml up -d --no-build` → `for attempt in $(seq 1 90); do …` → `docker compose -f infra/compose.yml --profile demo run --rm seed npm run seed -- --profile=legacy-pilot` → `npm run ship:preflight` → `npm run ship:verify` → `npm run test:e2e` → `docker compose -f infra/compose.yml down -v` |
 | `containers` | Container stack health check | `gunzip -c pilot-image.tar.gz | docker load` → `docker compose -f infra/compose.yml up -d --no-build` → `for attempt in $(seq 1 90); do …` → `docker compose -f infra/compose.yml down -v` |
 
 Generated from `.github/workflows/ci.yml`: the jobs, their names and the commands they run are read from the workflow, not restated.
@@ -43,7 +43,7 @@ Every non-e2e suite runs under the one harness. Both lane commands default to fo
 | Lane | Default command | Suites | Membership |
 |---|---|---:|---|
 | `fast` | `npm test` | 42 | `scoring`, `questions`, `answer-key`, `answer-key-config`, `ordering`, `scoring-editor`, `rubric-display`, `split-pane`, `parity`, `config`, `question-bank`, `mcq-bank`, `harness`, `registry`, `session-limits`, `transcript`, `vocabulary`, `chat-view-model`, `material-workspace`, `reference-material-picker`, `markdown`, `submission`, `peer-comparison`, `refused-attempts`, `provider`, `extraction`, `legacy`, `acceptance-fixtures`, `assessor-context`, `ship-gate`, `ci-changes`, `employee-home`, `employee-assessments-list`, `list-controls`, `examinee-directory`, `admin-assessments-list`, `ui-foundations`, `employee-assessment-report`, `assessment-preview`, `assessment-report-body`, `session-runner`, `authoring-draft` |
-| `integration` | `npm run test:integration` | 35 | `db`, `template-db`, `persistence`, `assessments`, `assessment-delivery`, `assessment-attempts`, `attempt-clock`, `operator-console`, `question-log`, `configuration`, `engine`, `conversation`, `storage`, `policy`, `session-report`, `peer-comparison-seam`, `analytics`, `workspace`, `security`, `validation`, `queue`, `materials`, `materials-files`, `files`, `skills`, `tools`, `screening`, `cost`, `boot`, `judge`, `egress`, `conversation-assessment`, `reseed-conversation-rubrics`, `turn-finish`, `harness-teardown`<br>serial: `template-db`, `queue`, `boot`, `judge` |
+| `integration` | `npm run test:integration` | 36 | `db`, `template-db`, `persistence`, `supplied-seed`, `assessments`, `assessment-delivery`, `assessment-attempts`, `attempt-clock`, `operator-console`, `question-log`, `configuration`, `engine`, `conversation`, `storage`, `policy`, `session-report`, `peer-comparison-seam`, `analytics`, `workspace`, `security`, `validation`, `queue`, `materials`, `materials-files`, `files`, `skills`, `tools`, `screening`, `cost`, `boot`, `judge`, `egress`, `conversation-assessment`, `reseed-conversation-rubrics`, `turn-finish`, `harness-teardown`<br>serial: `template-db`, `supplied-seed`, `queue`, `boot`, `judge` |
 
 The parity oracle (`npm run test:parity`) is the one dependency-free script entry; it blocks the network and empties `PATH` before importing the scorer.
 
@@ -53,8 +53,8 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 
 | Profile | Command | Functions | Departments | Employees | Questions (Ready) | Validations | Attempts (scored / awaiting) |
 |---|---|---:|---:|---:|---:|---:|---:|
-| `pilot` | `npm run seed` | 2 | 5 | 66 | 5 (5) | 3 | 91 (91 / 0) |
-| `full` | `npm run seed:full` | 2 | 5 | 66 | 155 (154) | 16 | 288 (288 / 0) |
+| `pilot` | `npm run seed` | 2 | 5 | 66 | 9 (9) | 3 | 411 (411 / 0) |
+| `full` | `npm run seed:full` | 2 | 5 | 66 | 143 (143) | 3 | 411 (411 / 0) |
 
 ## Decisions
 

@@ -5,7 +5,7 @@
  * Validations, Assessments and their history from the committed fixture bundle
  * and the developer-owned material.
  *
- * The delivered Assessments' history is **Assessment-level Attempts** (#347): each
+ * The delivered Assessments' history is **Assessment-level Attempts**: each
  * Attempt is started through the real Attempt lifecycle, pinned to its Assessment's
  * published version and policy snapshot, runs its Questions as finished Sessions in
  * snapshot order through the Session Engine (`sessions.assessment_attempt_id`),
@@ -13,27 +13,20 @@
  * report derive from real engine rows. The engine's per-Question `attempts` rows
  * remain Session records (start → Turn → finish with the recorded Agent Under Test
  * output and judged evidence injected as the engine's agent/judge seams), so the
- * Event log, Repeat Count aggregation and scoring math all run. Fixture-backed
- * Questions no delivered Assessment carries (the legacy Northwind Conversation,
- * the IT workbook Conversations) stay direct Session records and are never
- * presented as Attempts. Validation replays each Golden Answer through the same
- * harness and judge seams as the queued Validation worker. The Conversation
- * Question is seeded twice on the time axis: eight historical pre-instrument
- * Sessions stay unscored (no backfill), then the instrument is authored as the
- * next configuration version and four later Sessions are scored through the
- * protocol v5 path from committed judge fixtures. No provider key, network, Python
- * or token spend is needed.
+ * Event log, Repeat Count aggregation and scoring math all run. Validation replays
+ * each Reference Conversation through the same harness and judge seams as the
+ * queued Validation worker, from committed judge fixtures. No provider key,
+ * network, Python or token spend is needed.
  *
  * The seed is scoped to the demo Organization: it deletes and recreates only that
  * tenant's rows, so another Organization's data is never touched.
  *
- * The seed has two explicit profiles (#168). `pilot`, the default, creates the
- * trimmed pilot bank — exactly one Question per Question Type, each Ready with its
- * Validation certificate and the Assessments' demo Attempts. `full` recreates the
- * complete seeded demo catalogue (every Question, Session history and certificate,
- * including the historical pre-instrument Conversation Sessions) so the other
- * Question packs, fixtures and the Playwright acceptance stack keep working. There
- * is no implicit profile: every caller passes one.
+ * The shipped profiles are `pilot` (the nine supplied Questions in four
+ * Assessments plus their demo Attempts and certificates) and `full` (the same plus
+ * the supplied 134-question MCQ bank as three category Assessments with no seeded
+ * Attempt history). The test-only `legacy`/`legacy-pilot` profiles replay the
+ * frozen old demo catalogue for feature suites. There is no implicit profile:
+ * every caller passes one.
  */
 
 import fs from "node:fs";
@@ -227,7 +220,7 @@ export const DEFAULT_SEED_ADMIN_EMAIL = "admin@hk.pwc.com";
 export const DEFAULT_SEED_ADMIN_PASSWORD = "admin";
 
 export interface SeedSummary {
-  /** The profile this run seeded (the pilot bank or the full demo catalogue). */
+  /** The profile this run seeded (the supplied pilot pack, full bank or a legacy fixture). */
   profile: SeedProfile;
   organization: ActiveOrganization;
   functions: number;
@@ -1012,7 +1005,10 @@ async function seedAssessmentAttemptThroughEngine(args: {
         if (correctIds.length === 0 || wrongIds.length === 0) {
           throw new Error(`The seeded Multiple Choice Question ${question.key} needs a correct and a wrong option.`);
         }
-        selected = pattern.correct ? [correctIds[0]] : [wrongIds[functionIndex % wrongIds.length]];
+        // A multi-select key selects every correct option; a wrong pattern picks
+        // only a wrong option (negative marking floors it at zero). A single-select
+        // key picks its one correct option.
+        selected = pattern.correct ? [...correctIds] : [wrongIds[functionIndex % wrongIds.length]];
       }
       const timeSpentMs = Math.round(pattern.timeSpentMs * deterministicJitter(`${employeeId}:${question.key}`));
       const session = await startSession(organizationId, startInput, baseOptions);

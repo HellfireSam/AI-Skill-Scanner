@@ -547,7 +547,7 @@ suite("assessment-attempts", async () => {
     equal(describeAssessmentDueDate(null, at(0)).status, "none", "no due date renders nothing");
 
     console.log("seeded Organization, a fresh Employee and deterministic MCQ Questions");
-    const { summary } = await database("pilot");
+    const { summary } = await database("legacy-pilot");
     const organizationId = summary.organization.id;
     const functions = await listFunctions(organizationId);
     const employees = await listEmployees(organizationId);

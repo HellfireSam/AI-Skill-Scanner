@@ -1,0 +1,44 @@
+{
+  "key": "finance-april-revenue-review",
+  "version": 1,
+  "supportedFields": [],
+  "executionBudgetMs": 45000,
+  "agent": {
+    "name": "Agent Under Test",
+    "description": "The account-brief writing agent the examinee works with."
+  },
+  "testCases": [
+    {
+      "id": "finance-april-revenue-review",
+      "label": "Finance April revenue drop concern \u2014 Reference conversation",
+      "input": "Using the attached historical revenue CSV and April closing notes, compare April 2023 revenue against March 2023.\nCalculate absolute and percentage changes for total, product and services revenue. Present the results in a table, separating facts from interpretations."
+    }
+  ],
+  "goldenScript": "golden-script.json",
+  "materials": [
+    {
+      "id": "file-mxr8lly4",
+      "title": "Historical revenue (past 2 years).csv",
+      "file": "cases/historical-revenue.csv",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "forwardable": true,
+        "inAgentContext": true
+      },
+      "asFile": true
+    },
+    {
+      "id": "file-mxr8lq7x",
+      "title": "Monthly close notes Apr 23.md",
+      "file": "cases/monthly-close-notes.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "forwardable": true,
+        "inAgentContext": true
+      },
+      "asFile": true
+    }
+  ]
+}

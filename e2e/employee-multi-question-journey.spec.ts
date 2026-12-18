@@ -8,8 +8,8 @@ import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
  * Browser coverage for the **MCQ quiz walkthrough** (#372/#373, building on the
  * multi-Question journey #369 and the deferred-scoring contract #366).
  *
- * The pilot seed carries only one deterministic Multiple-choice Question, so
- * this spec builds its own Assessment from two fresh Multiple-choice Questions
+ * The legacy-pilot fixture carries only one deterministic Multiple-choice
+ * Question, so this spec builds its own Assessment from two fresh Multiple-choice Questions
  * (created through the same admin create seam the New question form uses, each
  * with a deterministic answer key so the report completes without a live judge),
  * delivers it to a fresh named employee and walks it:

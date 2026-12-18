@@ -1,0 +1,189 @@
+{
+ "description": "Committed protocol v5 judge verdicts for the finance-april-revenue-review Reference Conversation replay, derived from its authored seed config. Recorded-shape: every configured field is elicited at full marks; re-record against a live judge before any pilot.",
+ "questionKey": "finance-april-revenue-review",
+ "response": {
+  "protocolVersion": 5,
+  "ok": true,
+  "fields": {
+   "conv_prompt_clarity": {
+    "value": true,
+    "elicited": true,
+    "turnId": 1,
+    "quote": "Using the attached historical revenue CSV and April closing notes, compare April 2023 revenue against March 2023.\nCalcul",
+    "overview": "The reference replay demonstrates the field criterion.",
+    "criteria": "The examinee's work demonstrates the field's criterion.",
+    "evidenceItems": [
+     {
+      "item": "Examinee Turn",
+      "description": "The evidence demonstrates the criterion.",
+      "quote": "Using the attached historical revenue CSV and April closing notes, compare April 2023 revenue against March 2023.\nCalcul"
+     }
+    ],
+    "noAction": true
+   },
+   "conv_context_sufficiency": {
+    "value": true,
+    "elicited": true,
+    "turnId": 1,
+    "quote": "Using the attached historical revenue CSV and April closing notes, compare April 2023 revenue against March 2023.\nCalcul",
+    "overview": "The reference replay demonstrates the field criterion.",
+    "criteria": "The examinee's work demonstrates the field's criterion.",
+    "evidenceItems": [
+     {
+      "item": "Examinee Turn",
+      "description": "The evidence demonstrates the criterion.",
+      "quote": "Using the attached historical revenue CSV and April closing notes, compare April 2023 revenue against March 2023.\nCalcul"
+     }
+    ],
+    "noAction": true
+   },
+   "conv_instruction_structure": {
+    "value": true,
+    "elicited": true,
+    "turnId": 1,
+    "quote": "Using the attached historical revenue CSV and April closing notes, compare April 2023 revenue against March 2023.\nCalcul",
+    "overview": "The reference replay demonstrates the field criterion.",
+    "criteria": "The examinee's work demonstrates the field's criterion.",
+    "evidenceItems": [
+     {
+      "item": "Examinee Turn",
+      "description": "The evidence demonstrates the criterion.",
+      "quote": "Using the attached historical revenue CSV and April closing notes, compare April 2023 revenue against March 2023.\nCalcul"
+     }
+    ],
+    "noAction": true
+   },
+   "conv_output_validation": {
+    "value": true,
+    "elicited": true,
+    "turnId": 1,
+    "quote": "Using the attached historical revenue CSV and April closing notes, compare April 2023 revenue against March 2023.\nCalcul",
+    "overview": "The reference replay demonstrates the field criterion.",
+    "criteria": "The examinee's work demonstrates the field's criterion.",
+    "evidenceItems": [
+     {
+      "item": "Examinee Turn",
+      "description": "The evidence demonstrates the criterion.",
+      "quote": "Using the attached historical revenue CSV and April closing notes, compare April 2023 revenue against March 2023.\nCalcul"
+     }
+    ],
+    "noAction": true
+   },
+   "conv_audience_defined": {
+    "value": true,
+    "elicited": true,
+    "turnId": 1,
+    "quote": "Using the attached historical revenue CSV and April closing notes, compare April 2023 revenue against March 2023.\nCalcul",
+    "overview": "The reference replay demonstrates the field criterion.",
+    "criteria": "The examinee's work demonstrates the field's criterion.",
+    "evidenceItems": [
+     {
+      "item": "Examinee Turn",
+      "description": "The evidence demonstrates the criterion.",
+      "quote": "Using the attached historical revenue CSV and April closing notes, compare April 2023 revenue against March 2023.\nCalcul"
+     }
+    ],
+    "noAction": true
+   },
+   "monthly_revenue_analysis": {
+    "value": true,
+    "elicited": true,
+    "evidence": "The reference replay submission demonstrates the criterion.",
+    "overview": "The reference replay demonstrates the field criterion.",
+    "criteria": "The examinee's work demonstrates the field's criterion.",
+    "evidenceItems": [
+     {
+      "item": "Submission",
+      "description": "The evidence demonstrates the criterion.",
+      "quote": "Submission evidence"
+     }
+    ],
+    "noAction": true
+   },
+   "historical_trend_identification": {
+    "value": true,
+    "elicited": true,
+    "evidence": "The reference replay submission demonstrates the criterion.",
+    "overview": "The reference replay demonstrates the field criterion.",
+    "criteria": "The examinee's work demonstrates the field's criterion.",
+    "evidenceItems": [
+     {
+      "item": "Submission",
+      "description": "The evidence demonstrates the criterion.",
+      "quote": "Submission evidence"
+     }
+    ],
+    "noAction": true
+   },
+   "revenue_composition_analysis": {
+    "value": true,
+    "elicited": true,
+    "evidence": "The reference replay submission demonstrates the criterion.",
+    "overview": "The reference replay demonstrates the field criterion.",
+    "criteria": "The examinee's work demonstrates the field's criterion.",
+    "evidenceItems": [
+     {
+      "item": "Submission",
+      "description": "The evidence demonstrates the criterion.",
+      "quote": "Submission evidence"
+     }
+    ],
+    "noAction": true
+   },
+   "business_recommendation": {
+    "value": true,
+    "elicited": true,
+    "evidence": "The reference replay submission demonstrates the criterion.",
+    "overview": "The reference replay demonstrates the field criterion.",
+    "criteria": "The examinee's work demonstrates the field's criterion.",
+    "evidenceItems": [
+     {
+      "item": "Submission",
+      "description": "The evidence demonstrates the criterion.",
+      "quote": "Submission evidence"
+     }
+    ],
+    "noAction": true
+   },
+   "output_format": {
+    "value": true,
+    "elicited": true,
+    "evidence": "The reference replay submission demonstrates the criterion.",
+    "overview": "The reference replay demonstrates the field criterion.",
+    "criteria": "The examinee's work demonstrates the field's criterion.",
+    "evidenceItems": [
+     {
+      "item": "Submission",
+      "description": "The evidence demonstrates the criterion.",
+      "quote": "Submission evidence"
+     }
+    ],
+    "noAction": true
+   },
+   "evidence_based_interpretation": {
+    "value": true,
+    "elicited": true,
+    "evidence": "The reference replay submission demonstrates the criterion.",
+    "overview": "The reference replay demonstrates the field criterion.",
+    "criteria": "The examinee's work demonstrates the field's criterion.",
+    "evidenceItems": [
+     {
+      "item": "Submission",
+      "description": "The evidence demonstrates the criterion.",
+      "quote": "Submission evidence"
+     }
+    ],
+    "noAction": true
+   }
+  },
+  "warnings": [],
+  "judgeTokens": {
+   "input": 12000,
+   "output": 2400,
+   "total": 14400
+  },
+  "judgeDurationMs": 15000,
+  "judgeModel": "deepseek-flash",
+  "passes": 1
+ }
+}

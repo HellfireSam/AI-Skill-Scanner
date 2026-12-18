@@ -109,7 +109,7 @@ async function body<T = Record<string, unknown>>(response: Response): Promise<T>
 }
 
 async function main(): Promise<void> {
-  const { databaseName, summary } = await database("full");
+  const { databaseName, summary } = await database("legacy");
   console.log(`Session Engine test against database "${databaseName}"\n`);
   const db = getDb();
   const organizationId = summary.organization.id;

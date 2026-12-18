@@ -47,7 +47,7 @@ function emptyComparison(): PeerComparison {
 
 async function main(): Promise<void> {
   console.log("The Organization- and Question-scoped peer seam");
-  const { databaseName, summary } = await database("pilot");
+  const { databaseName, summary } = await database("legacy-pilot");
   console.log(`Test database "${databaseName}"`);
   const organizationId = summary.organization.id;
   const conversationQuestion = await getQuestionByKey(organizationId, "operations-fix-prioritisation-evidence");

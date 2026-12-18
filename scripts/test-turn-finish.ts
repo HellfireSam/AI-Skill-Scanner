@@ -60,7 +60,7 @@ import { scoreMultipleChoice } from "./parity/legacy-scoring";
 import { suite, assert, equal, database, makeClock } from "../tests/harness/index";
 
 suite("turn-finish", async () => {
-  const { databaseName, summary } = await database("full");
+  const { databaseName, summary } = await database("legacy");
   console.log(`Turn/finish seam test against database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
 

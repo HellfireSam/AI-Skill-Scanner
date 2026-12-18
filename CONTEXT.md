@@ -82,15 +82,15 @@ An assessment item identified by an immutable Question Key and presented to an e
 _Avoid_: task, exercise, test
 
 **Pilot bank**:
-The five Questions the default `npm run seed` creates: `it-json-incident-extraction` (Multiple Choice Selection), `it-incident-response-order` (Ordering, #405), `finance-vendor-invoice-audit` (Single prompt), `operations-fix-prioritisation-evidence` (Conversation) and `meeting-notes-to-action-list` (Conversation, #396). The pilot cut takes and demos only these five; the rest of the seeded catalogue is reachable only through the explicit full profile.
+The nine supplied Questions the default `npm run seed` creates, grouped into four Assessments: **AI Foundations Check** (five Multiple choice Questions and one Ordering Question), **Reusable Prompting Practice**, **Finance April Revenue Review** and **Meeting Notes to Action Items** (one Conversation each). The old 21-item demo catalogue is retired from the shipped seed and remains only as frozen test fixtures. `npm run seed:full` adds the 134-question MCQ bank; no other Question is retained.
 _Avoid_: pilot questions, demo bank, trimmed catalogue
 
 **Seed profile**:
-The named slice of the demo catalogue a seed run creates: **pilot** (the pilot bank; `npm run seed`) or **full** (the whole seeded catalogue and its demo history; `npm run seed:full`). The profile is explicit at the seed entry point, and every test suite pins the profile it depends on.
+The named slice of the demo catalogue a seed run creates: **pilot** (the supplied nine-Question pack in four Assessments; `npm run seed`) or **full** (the same four plus the 134-question MCQ bank as three category Assessments; `npm run seed:full`). The profile is explicit at the seed entry point, and every test suite pins the profile it depends on. A frozen test-only `legacy`/`legacy-pilot` catalogue exists for existing feature fixtures; the shipped npm `seed`/`seed:full` commands never select it (the acceptance stack passes `--profile=legacy-pilot` explicitly).
 _Avoid_: seed mode, environment
 
 **Demo data**:
-The committed, synthetic, engine-produced Sessions, Assessment Attempts, Session records, Validations and seeded history a run writes into an empty database with no provider key, network or token spend. The term is internal: client-facing surfaces do not label figures as demo data and no client-facing copy mentions "demo". The pilot profile's demo is the pilot bank and its Assessment Attempts (including the Ordering essentials Assessment's correct and incorrect Ordering Attempts, #405); the full profile's demo is the whole seeded catalogue and its history. Seeded Attempts, Session records and Validations are recorded-shape fixtures and must be re-recorded against a live Provider before a live pilot.
+The committed, synthetic, engine-produced Sessions, Assessment Attempts, Session records, Validations and seeded history a run writes into an empty database with no provider key, network or token spend. The term is internal: client-facing surfaces do not label figures as demo data and no client-facing copy mentions "demo". The pilot and full profiles share the same seeded history: 66 AI Foundations Check Attempts plus five Attempts for each of the three Conversation Assessments (81 Assessment Attempts, 411 Sessions); the three bank Assessments carry no seeded Attempt history. Seeded Attempts, Session records and Validations are recorded-shape fixtures and must be re-recorded against a live Provider before a live pilot.
 _Avoid_: sample data, fixtures (the repo reserves *fixture* for the recorded provider/judge files)
 
 **Materials**:

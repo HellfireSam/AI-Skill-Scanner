@@ -25,7 +25,7 @@ import {
   listQuestionSummaries,
   listQuestions,
 } from "../src/lib/repository";
-import { PILOT_SEED_QUESTION_KEYS, SEED_QUESTIONS, seedQuestionsForProfile } from "../src/lib/seed-content";
+import { PILOT_SEED_QUESTION_KEYS, SEED_QUESTIONS, seedQuestionsForProfile } from "../src/lib/legacy-seed-content";
 import {
   describeQuestionLogFilters,
   EMPTY_QUESTION_LOG_FILTERS,
@@ -530,10 +530,10 @@ async function main(): Promise<void> {
   console.log("Question log filters (#105) and Session register display (#184)\n");
   testUrlContract();
   testRegisterDisplay();
-  const { databaseName, summary: pilot } = await database("pilot");
+  const { databaseName, summary: pilot } = await database("legacy-pilot");
   console.log(`Test database "${databaseName}"\n`);
   await testPilotBank(pilot.organization.id);
-  const summary = (await database("full")).summary;
+  const summary = (await database("legacy")).summary;
   await testDataLayer(summary.organization.id);
   await closeDb();
 }

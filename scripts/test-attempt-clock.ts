@@ -123,7 +123,7 @@ suite("attempt-clock", async () => {
     equal(attemptSecondsRemaining(at(300), at(301)), 0, "remaining seconds never go negative");
 
     console.log("reconciliation finalises live Sessions through the injected port, then auto-submits");
-    const { summary } = await database("pilot");
+    const { summary } = await database("legacy-pilot");
     const organizationId = summary.organization.id;
     const functions = await listFunctions(organizationId);
     const employees = await listEmployees(organizationId);

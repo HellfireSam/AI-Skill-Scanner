@@ -229,7 +229,7 @@ async function main(): Promise<void> {
   const { databaseName } = await resetTestDatabase();
   console.log(`Artifact storage test against database "${databaseName}"\n`);
   await runMigrations();
-  const summary = await seedDemoData({ profile: "full" });
+  const summary = await seedDemoData({ profile: "legacy" });
   const organizationId = summary.organization.id;
   const adminIdentity = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
   const adminCookie = (await createSessionCookie(adminIdentity)).header;

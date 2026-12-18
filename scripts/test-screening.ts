@@ -397,7 +397,7 @@ async function testSinglePromptGuardrails(organizationId: number): Promise<void>
 }
 
 async function main(): Promise<void> {
-  const { databaseName, summary } = await database("full");
+  const { databaseName, summary } = await database("legacy");
   console.log(`Screening test against database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
   const adminIdentity = await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD);

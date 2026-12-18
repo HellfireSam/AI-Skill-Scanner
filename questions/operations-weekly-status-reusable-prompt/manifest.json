@@ -1,0 +1,32 @@
+{
+  "key": "operations-weekly-status-reusable-prompt",
+  "version": 1,
+  "supportedFields": [],
+  "executionBudgetMs": 45000,
+  "agent": {
+    "name": "WorkAI",
+    "description": "A helpful general AI assistant."
+  },
+  "testCases": [
+    {
+      "id": "operations-weekly-status-reusable-prompt",
+      "label": "Reusable weekly status prompt \u2014 Reference conversation",
+      "input": "Make a table: workstream, status, summary."
+    }
+  ],
+  "goldenScript": "golden-script.json",
+  "materials": [
+    {
+      "id": "file-mxrdkz4c",
+      "title": "Weekly Status Table.csv",
+      "file": "cases/weekly-status-table.csv",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "forwardable": true,
+        "inAgentContext": true
+      },
+      "asFile": true
+    }
+  ]
+}

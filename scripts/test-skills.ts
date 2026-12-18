@@ -1018,7 +1018,7 @@ async function main(): Promise<void> {
     await testSampleSkillPackages();
     testStaticSurface();
 
-    const { databaseName, summary } = await database("full");
+    const { databaseName, summary } = await database("legacy");
     console.log(`\nTest database "${databaseName}"\n`);
     const organizationId = summary.organization.id;
     await testWhitelistContract(organizationId);

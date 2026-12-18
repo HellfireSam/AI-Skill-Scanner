@@ -120,7 +120,7 @@ async function recordMcAttempt(args: {
 
 async function main(): Promise<void> {
   console.log("Attempt Policy and Final Score test");
-  const { databaseName, summary } = await database("full");
+  const { databaseName, summary } = await database("legacy");
   console.log(`Test database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;

@@ -25,9 +25,9 @@ import { finishSession, startSession, submitTurn } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import { buildDashboard } from "../src/lib/analytics";
 import { getQuestionByKey, listEmployees } from "../src/lib/repository";
-import { SEED_QUESTIONS } from "../src/lib/seed-content";
+import { SEED_QUESTIONS } from "../src/lib/legacy-seed-content";
 import { suite, assert, equal, database, makeClock } from "../tests/harness/index";
-import { SEED_COUNTS, SEED_DEMO_BREAKDOWN } from "../src/lib/seed-counts";
+import { SEED_COUNTS, SEED_DEMO_BREAKDOWN } from "./legacy-seed-counts";
 
 suite("analytics", async () => {
 
@@ -58,14 +58,14 @@ function fakeRunner(reply: (turnIndex: number) => string): ConversationAgentRunn
 
 async function main(): Promise<void> {
   console.log("Pilot dashboard analytics test");
-  const { databaseName, summary: pilot } = await database("pilot");
+  const { databaseName, summary: pilot } = await database("legacy-pilot");
   console.log(`Test database "${databaseName}"\n`);
 
   console.log("The default pilot profile (#168)");
   // Five pilot Questions (#396/#405): 20 IT Multiple Choice, 20 IT Ordering,
   // 41 Business Open-Ended, the pilot Conversation's 5 and Meeting notes' 5
   // scored demo Attempts.
-  equal(pilot.profile, "pilot", "the summary reports the profile it seeded");
+  equal(pilot.profile, "legacy-pilot", "the legacy summary reports the profile it seeded");
   equal(pilot.attempts, SEED_COUNTS.pilot.attempts, `the pilot seed produces ${SEED_COUNTS.pilot.attempts} scored Attempts offline (20 + 20 + 41 + 5 + 5)`);
   const pilotDashboard = await buildDashboard(pilot.organization.id, null);
   equal(pilotDashboard.kpis.attempts, SEED_COUNTS.pilot.scoredAttempts, `the pilot dashboard analyses the ${SEED_COUNTS.pilot.scoredAttempts} scored Attempts`);
@@ -138,7 +138,7 @@ async function main(): Promise<void> {
   );
 
   console.log("The full-bank profile (#168)");
-  const summary = (await database("full")).summary;
+  const summary = (await database("legacy")).summary;
   const organizationId = summary.organization.id;
 
   const conversationQuestion = await getQuestionByKey(organizationId, "sales-northwind-client-brief");

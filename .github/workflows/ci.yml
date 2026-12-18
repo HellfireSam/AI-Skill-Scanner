@@ -314,8 +314,8 @@ jobs:
           docker compose -f infra/compose.yml logs --tail=100
           exit 1
 
-      - name: Seed the offline demo dataset
-        run: docker compose -f infra/compose.yml --profile demo run --rm seed
+      - name: Seed the offline legacy-pilot fixture dataset for the browser journeys
+        run: docker compose -f infra/compose.yml --profile demo run --rm seed npm run seed -- --profile=legacy-pilot
 
       # Ship gate (#290): the live stack must health round-trip the database, run a
       # worker that speaks at least the web payload protocol version, and carry the

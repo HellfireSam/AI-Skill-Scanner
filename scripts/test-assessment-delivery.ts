@@ -196,7 +196,7 @@ async function authorOwnedMcq(
 
 suite("assessment-delivery", async () => {
   async function main(): Promise<void> {
-    const { databaseName, summary } = await database("full");
+    const { databaseName, summary } = await database("legacy");
     console.log(`\nTest database "${databaseName}"\n`);
     const organizationId = summary.organization.id;
 

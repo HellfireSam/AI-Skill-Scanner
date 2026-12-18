@@ -74,9 +74,9 @@ import { defaultWeights } from "../src/lib/question-config";
 import { defaultPromptFields } from "../src/lib/question-config";
 import type { RubricField } from "../src/lib/types";
 import { scanLegacy } from "./guard-legacy";
-import { PILOT_SEED_QUESTION_KEYS, SEED_QUESTIONS, seedQuestionsForProfile } from "../src/lib/seed-content";
+import { PILOT_SEED_QUESTION_KEYS, SEED_QUESTIONS, seedQuestionsForProfile } from "../src/lib/legacy-seed-content";
 import { MCQ_BANK_CATEGORY_GROUPS, MCQ_BANK_QUESTIONS } from "../src/lib/mcq-bank-content";
-import { SEED_COUNTS, SEED_DEMO_BREAKDOWN } from "../src/lib/seed-counts";
+import { SEED_COUNTS, SEED_DEMO_BREAKDOWN } from "./legacy-seed-counts";
 import type { AssessmentVersionSnapshot } from "../src/lib/types";
 import { suite, assert, equal, database } from "../tests/harness/index";
 
@@ -729,7 +729,7 @@ function testFields(): RubricField[] {
 
 async function main(): Promise<void> {
   console.log("database preparation (seeded template clone + one real reseed)");
-  const { databaseName, summary: pilot } = await database("pilot");
+  const { databaseName, summary: pilot } = await database("legacy-pilot");
   console.log(`Persistence port test against database "${databaseName}"\n`);
 
   console.log("offline demo seed: the default pilot profile (#168)");
@@ -737,7 +737,7 @@ async function main(): Promise<void> {
   // each Ready, with its Validation certificate and its demo Attempts. The
   // Sessions and Attempts are the same engine-produced rows the full profile
   // creates, just scoped to the pilot Question set.
-  assert(pilot.profile === "pilot", "the summary reports the profile it seeded");
+  assert(pilot.profile === "legacy-pilot", "the legacy pilot summary reports the profile it seeded");
   assert(pilot.organization.slug === DEMO_ORGANIZATION_SLUG, "the pilot seed creates the demo Organization");
   assert(pilot.functions === 2, "the pilot seed creates the 2 Functions (Business and IT)");
   assert(pilot.departments === 5, "the pilot seed creates the 5 Departments under those Functions");
@@ -930,8 +930,8 @@ async function main(): Promise<void> {
   await assertSeededAssessmentAttempts({ organizationId: pilot.organization.id, profile: "pilot" });
 
   console.log("offline demo seed: the full-bank profile (#168)");
-  const summary = (await database("full")).summary;
-  assert(summary.profile === "full", "the full-bank summary reports its profile");
+  const summary = (await database("legacy")).summary;
+  assert(summary.profile === "legacy", "the legacy full-bank summary reports its profile");
   assert(summary.organization.slug === DEMO_ORGANIZATION_SLUG, "the seed creates the demo Organization");
   assert(summary.functions === 2, "the seed creates 2 Functions (Business and IT)");
   assert(summary.departments === 5, "the seed creates the 5 Departments under those Functions");
@@ -1199,7 +1199,7 @@ async function main(): Promise<void> {
   await assertSeededAssessmentAttempts({ organizationId: summary.organization.id, profile: "full" });
 
   console.log("repeatable, scoped seed");
-  const reseeded = await seedDemoData({ profile: "full" });
+  const reseeded = await seedDemoData({ profile: "legacy" });
   assert(reseeded.attempts === expectedAttempts, "re-running the seed does not duplicate Attempts");
   assert(
     reseeded.assessmentAttempts === SEED_COUNTS.full.assessmentAttempts,

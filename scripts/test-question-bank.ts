@@ -521,7 +521,7 @@ async function main(): Promise<void> {
     .readdirSync(repoQuestions, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(repoQuestions, entry.name, "rubric.json")))
     .map((entry) => entry.name);
-  equalBinary(authoredKeys.length, 11, "eleven authored revisions are committed (Meeting notes added by #396)");
+  equalBinary(authoredKeys.length, 13, "thirteen authored revisions are committed (Finance April and Reusable prompt added)");
   let noRetiredField = true;
   let templateDeclared = true;
   for (const authoredKey of authoredKeys) {
@@ -607,25 +607,9 @@ async function main(): Promise<void> {
   );
   const zeroSeedFields = seedFields.filter((field) => field.kind === "zero_at_target");
   equalBinary(
-    JSON.stringify(zeroSeedFields.map((field) => field.key).sort()),
-    JSON.stringify(
-      [
-        "evidence_gaps",
-        "false_positives",
-        "false_positives",
-        "format_violations",
-        "incorrect_classifications",
-        "malformed_lines",
-        "no_invented_data",
-        "unsupported_claims",
-        "unsupported_claims",
-      ].sort(),
-    ),
-    "the nine legacy seed defect-count fields are exactly the former target-0 fields",
-  );
-  assert(
-    zeroSeedFields.every((field) => field.target === 4),
-    "every legacy seed defect-count field is Zero at target at target 4",
+    zeroSeedFields.length,
+    0,
+    "the supplied seed Questions define their fields in authored revisions, not inline Zero-at-target fields",
   );
 
   console.log("\nGoal token usage in the seed harness (ADR-0044)");

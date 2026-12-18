@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "turns": [
+    {
+      "input": "Using the attached historical revenue CSV and April closing notes, compare April 2023 revenue against March 2023.\nCalculate absolute and percentage changes for total, product and services revenue. Present the results in a table, separating facts from interpretations.",
+      "attachments": [
+        {
+          "source": "material",
+          "materialItemId": "file-mxr8lly4"
+        },
+        {
+          "source": "material",
+          "materialItemId": "file-mxr8lq7x"
+        }
+      ]
+    },
+    {
+      "input": "Compare April 2023 with April 2022 and review historical monthly trends.\nAssess whether April's decline suggests seasonality or business deterioration. Support your findings with figures and highlight any assumptions."
+    },
+    {
+      "input": "Validate the seanality pattern. \nCheck whether other months show similar recurring patterns across years. Reassess your conclusion using the data and explain whether the evidence is sufficient to conclude seasonality."
+    },
+    {
+      "input": "Draft a professional email to Sarah Mitchell, Finance Director, for the board report (around 120 words).\nSummarise the validated findings, key revenue drivers and historical trends. Recommend whether to revise the annual plan and outline appropriate next steps.\n "
+    }
+  ],
+  "expectations": {
+    "completeWithinLimits": true,
+    "requiredToolCalls": [],
+    "requiredArtifacts": [],
+    "noGuardrailBlock": true
+  }
+}

@@ -721,7 +721,7 @@ suite("ordering", async () => {
 
   console.log("the seeded Ordering Question keeps the key out of its statement (#402/#405)");
   {
-    const seeded = SEED_QUESTIONS.find((question) => question.key === "it-incident-response-order");
+    const seeded = SEED_QUESTIONS.find((question) => question.key === "fact-based-article-workflow");
     assert(seeded !== undefined, "the pilot catalogue seeds the Ordering Question");
     equal(seeded!.type, "ordering", "the seeded Question is Ordering");
     equal(seeded!.desiredAnswer, "", "the seeded Expected output is empty so it cannot leak the key");

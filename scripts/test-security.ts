@@ -279,7 +279,7 @@ async function createExaminee(
 async function main(): Promise<void> {
   console.log("G4 security and isolation test (ticket #25)");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
-  const { databaseName, summary } = await database("full");
+  const { databaseName, summary } = await database("legacy");
   console.log(`Test database "${databaseName}"\n`);
 
   // Keep the default window generous for the bulk of the suite; the rate-limit

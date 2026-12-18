@@ -34,7 +34,7 @@
  * Run with: npm run test:workspace
  */
 import { closeDb } from "../src/lib/db/client";
-import { SEED_QUESTIONS } from "../src/lib/seed-content";
+import { SEED_QUESTIONS } from "../src/lib/legacy-seed-content";
 import { closeQueueClient } from "../src/lib/queue/client";
 import {
   finishSession,
@@ -134,7 +134,7 @@ async function requireDirectAccess(
 
 async function main(): Promise<void> {
   console.log("Employee View test (ticket #24)");
-  const { databaseName, summary } = await database("full");
+  const { databaseName, summary } = await database("legacy");
   console.log(`Test database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;

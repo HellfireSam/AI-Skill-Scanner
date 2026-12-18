@@ -37,9 +37,10 @@ import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import { buildDeveloperMaterial } from "../src/lib/question-configuration";
 import { createFixtureProvider, loadFixtureBundle, recordProvider } from "../src/lib/provider";
 import type { FixtureBundle, Provider, ProviderEvent, RecordedExchange } from "../src/lib/provider";
-import { SEED_FUNCTIONS, seedQuestionsForProfile } from "../src/lib/seed-content";
+import { SEED_FUNCTIONS } from "../src/lib/seed-content";
+import { seedQuestionsForProfile } from "../src/lib/legacy-seed-content";
 import { DEFAULT_WEIGHTS } from "../src/lib/types";
-import type { DeveloperMaterial, QuestionRecord } from "../src/lib/types";
+import type { DeveloperMaterial, QuestionAssetRecord, QuestionRecord } from "../src/lib/types";
 import {
   ADMIN_PREVIEW_TURNS,
   CONVERSATION_KEY,
@@ -109,9 +110,38 @@ function acceptanceScenario(): { question: QuestionRecord; material: DeveloperMa
     throw new Error(`The acceptance Question ${CONVERSATION_KEY} is not in the pilot seed profile.`);
   }
   const developerMaterial = acceptanceDeveloperMaterial();
+  // File Materials are uploaded as Question Assets before configuration. The
+  // offline scenario only needs their extracted text for the Agent's
+  // `{{materials}}` value, so stand in deterministic ids and decode the
+  // committed text files the same way the extraction adapter does.
+  const fileMaterials = (developerMaterial.manifest.materials ?? []).filter((item) => item.bytes !== undefined);
+  const materialAssetIds = new Map<string, number>();
+  const assets: QuestionAssetRecord[] = [];
+  for (const [index, item] of fileMaterials.entries()) {
+    const id = index + 1;
+    materialAssetIds.set(item.id, id);
+    const bytes = item.bytes ?? new Uint8Array();
+    assets.push({
+      id,
+      organizationId: 0,
+      questionId: 0,
+      storageKey: `acceptance/${item.id}`,
+      filename: path.basename(item.file),
+      mimeType: item.mimeType ?? "text/plain",
+      sizeBytes: bytes.byteLength,
+      contentHash: `acceptance-${item.id}`,
+      scanStatus: "clean",
+      extractedText: new TextDecoder().decode(bytes),
+      extraction: null,
+      createdByUserId: null,
+      createdByName: null,
+      createdAt: "",
+    });
+  }
   const configuration = configurationFromDeveloperMaterial(
     { type: "conversation", materials: "" },
     developerMaterial,
+    { materialAssetIds },
   );
   // Only the Agent Under Test inputs matter for the provider request: the
   // Validation judging is the seed's recorded replay, not part of this bundle.
@@ -122,6 +152,8 @@ function acceptanceScenario(): { question: QuestionRecord; material: DeveloperMa
     configuration,
     version: 1,
     customJudge: null,
+    assets,
+    assetHashes: Object.fromEntries(assets.map((asset) => [asset.id, asset.contentHash])),
   });
   const fn = SEED_FUNCTIONS.find((entry) => entry.slug === seed.functionSlug);
   const question: QuestionRecord = {
@@ -136,7 +168,7 @@ function acceptanceScenario(): { question: QuestionRecord; material: DeveloperMa
     // The pinned Material Items the Session carries; the runner reads their
     // combined Agent-context text through the material's live case.
     materials: configuration.materials,
-    materialAssets: [],
+    materialAssets: assets,
     desiredAnswer: seed.desiredAnswer,
     timeLimitSeconds: seed.timeLimitSeconds,
     nRuns: seed.nRuns ?? 1,
@@ -296,6 +328,19 @@ export async function recordAcceptanceFixtures(
     if (seen.has(exchange.key)) continue;
     seen.add(exchange.key);
     exchanges.push(exchange);
+  }
+  // Preserve the hand-written synthetic replay the mixed-quiz journey relies on
+  // (it is not derived from the Reference Conversation); re-recording the
+  // Conversation flows must not drop it.
+  if (fs.existsSync(targetPath)) {
+    const existing = JSON.parse(fs.readFileSync(targetPath, "utf8")) as FixtureBundle;
+    for (const exchange of existing.exchanges ?? []) {
+      const note = (exchange.request as { note?: unknown } | undefined)?.note;
+      if (typeof note === "string" && note.includes("mixed Assessment") && !seen.has(exchange.key)) {
+        seen.add(exchange.key);
+        exchanges.push(exchange);
+      }
+    }
   }
   const bundle: FixtureBundle = { version: 1, exchanges };
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });

@@ -112,7 +112,7 @@ async function testClone(): Promise<void> {
   const first = await cloneTemplateIntoWorkingDatabase("pilot");
   const summary = first.template.summary as { profile?: SeedProfile; questions?: number };
   equal(summary.profile, "pilot", "the cached summary reports the pilot profile");
-  equal(summary.questions, 5, "the pilot template carries the five pilot Questions (#396/#405)");
+  equal(summary.questions, 9, "the pilot template carries the nine supplied Questions");
 
   const startedAt = Date.now();
   const second = await cloneTemplateIntoWorkingDatabase("pilot");

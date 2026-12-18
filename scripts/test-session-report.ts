@@ -209,7 +209,7 @@ function renderedText(element: ReactElement): string {
 
 async function main(): Promise<void> {
   console.log("Session report read model test");
-  const { databaseName, summary } = await database("full");
+  const { databaseName, summary } = await database("legacy");
   console.log(`Test database "${databaseName}"\n`);
   process.env.ARTIFACT_URL_SECRET = "evidence-suite-artifact-secret";
   const organizationId = summary.organization.id;

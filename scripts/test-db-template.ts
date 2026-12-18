@@ -42,7 +42,8 @@ import { databaseNameFromUrl } from "../src/lib/db/config";
 import { closeDb } from "../src/lib/db/client";
 import { loadEnv } from "../src/lib/env";
 
-export type SeedProfile = "pilot" | "full";
+import type { SeedProfile } from "../src/lib/seed-content";
+export type { SeedProfile };
 
 export interface TestDatabaseTarget {
   /** The URL of the working `_test` database the suite should use. */

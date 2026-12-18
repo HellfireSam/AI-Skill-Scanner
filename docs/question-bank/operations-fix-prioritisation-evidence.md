@@ -149,6 +149,6 @@ The current instrument for this Question is generated in [instrument-catalogue.m
 2. **Seed entry** in `src/lib/seed-content.ts`: Operations, Conversation, title "Prioritisation of engineering fixes supported by evidence", 900-second limit, `fields: []`, branching on, and the two guardrails at 0.7.
 3. **Seed plumbing:** `SeedQuestion` gained an optional `guardrails` field, and `seedDemoData` applies it to the migrated configuration so the stored `screening_policy` follows the authored policy while staying outside the hashes.
 4. **Fixtures:** the recorded replay in `data/fixtures/conversation-replays.json`, the Validation verdicts in `data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-reference-replay.json` and the scored demo-Attempt verdicts in `data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-scored-attempts.json`.
-5. **Docs:** demo counts move to 155 Questions / 16 Validation certificates after #396 adds the Meeting notes pilot Conversation, #405 adds the Ordering pilot item and #429 adds the supplied 134-row MCQ bank (pilot: 5 Questions / 3 Validations); the existing six-material item stays as the deeper assessment version.
+5. **Docs:** its demo counts were superseded when the supplied seed pack replaced the old demo catalogue (now 9 Questions / 3 Validations in pilot and 143 Questions / 3 Validations in full). This Question remains as a frozen fixture for the legacy test profiles and parity oracle, not in the shipped seed.
 
 No new capability or scoring dimension is required.

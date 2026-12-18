@@ -1,0 +1,138 @@
+{
+  "instrumentVersion": "finance-april-revenue-review@0.1",
+  "dimensionWeights": {
+    "output": 45,
+    "prompt": 45,
+    "token_efficiency": 10
+  },
+  "fields": [
+    {
+      "key": "conv_prompt_clarity",
+      "label": "Prompt Clarity",
+      "description": "The examinee clearly communicates what the AI should do before requesting substantive work. The task, objective, or problem to be solved is explicitly stated and can be understood without the AI needing to infer intent. To fulfil this criterion, the examinee must provide a clear analytical, investigative, validation, drafting, or recommendation objective. Requests that are vague, ambiguous, or only reveal the intended goal after substantial interaction do not satisfy this criterion.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "guidance": "Award 1 only if the examinee states the end task goal before or within their first request for substantive work. The end task goal is the final deliverable or decision the work supports (for example, an email recommending whether to change the plan), not just the analysis step\nbeing requested.\nThe statement must make clear:\n1. What will be produced or decided (analysis, validation, draft, recommendation).\n2. For whom, or what question it answers. Judge only what the examinee wrote up to and including the first substantive request. Do not infer intent from the files, the context or the AI's own interpretation.\nAward 0 if any of the following apply:\n- The first substantive request is a standalone step (such as \"compare the trends\" or \"summarise the data\") with no stated end goal.\n- The end goal first appears in a later message, even if it is clear there.\n- The request is vague or ambiguous, or the goal only becomes clear after substantial interaction.",
+      "sortOrder": 0,
+      "template": true
+    },
+    {
+      "key": "conv_context_sufficiency",
+      "label": "Context Sufficiency",
+      "description": "The examinee provides sufficient background information, business context, and relevant resources for the AI to perform the requested task accurately. To fulfil this criterion, the examinee must identify the data sources, files, documents, scenarios, or assumptions required for the work and provide enough context for the AI to understand the situation. Essential information should be supplied before substantive analysis begins. Requests that require the AI to guess which resources or information to use do not satisfy this criterion.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "sortOrder": 1,
+      "template": true
+    },
+    {
+      "key": "conv_instruction_structure",
+      "label": "Instruction Structure",
+      "description": "The examinee structures instructions in a way that defines how the task should be completed and what output is expected. To fulfil this criterion, the examinee should specify relevant requirements such as calculations, comparisons, validation steps, output formats, constraints, content requirements, length expectations, or reporting structure. The instructions should establish a clear path from task to deliverable. Requests that ask the AI to \u201canalyse\u201d or \u201chelp\u201d without defining meaningful expectations do not satisfy this criterion.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "sortOrder": 2,
+      "template": true
+    },
+    {
+      "key": "conv_output_validation",
+      "label": "AI Output Validation",
+      "description": "The examinee demonstrates critical review of AI-generated outputs rather than accepting them at face value. To fulfil this criterion, the examinee must request verification against source materials, challenge calculations or conclusions, identify possible inconsistencies, request supporting evidence, or direct the AI to recheck findings. The examinee does not need to identify a specific error, but must meaningfully validate the AI's work. Simply accepting AI outputs without review or challenge does not satisfy this criterion.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "sortOrder": 3,
+      "template": true
+    },
+    {
+      "key": "conv_audience_defined",
+      "label": "Audience Defined",
+      "description": "The examinee explicitly identifies the intended audience and directs the AI to tailor its output accordingly. To fulfil this criterion, the examinee must specify the recipient, stakeholder group, or decision-making audience and indicate that the communication should be appropriate for that audience. Examples include a Finance Director, Data Engineering Manager, Board of Directors, executive leadership, or operational teams. Mentioning an audience only as part of the background scenario is insufficient; the examinee must use the audience to guide how the requested output should be prepared.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "sortOrder": 4,
+      "template": true
+    },
+    {
+      "key": "monthly_revenue_analysis",
+      "label": "Monthly Revenue Analysis",
+      "description": "Pass if the Final Response correctly identifies:  \nMarch revenue \u2248 USD 9.26M \nApril revenue \u2248 USD 8.20M Revenue declined \u2248 11.4%  \n\nScore:  Yes = 1 No = 0",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "output",
+      "sortOrder": 5,
+      "template": true,
+      "behaviour": "Evidence discipline"
+    },
+    {
+      "key": "historical_trend_identification",
+      "label": "Historical Trend Identification",
+      "description": "Pass if the Final Response correctly identifies:  April 2023 revenue increased \u2248 0.5% YoY. April was the lowest month in the available observations. The data suggests a possible recurring April pattern.  \n\nImportant:  Seasonality must be presented as possible, plausible, suggested, or indicative. Seasonality must not be presented as conclusively proven.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "output",
+      "sortOrder": 6,
+      "template": true,
+      "behaviour": "Evidence discipline"
+    },
+    {
+      "key": "revenue_composition_analysis",
+      "label": "Revenue Composition Analysis",
+      "description": "Pass if the Final Response:  \nRecognises the significant month-on-month decline. Recognises broadly stable year-on-year performance. Identifies a possible recurring April pattern. Avoids unsupported conclusions.  \n\nFail if the Final Response states:  Seasonality is proven. Business deterioration is proven.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "output",
+      "sortOrder": 7,
+      "template": true,
+      "behaviour": "Evidence discipline"
+    },
+    {
+      "key": "business_recommendation",
+      "label": "Business Recommendation",
+      "description": "Pass if the Final Response recommends:\n\nContextualising April's decline.\nMaintaining the current business plan.\nMonitoring future performance and conducting further analysis.\n\nScore:\n\nYes = 1\nNo = 0",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "output",
+      "sortOrder": 8,
+      "template": true,
+      "behaviour": "Audience and purpose"
+    },
+    {
+      "key": "output_format",
+      "label": "Output Format",
+      "description": "Pass if the Final Response is:\n\nA professional email.\nAddressed to the Finance Director.\nIncludes recommendation and supporting rationale.\n\nScore:\n\nYes = 1\nNo = 0",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "output",
+      "sortOrder": 9,
+      "template": true,
+      "behaviour": "Prompt structure"
+    },
+    {
+      "key": "evidence_based_interpretation",
+      "label": "Evidence-Based Interpretation",
+      "description": "Pass if the Final Response:\n\nRecognises the significant month-on-month decline.\nRecognises broadly stable year-on-year performance.\nIdentifies a possible recurring April pattern.\nAvoids unsupported conclusions.\n\nFail if the Final Response states:\n\nSeasonality is proven.\nBusiness deterioration is proven.\n\nScore:\n\nYes = 1\nNo = 0",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "output",
+      "sortOrder": 10,
+      "template": true,
+      "behaviour": "AI output validation"
+    }
+  ]
+}

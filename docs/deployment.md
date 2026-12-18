@@ -46,8 +46,8 @@ This starts Postgres, applies migrations through the `migrate` service, then sta
 docker compose -f infra/compose.yml ps               # health status
 curl http://127.0.0.1:3100/api/health                # web readiness
 curl http://127.0.0.1:3101/health                    # worker readiness
-npm run seed                                         # pilot demo data (host, once)
-npm run seed:full                                    # full 155-Question demo catalogue instead
+npm run seed                                         # supplied seed pack (host, once)
+npm run seed:full                                    # the same plus the 134-question MCQ bank instead
 docker compose -f infra/compose.yml logs -f worker   # structured JSON logs
 ```
 
@@ -59,13 +59,14 @@ adapter in **fixture mode**, replaying committed exchanges from `data/provider-f
 ```bash
 PFE_PROVIDER_MODE=fixture AUTH_SECRET=<secret> \
   docker compose -f infra/compose.yml up -d --build
-docker compose -f infra/compose.yml --profile demo run --rm seed   # offline demo dataset (pilot profile)
+docker compose -f infra/compose.yml --profile demo run --rm seed npm run seed -- --profile=legacy-pilot   # legacy fixture stack
 npm run test:e2e:install                                         # once: Chromium
-npm run test:e2e                                                 # the G5 journey
+npm run test:e2e                                                 # the feature journeys, then the supplied-seed spec
 ```
 
 For a host-only acceptance run, bring up Postgres and let Playwright start the fixture-mode web and
-worker processes itself (the local webServer, #362); it rebuilds the pilot seed on each run:
+worker processes itself (the local webServer, #362); it rebuilds the `legacy-pilot` fixture on each run,
+and the final `zz-supplied-seed.spec.ts` reseeds the supplied `npm run seed` pilot:
 
 ```bash
 docker compose -f infra/compose.yml up -d postgres

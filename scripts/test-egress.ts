@@ -1626,7 +1626,7 @@ async function databaseTests(): Promise<void> {
   let demoOrganizationId = 0;
   try {
     await withEnvAsync(env, async () => {
-      const { databaseName, summary } = await database("full");
+      const { databaseName, summary } = await database("legacy");
       console.log(`Test database "${databaseName}"`);
       const organizationId = summary.organization.id;
       demoOrganizationId = organizationId;

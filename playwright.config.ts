@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * G5 — the pilot acceptance run (#170; local fixture webServer #362).
+ * G5 — the acceptance run (#170; local fixture webServer #362).
  *
  * Drives the real Next.js app in fixture mode (`PFE_PROVIDER_MODE=fixture` +
  * committed `data/provider-fixtures/`) so the run needs no provider key, public
@@ -9,9 +9,10 @@ import { defineConfig, devices } from "@playwright/test";
  *
  * Locally, `npm run test:e2e` builds the production app, starts the web and
  * worker processes itself in fixture mode against the local Postgres database,
- * and rebuilds the pilot seed: the local Postgres must be up (and `.env.local`
- * configured) first, and ports 3100/3101 must be free; use `E2E_BASE_URL` to
- * target an already-running stack instead.
+ * and rebuilds the test-only `legacy-pilot` fixture catalogue (the final
+ * `zz-supplied-seed.spec.ts` reseeds the shipped `npm run seed` pilot): the local
+ * Postgres must be up (and `.env.local` configured) first, and ports 3100/3101
+ * must be free; use `E2E_BASE_URL` to target an already-running stack instead.
  *
  *   docker compose -f infra/compose.yml up -d postgres
  *   npm run db:migrate && npm run seed

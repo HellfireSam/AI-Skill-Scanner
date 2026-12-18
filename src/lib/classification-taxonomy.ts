@@ -158,6 +158,18 @@ export const CLASSIFICATION_TAXONOMY = {
     conv_output_validation: "AI output validation",
     conv_audience_defined: "Audience and purpose",
 
+    // Supplied seed-pack Conversation Deliverable fields.
+    monthly_revenue_analysis: "Evidence discipline",
+    historical_trend_identification: "Evidence discipline",
+    revenue_composition_analysis: "Evidence discipline",
+    business_recommendation: "Audience and purpose",
+    output_format: "Prompt structure",
+    evidence_based_interpretation: "AI output validation",
+    del_statuses_correct: "Evidence discipline",
+    del_guardrails: "Handling ambiguity",
+    del_needs_your_check: "Evidence discipline",
+    del_report_quality: "Audience and purpose",
+
     // Single prompt Prompt elements (the default set and the authored cases).
     prompt_context: "Prompt structure",
     prompt_task: "Prompt structure",

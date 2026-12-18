@@ -2103,7 +2103,7 @@ let partBContext: PartBContext | null = null;
 
 async function setupPartB(): Promise<PartBContext> {
   if (partBContext === null) {
-    const { databaseName, summary } = await database("full");
+    const { databaseName, summary } = await database("legacy");
     console.log(`Assessment test against database "${databaseName}"`);
     const organizationId = summary.organization.id;
     const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");

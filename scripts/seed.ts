@@ -5,10 +5,11 @@
  * never a live model call. Migrations are applied first, so a fresh database only
  * needs this one command after the Postgres stack is up.
  *
- * The seed profile is explicit (#168):
- *   npm run seed            # the pilot bank: one Question per Question Type
- *   npm run seed:full       # the full demo catalogue
+ * The seed profile is explicit:
+ *   npm run seed            # the supplied nine-Question pack in four Assessments
+ *   npm run seed:full       # the same plus the 134-question MCQ bank
  *   tsx scripts/seed.ts --profile=full   # the same, spelled out
+ *   tsx scripts/seed.ts --profile=legacy-pilot   # test-only frozen fixture stack
  */
 
 import { closeDb } from "../src/lib/db/client";
@@ -30,8 +31,11 @@ function parseSeedProfile(argv: string[]): SeedProfile {
   if (fullFlag) return "full";
   if (profileFlag) {
     const value = profileFlag.slice("--profile=".length);
-    if (value === "pilot" || value === "full") return value;
-    throw new Error(`Unknown seed profile "${value}". Use --profile=pilot or --profile=full.`);
+    // `legacy`/`legacy-pilot` are test-only frozen fixture profiles; the e2e
+    // acceptance stack uses `legacy-pilot` while feature suites still need the
+    // old rich demo Questions. The shipped demo profiles are `pilot` and `full`.
+    if (value === "pilot" || value === "full" || value === "legacy" || value === "legacy-pilot") return value;
+    throw new Error(`Unknown seed profile "${value}". Use --profile=pilot, --profile=full or a test-only legacy profile.`);
   }
   return DEFAULT_SEED_PROFILE;
 }

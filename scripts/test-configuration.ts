@@ -4270,7 +4270,7 @@ let shared: { organizationId: number; admin: AuthIdentity } | null = null;
 
 async function setup(): Promise<{ organizationId: number; admin: AuthIdentity }> {
   if (shared === null) {
-    const { databaseName, summary } = await database("full");
+    const { databaseName, summary } = await database("legacy");
     console.log(`Test database "${databaseName}"\n`);
     const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
     shared = { organizationId: summary.organization.id, admin };
