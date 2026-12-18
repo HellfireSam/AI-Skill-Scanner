@@ -600,8 +600,8 @@ async function testConfigurationFileContract(organizationId: number, admin: Auth
   );
   equal(
     mapped.agent.reasoningEffort,
-    storedConfiguration.harness.model.reasoningEffort ?? "",
-    "the stored reasoning effort round-trips through import",
+    storedConfiguration.harness.model.reasoningEffort ?? "low",
+    "the stored reasoning effort round-trips through import, defaulting a missing value to low (#364)",
   );
   equal(mapped.agent.systemPrompt, storedConfiguration.harness.systemPrompt ?? "", "the imported system prompt reaches the editor");
   equal(mapped.agent.agentName, storedConfiguration.agent.name, "the imported agent name reaches the editor");
@@ -3919,6 +3919,114 @@ async function testTokenGoals(organizationId: number, admin: AuthIdentity): Prom
   );
 }
 
+/**
+ * Authored completion allowances and reasoning effort (tickets #363/#364): a
+ * pre-change document keeps absence on a no-op save; authored values are
+ * instrument inputs that version, drop Ready, round-trip and refuse invalid
+ * values; an unsupported reasoning effort is refused.
+ */
+async function testAuthoredCompletionAllowancesAndReasoningEffort(
+  organizationId: number,
+  admin: AuthIdentity,
+): Promise<void> {
+  const actor = { userId: admin.userId, name: admin.name };
+  const question = await reload(organizationId, "operations-forecast-handover-audit");
+  equal(
+    question.configuration?.harness.limits.completionAllowanceTokens,
+    undefined,
+    "the seeded Question authors no completion allowance of its own",
+  );
+  equal(
+    question.configuration?.harness.limits.retryCompletionAllowanceTokens,
+    undefined,
+    "the seeded Question authors no retry allowance of its own",
+  );
+
+  const unchanged = await saveQuestionConfiguration(organizationId, question.key, actor, {
+    shell: shellOf(question),
+    configuration: configurationOf(question),
+  });
+  assert(
+    unchanged.configurationVersion === question.configurationVersion && unchanged.configHash === question.configHash,
+    "a no-op save of a configuration that does not author the allowances appends no version",
+  );
+  equal(
+    unchanged.configuration?.harness.limits.completionAllowanceTokens,
+    undefined,
+    "the no-op save does not invent a completion allowance",
+  );
+
+  const authored = configurationOf(await reload(organizationId, question.key));
+  authored.harness.limits.completionAllowanceTokens = 6_000;
+  authored.harness.limits.retryCompletionAllowanceTokens = 12_000;
+  authored.harness.model.reasoningEffort = "high";
+  const saved = await saveQuestionConfiguration(organizationId, question.key, actor, {
+    shell: shellOf(await reload(organizationId, question.key)),
+    configuration: authored,
+  });
+  assert(
+    saved.configurationVersion === (question.configurationVersion ?? 0) + 1,
+    "authoring the completion allowances and reasoning effort appends a configuration version",
+  );
+  assert(saved.configHash !== question.configHash, "the authored allowances and reasoning effort enter the configuration hash");
+  assert(saved.material?.harnessHash !== question.material?.harnessHash, "they enter the harness hash, so Ready drops");
+  equal(saved.configuration?.harness.limits.completionAllowanceTokens, 6_000, "the completion allowance round-trips");
+  equal(saved.configuration?.harness.limits.retryCompletionAllowanceTokens, 12_000, "the retry allowance round-trips");
+  equal(saved.configuration?.harness.model.reasoningEffort, "high", "the reasoning effort round-trips");
+
+  const settled = await reload(organizationId, question.key);
+  const repeat = await saveQuestionConfiguration(organizationId, question.key, actor, {
+    shell: shellOf(settled),
+    configuration: configurationOf(settled),
+  });
+  assert(
+    repeat.configurationVersion === settled.configurationVersion && repeat.configHash === settled.configHash,
+    "saving the same authored allowances and reasoning effort again appends no version",
+  );
+
+  const invalidAllowance = configurationOf(await reload(organizationId, question.key));
+  invalidAllowance.harness.limits.completionAllowanceTokens = 0;
+  const allowanceError = await saveQuestionConfiguration(organizationId, question.key, actor, {
+    shell: shellOf(await reload(organizationId, question.key)),
+    configuration: invalidAllowance,
+  }).then(
+    () => null,
+    (caught: unknown) => caught,
+  );
+  assert(
+    allowanceError instanceof ConfigurationSaveError && allowanceError.code === "INVALID_CONFIGURATION",
+    "a zero completion allowance is refused on save",
+  );
+  assert(
+    allowanceError instanceof ConfigurationSaveError &&
+      allowanceError.message.includes("completionAllowanceTokens"),
+    "the refusal names the invalid allowance field",
+  );
+
+  const invalidEffort = configurationOf(await reload(organizationId, question.key));
+  (invalidEffort.harness.model as { reasoningEffort?: string }).reasoningEffort = "extreme";
+  const effortError = await saveQuestionConfiguration(organizationId, question.key, actor, {
+    shell: shellOf(await reload(organizationId, question.key)),
+    configuration: invalidEffort,
+  }).then(
+    () => null,
+    (caught: unknown) => caught,
+  );
+  assert(
+    effortError instanceof ConfigurationSaveError && effortError.code === "INVALID_CONFIGURATION",
+    "an unsupported reasoning effort is refused on save",
+  );
+  assert(
+    effortError instanceof ConfigurationSaveError && effortError.message.includes("none, low, medium, high"),
+    "the reasoning-effort refusal lists the supported values",
+  );
+  const afterRefusals = await reload(organizationId, question.key);
+  assert(
+    afterRefusals.configurationVersion === settled.configurationVersion,
+    "a refused save appends no configuration version",
+  );
+}
+
 async function testExplicitGoalAtLimit(organizationId: number, admin: AuthIdentity): Promise<void> {
   const actor = { userId: admin.userId, name: admin.name };
   const question = await reload(organizationId, "operations-forecast-handover-audit");
@@ -4342,6 +4450,12 @@ testCase(
 testCase(
   "the Goal token usage is an authored instrument input (ADR-0044)",
   withShared(({ organizationId, admin }) => testTokenGoals(organizationId, admin)),
+);
+testCase(
+  "completion allowances and reasoning effort are authored instrument inputs (#363, #364)",
+  withShared(({ organizationId, admin }) =>
+    testAuthoredCompletionAllowancesAndReasoningEffort(organizationId, admin),
+  ),
 );
 testCase(
   "an explicit goal equal to the Session token limit is still an instrument input (#144)",

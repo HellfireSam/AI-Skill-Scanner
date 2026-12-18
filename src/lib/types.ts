@@ -630,16 +630,33 @@ export interface ConversationGoldenScript {
   expectations: ConversationGoldenExpectations;
 }
 
+/**
+ * The reasoning efforts an Admin may author for the Harness Profile (ticket #364).
+ * A stored value outside this list is refused, so the Agent configuration cannot
+ * smuggle an unsupported provider effort through the form or an imported file.
+ */
+export const REASONING_EFFORTS = ["none", "low", "medium", "high"] as const;
+export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
+
+/** The reasoning effort a new Question starts at, and the documented default. */
+export const DEFAULT_REASONING_EFFORT: ReasoningEffort = "low";
+
+/** True when a candidate is one of the four supported reasoning efforts. */
+export function isReasoningEffort(value: unknown): value is ReasoningEffort {
+  return typeof value === "string" && (REASONING_EFFORTS as readonly string[]).includes(value);
+}
+
 /** The Harness Profile: how the Agent Under Test is configured and limited. */
 export interface HarnessModel {
   id: string;
   temperature: number;
   topP?: number;
   /**
-   * The provider completion cap is an internal detail derived from the Session
-   * token limit (ADR-0043); it is never authored on the Harness model.
+   * The authored provider reasoning effort. Higher effort spends more of the
+   * per-call completion allowance on hidden reasoning. Absent on a legacy
+   * document; a new Question starts at `low`.
    */
-  reasoningEffort?: string;
+  reasoningEffort?: ReasoningEffort;
 }
 
 export interface HarnessLimits {
@@ -663,6 +680,21 @@ export interface HarnessLimits {
    * default").
    */
   goalSessionTokens?: number;
+  /**
+   * The authored **completion allowance** (ticket #363, amending ADR-0043): the
+   * most tokens one Agent model call may ask for, hidden reasoning included. The
+   * harness clamps each call to the Session tokens remaining. Absent on a
+   * pre-change document; resolves to the recommended 4,000 through
+   * `resolveCompletionAllowances`, so absence changes no fingerprint or version.
+   */
+  completionAllowanceTokens?: number;
+  /**
+   * The authored **retry completion allowance** (ticket #363): the larger
+   * allowance one bounded retry may ask for after a reasoning-only empty reply.
+   * It must be greater than the completion allowance for the retry to take
+   * effect. Absent resolves to the recommended 8,000.
+   */
+  retryCompletionAllowanceTokens?: number;
   maxFileBytes: number;
   maxSteps: number;
   /** Conversation only: maximum characters the Agent Under Test may return in one Turn. */
@@ -687,6 +719,8 @@ export const DEFAULT_HARNESS_TEMPERATURE = 0.3;
 /** Defaults used when a Harness Profile omits an optional limit. */
 export const HARNESS_LIMIT_DEFAULTS = {
   maxSessionTokens: 100000,
+  completionAllowanceTokens: 4000,
+  retryCompletionAllowanceTokens: 8000,
   maxFileBytes: 10 * 1024 * 1024,
   maxSteps: 8,
   maxOutputChars: 16000,

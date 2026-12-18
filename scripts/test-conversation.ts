@@ -249,9 +249,13 @@ function installConversationProviderFixture(args: {
       model: material.harness.model.id,
       temperature: material.harness.model.temperature,
       topP: material.harness.model.topP,
-      // The provider completion cap is internal and derived from the one Session
-      // token limit (ADR-0043): at the Session start it is the internal allowance.
-      maxTokens: resolveCompletionBudgets(material.harness.limits.maxSessionTokens, 0).initial,
+      // The completion allowance is authored beside the Session token limit
+      // (ticket #363): at the Session start it is the resolved completion allowance.
+      maxTokens: resolveCompletionBudgets(
+        material.harness.limits.maxSessionTokens,
+        0,
+        material.harness.limits,
+      ).initial,
     };
     return {
       key: requestKey(request),

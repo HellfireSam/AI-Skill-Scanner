@@ -227,20 +227,28 @@ export function taskRelevanceScopeError(scope: string): string | null {
  * including ones the form does not render yet (the Goal token usage, ADR-0044),
  * because the save path PUTs the whole object back. An enumerated key list here
  * silently dropped an authored goal and re-versioned the instrument (#142).
+ * The completion allowances (ticket #363) show their recommended defaults when
+ * absent; the save payload keeps absence for a pre-change document.
  */
 export function limitsFormState(stored: HarnessLimits | null | undefined): HarnessLimits {
   return { ...HARNESS_LIMIT_DEFAULTS, ...(stored ?? {}) };
 }
 
 /**
- * Builds the Harness limits the Config View's save path sends (#144). The Goal
- * token usage is included when the admin touched the field, when the stored
- * document already records one, or when the form value differs from the resolved
- * default (the current Session token limit). A Question with no recorded goal
- * therefore saved without touching the field stays goal-less: identical bytes, no
- * hash change, no configuration version. An explicit edit that happens to equal
- * the cap is still an authored instrument input and is saved, so it versions and
- * drops Ready like any other edit.
+ * Builds the Harness limits the Config View's save path sends (#144, ticket #363).
+ * The Goal token usage is included when the admin touched the field, when the
+ * stored document already records one, or when the form value differs from the
+ * resolved default (the current Session token limit). A Question with no recorded
+ * goal therefore saved without touching the field stays goal-less: identical
+ * bytes, no hash change, no configuration version. An explicit edit that happens
+ * to equal the cap is still an authored instrument input and is saved, so it
+ * versions and drops Ready like any other edit.
+ *
+ * The completion allowances are included when the stored document records them,
+ * when the form value differs from the recommended default, or when the Question
+ * has no stored configuration yet (a new Question authors the defaults). A
+ * pre-change document saved without touching them therefore stays byte-identical
+ * and gains no configuration version.
  *
  * The goal/limit refusal is not re-derived here: the save path runs the shared
  * `tokenGoalViolationOf` over the returned object, the same predicate the API and
@@ -252,22 +260,46 @@ export function limitsSavePayload(
   goalTouched = false,
 ): HarnessLimits {
   const goalRecorded = resolveTokenGoals(stored).goalRecorded;
-  const { goalSessionTokens, ...withoutGoal } = form;
-  if (goalSessionTokens === undefined) return withoutGoal;
-  const goalAuthored =
-    goalTouched || goalRecorded || goalSessionTokens !== form.maxSessionTokens;
-  return goalAuthored ? { ...withoutGoal, goalSessionTokens } : withoutGoal;
+  const allowanceAuthored = (
+    key: "completionAllowanceTokens" | "retryCompletionAllowanceTokens",
+    value: number,
+  ): boolean => {
+    if (stored == null) return true;
+    const recorded = stored[key] !== undefined && stored[key] !== null;
+    return recorded || value !== HARNESS_LIMIT_DEFAULTS[key];
+  };
+  // Filter the form object in its own order, so a no-op payload is byte-identical
+  // to the stored limits (the hash compares canonical JSON, and the equality
+  // contract in tests compares key order too).
+  const payload = {} as Record<string, unknown>;
+  for (const [key, value] of Object.entries(form) as [keyof HarnessLimits, number | undefined][]) {
+    if (key === "goalSessionTokens") {
+      if (value === undefined) continue;
+      const goalAuthored =
+        goalTouched || goalRecorded || value !== form.maxSessionTokens;
+      if (goalAuthored) payload[key] = value;
+      continue;
+    }
+    if (key === "completionAllowanceTokens" || key === "retryCompletionAllowanceTokens") {
+      if (value === undefined) continue;
+      if (allowanceAuthored(key, value)) payload[key] = value;
+      continue;
+    }
+    payload[key] = value;
+  }
+  return payload as unknown as HarnessLimits;
 }
 
 /**
  * **Reset to defaults** for the Agent tab's Limits section (#144, settled by #183).
  *
- * The numbers the section authors go back to `HARNESS_LIMIT_DEFAULTS`. Every key
- * the section does not render keeps its stored value — the Engine-only caps
- * (`maxSteps`, `maxFilesPerTurn`) and, since #183, the **Goal token usage**, which
- * is authored on the Scoring tab's Token Efficiency group (#182). A visible Reset
- * must not silently rewrite a hidden number: it neither drops a recorded goal nor
- * invents one for a Question that has none.
+ * The numbers the section authors go back to `HARNESS_LIMIT_DEFAULTS`, including
+ * the completion allowances (ticket #363). Every key the section does not render
+ * keeps its stored value — the Engine-only caps (`maxSteps`, `maxFilesPerTurn`)
+ * and, since #183, the **Goal token usage**, which is authored on the Scoring
+ * tab's Token Efficiency group (#182). A visible Reset must not silently rewrite
+ * a hidden number: it neither drops a recorded goal nor invents one for a
+ * Question that has none.
  */
 export function limitsResetFormState(current: HarnessLimits): HarnessLimits {
   const { maxSteps, maxFilesPerTurn, goalSessionTokens } = current;

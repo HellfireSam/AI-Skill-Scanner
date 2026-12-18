@@ -1,22 +1,25 @@
 /**
- * Harness Profile Agent-run contract (ADR-0043, superseding ADR-0038's two-budget
- * design).
+ * Harness Profile Agent-run contract (ADR-0043 as amended by ticket #363,
+ * superseding ADR-0038's two-budget design).
  *
  * A reasoning model can spend the whole completion allowance on hidden thinking
- * and return no visible text. The provider completion cap is now an internal
- * detail derived from the one Session token limit: the smaller of the internal
- * allowance and what the Session has left, with one bounded retry at a larger
- * allowance. This suite pins that at the `runHarnessAgent` seam — the same
- * function every Conversation Turn and every Validation replay goes through:
+ * and return no visible text. The completion allowances are authored harness
+ * limits with recommended defaults (4,000 / 8,000): each call asks for the
+ * smaller of the completion allowance and what the Session has left, with one
+ * bounded retry at the retry allowance. This suite pins that at the
+ * `runHarnessAgent` seam — the same function every Conversation Turn and every
+ * Validation replay goes through:
  *
  * - a reasoning-only empty reply is retried once at the bounded retry allowance;
- * - the internal cap never promises more than the Session has left, and there is
+ * - the first cap never promises more than the Session has left, and there is
  *   no retry headroom when the remaining budget is the binding cap;
- * - the failure message names the completion allowance and the one Session limit;
+ * - authored allowances size both calls, and a retry allowance no greater than
+ *   the first allowance does not retry;
+ * - the failure message names the configured allowance and the Session limit;
  * - a non-`length` empty reply is not retried;
- * - a normal reply makes exactly one call at the internal allowance;
+ * - a normal reply makes exactly one call at the completion allowance;
  * - the declared reasoning effort travels on the request;
- * - without a recorded spend the internal allowance stands alone.
+ * - without a recorded spend the default allowances stand alone.
  *
  * No database, provider key, network or Python: the provider is a local stub.
  *
@@ -26,10 +29,20 @@
 import { assert, suite } from "../tests/harness/index";
 import { AgentRunError, runHarnessAgent } from "../src/lib/harness";
 import type { Provider, ProviderEvent, ProviderRequest, ProviderUsage } from "../src/lib/provider";
-import { PROVIDER_COMPLETION_ALLOWANCE, PROVIDER_RETRY_ALLOWANCE } from "../src/lib/session-limits";
-import type { HarnessProfile, TokenUsage } from "../src/lib/types";
+import {
+  DEFAULT_COMPLETION_ALLOWANCE_TOKENS,
+  DEFAULT_RETRY_COMPLETION_ALLOWANCE_TOKENS,
+} from "../src/lib/session-limits";
+import type { HarnessProfile, ReasoningEffort, TokenUsage } from "../src/lib/types";
 
-function harness(overrides: { sessionTokenLimit?: number; reasoningEffort?: string } = {}): HarnessProfile {
+function harness(
+  overrides: {
+    sessionTokenLimit?: number;
+    reasoningEffort?: ReasoningEffort;
+    completionAllowanceTokens?: number;
+    retryCompletionAllowanceTokens?: number;
+  } = {},
+): HarnessProfile {
   return {
     version: 1,
     systemPrompt: "You are helping with the case. Materials: {{materials}}",
@@ -42,6 +55,12 @@ function harness(overrides: { sessionTokenLimit?: number; reasoningEffort?: stri
     skills: [],
     limits: {
       maxSessionTokens: overrides.sessionTokenLimit ?? 40_000,
+      ...(overrides.completionAllowanceTokens !== undefined
+        ? { completionAllowanceTokens: overrides.completionAllowanceTokens }
+        : {}),
+      ...(overrides.retryCompletionAllowanceTokens !== undefined
+        ? { retryCompletionAllowanceTokens: overrides.retryCompletionAllowanceTokens }
+        : {}),
       maxFileBytes: 1024,
       maxSteps: 4,
       maxOutputChars: 4000,
@@ -93,7 +112,7 @@ async function main(): Promise<void> {
   console.log("A reasoning-only reply is retried inside the Session's remaining budget");
   {
     const { provider, calls } = stubProvider([
-      hiddenReasoning(PROVIDER_COMPLETION_ALLOWANCE),
+      hiddenReasoning(DEFAULT_COMPLETION_ALLOWANCE_TOKENS),
       visibleReply("Here is the brief."),
     ]);
     const result = await runHarnessAgent({
@@ -101,16 +120,16 @@ async function main(): Promise<void> {
       examineePrompt: "",
       testCaseInput: "Frame the decision.",
       templateVariables: { materials: "Working documents." },
-      sessionTokenLimit: PROVIDER_COMPLETION_ALLOWANCE + PROVIDER_RETRY_ALLOWANCE,
+      sessionTokenLimit: DEFAULT_COMPLETION_ALLOWANCE_TOKENS + DEFAULT_RETRY_COMPLETION_ALLOWANCE_TOKENS,
       sessionTokensUsed: 0,
       provider,
     });
     assert(result.agentOutput === "Here is the brief.", "the retry's visible reply is returned");
     assert(calls.length === 2, "the run makes two model calls");
     assert(
-      calls[0]?.request.maxTokens === PROVIDER_COMPLETION_ALLOWANCE &&
-        calls[1]?.request.maxTokens === PROVIDER_RETRY_ALLOWANCE,
-      "the first call uses the internal allowance and the retry uses the bounded retry allowance",
+      calls[0]?.request.maxTokens === DEFAULT_COMPLETION_ALLOWANCE_TOKENS &&
+        calls[1]?.request.maxTokens === DEFAULT_RETRY_COMPLETION_ALLOWANCE_TOKENS,
+      "the first call uses the resolved completion allowance and the retry uses the retry allowance",
     );
     assert(calls[0]?.request.reasoningEffort === "low", "the declared reasoning effort is sent");
     assert(result.tokens.total === 4120, "the returned usage is the answered attempt's usage");
@@ -118,19 +137,24 @@ async function main(): Promise<void> {
 
   console.log("\nThe retry is bounded by the Session tokens that remain");
   {
-    const boundedRetry = PROVIDER_COMPLETION_ALLOWANCE + 5_000;
+    const sessionLimit = 9_000;
+    const configuredRetry = 12_000;
     const { provider, calls } = stubProvider([
-      hiddenReasoning(PROVIDER_COMPLETION_ALLOWANCE),
+      hiddenReasoning(DEFAULT_COMPLETION_ALLOWANCE_TOKENS),
       hiddenReasoning(5_000),
     ]);
     let message = "";
     try {
       await runHarnessAgent({
-        harness: harness({ reasoningEffort: "low" }),
+        harness: harness({
+          reasoningEffort: "low",
+          completionAllowanceTokens: DEFAULT_COMPLETION_ALLOWANCE_TOKENS,
+          retryCompletionAllowanceTokens: configuredRetry,
+        }),
         examineePrompt: "",
         testCaseInput: "Frame the decision.",
         templateVariables: { materials: "Working documents." },
-        sessionTokenLimit: boundedRetry,
+        sessionTokenLimit: sessionLimit,
         sessionTokensUsed: 0,
         provider,
       });
@@ -139,21 +163,112 @@ async function main(): Promise<void> {
     }
     assert(calls.length === 2, "two model calls are made, then the run stops");
     assert(
-      calls[0]?.request.maxTokens === PROVIDER_COMPLETION_ALLOWANCE &&
-        calls[1]?.request.maxTokens === boundedRetry,
+      calls[0]?.request.maxTokens === DEFAULT_COMPLETION_ALLOWANCE_TOKENS &&
+        calls[1]?.request.maxTokens === sessionLimit,
       "the retry never asks for more than the Session has left",
     );
     assert(
       message.includes(
-        `a retry with the ${boundedRetry.toLocaleString()}-token retry allowance also produced no visible text`,
+        `a retry with the ${sessionLimit.toLocaleString()}-token retry allowance (configured retry allowance ${configuredRetry.toLocaleString()}) also produced no visible text`,
       ),
       "the message says the retry also failed and names its allowance",
     );
     assert(
-      message.includes(`Session token limit is ${boundedRetry.toLocaleString()}`),
+      message.includes(`Session token limit is ${sessionLimit.toLocaleString()}`),
       "the message names the one Session limit",
     );
     assert(message.includes("raise the Session token limit"), "the message says how to fix it");
+  }
+
+  console.log("\nAuthored allowances size the first call and its retry");
+  {
+    const completionAllowanceTokens = 6_000;
+    const retryCompletionAllowanceTokens = 10_000;
+    const { provider, calls } = stubProvider([
+      hiddenReasoning(completionAllowanceTokens),
+      visibleReply("Here is the brief."),
+    ]);
+    const result = await runHarnessAgent({
+      harness: harness({
+        reasoningEffort: "medium",
+        completionAllowanceTokens,
+        retryCompletionAllowanceTokens,
+      }),
+      examineePrompt: "",
+      testCaseInput: "Frame the decision.",
+      templateVariables: { materials: "Working documents." },
+      sessionTokenLimit: 40_000,
+      sessionTokensUsed: 0,
+      provider,
+    });
+    assert(result.agentOutput === "Here is the brief.", "the retry's visible reply is returned");
+    assert(
+      calls[0]?.request.maxTokens === completionAllowanceTokens &&
+        calls[1]?.request.maxTokens === retryCompletionAllowanceTokens,
+      "the authored allowances size both calls",
+    );
+    assert(calls[0]?.request.reasoningEffort === "medium", "the authored reasoning effort is sent");
+  }
+
+  console.log("\nA retry allowance no greater than the first allowance does not retry");
+  {
+    const { provider, calls } = stubProvider([hiddenReasoning(4_000)]);
+    let message = "";
+    try {
+      await runHarnessAgent({
+        harness: harness({
+          reasoningEffort: "low",
+          completionAllowanceTokens: 4_000,
+          retryCompletionAllowanceTokens: 4_000,
+        }),
+        examineePrompt: "",
+        testCaseInput: "Frame the decision.",
+        templateVariables: { materials: "Working documents." },
+        sessionTokenLimit: 40_000,
+        sessionTokensUsed: 0,
+        provider,
+      });
+    } catch (caught) {
+      message = (caught as Error).message;
+    }
+    assert(calls.length === 1, "there is no retry when the retry allowance is not greater");
+    assert(message.includes("Lower the reasoning effort"), "the failure still names the levers");
+  }
+
+  console.log("\nA clamped first allowance names the configured allowance and the Session limit");
+  {
+    const configuredAllowance = 6_000;
+    const sessionLimit = 3_000;
+    const { provider, calls } = stubProvider([hiddenReasoning(sessionLimit)]);
+    let message = "";
+    try {
+      await runHarnessAgent({
+        harness: harness({
+          reasoningEffort: "high",
+          completionAllowanceTokens: configuredAllowance,
+          retryCompletionAllowanceTokens: 12_000,
+        }),
+        examineePrompt: "",
+        testCaseInput: "Frame the decision.",
+        templateVariables: { materials: "Working documents." },
+        sessionTokenLimit: sessionLimit,
+        sessionTokensUsed: 0,
+        provider,
+      });
+    } catch (caught) {
+      message = (caught as Error).message;
+    }
+    assert(calls.length === 1, "no retry is attempted when the remaining budget bounds the first call");
+    assert(
+      message.includes(
+        `hidden reasoning consumed the ${sessionLimit.toLocaleString()}-token completion allowance (configured allowance ${configuredAllowance.toLocaleString()}`,
+      ),
+      "the message names both the clamped budget and the configured allowance",
+    );
+    assert(
+      message.includes(`Session token limit is ${sessionLimit.toLocaleString()}`),
+      "the message names the Session token limit",
+    );
   }
 
   console.log("\nA nearly spent Session can only ask for what remains");
@@ -192,7 +307,7 @@ async function main(): Promise<void> {
     assert(error?.code === "invalid_response", "the run fails as an invalid response");
     assert(
       (error?.message ?? "").includes("the 3,000-token completion allowance"),
-      "the message names the internal completion allowance",
+      "the message names the resolved completion allowance",
     );
     assert((error?.message ?? "").includes("Session token limit is 3,000"), "the message names the one Session limit");
     assert((error?.message ?? "").includes("raise the Session token limit"), "the message says how to fix it");
@@ -221,6 +336,11 @@ async function main(): Promise<void> {
     }
     assert(calls.length === 1, "a Tool-loop reply is never retried");
     assert(message.includes("cut off after a Tool call"), "the message points at the Tool truncation, not a budget");
+    assert(
+      message.includes("The completion allowance is 4,000 tokens") &&
+        message.includes("Session token limit is 40,000"),
+      "the completion-allowance failure names the configured allowance and the Session token limit",
+    );
   }
 
   console.log("\nWithout a declared reasoning effort the copy does not claim hidden reasoning");
@@ -280,12 +400,12 @@ async function main(): Promise<void> {
     assert(result.agentOutput === "Done.", "the visible reply is returned");
     assert(calls.length === 1, "a successful reply makes one model call");
     assert(
-      calls[0]?.request.maxTokens === PROVIDER_COMPLETION_ALLOWANCE,
-      "the request uses the internal allowance, not an authored cap",
+      calls[0]?.request.maxTokens === DEFAULT_COMPLETION_ALLOWANCE_TOKENS,
+      "the request uses the resolved completion allowance",
     );
   }
 
-  console.log("\nA caller that records no Session budget keeps the internal allowance shape");
+  console.log("\nA caller that records no Session budget keeps the resolved allowance shape");
   {
     const { provider, calls } = stubProvider([visibleReply("Done.")]);
     await runHarnessAgent({
@@ -294,7 +414,7 @@ async function main(): Promise<void> {
       testCaseInput: "Frame the decision.",
       provider,
     });
-    assert(calls[0]?.request.maxTokens === PROVIDER_COMPLETION_ALLOWANCE, "the internal allowance is the fallback");
+    assert(calls[0]?.request.maxTokens === DEFAULT_COMPLETION_ALLOWANCE_TOKENS, "the recommended completion allowance is the fallback");
   }
 
   console.log("\nAn Open-Ended run keeps the examinee prompt in the system role");

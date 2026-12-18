@@ -210,7 +210,7 @@ A rule's score, full-marks sentence and measurement sentence are derived from th
 | `model.id` | ✓ | string | Catalog Model id and deployment allowlist member. Default catalog: `deepseek-flash` (vision, tools, reasoning) and `deepseek-chat` (tools, reasoning, no vision); default is `deepseek-flash`. A model not in the catalog is refused. |
 | `model.temperature` | ✓ | number 0–2 | Sampling temperature. New Questions default `0.3`; a stored value round-trips. Keep low for a fixed instrument. |
 | `model.topP` | optional | number 0–1 | Nucleus sampling. The workbench does not author it but round-trips a stored value; omit for new files. |
-| `model.reasoningEffort` | optional | string | Provider effort such as `low`, `medium`, `high` (or `none`). Requires a reasoning-capable Model. New Questions start at `low`; hidden reasoning counts against the Session token limit. |
+| `model.reasoningEffort` | optional | enum `none` / `low` / `medium` / `high` | Authored provider reasoning effort. Requires a reasoning-capable Model. New Questions start at `low`; an unsupported value is refused. Higher effort consumes more of the per-call completion allowance because hidden reasoning counts against it. |
 | `skills` | ✓ | string[] | Legacy mirror of the Skill whitelist (the real whitelist is `shell.capabilities.skills`). Normally `[]`. |
 | `limits` | ✓ | object | See the limits table below. |
 
@@ -220,6 +220,8 @@ A rule's score, full-marks sentence and measurement sentence are derived from th
 | --- | --- | --- | --- |
 | `maxSessionTokens` | ✓ | `100000` | **Session token limit**: hard cap on the whole Session — every Turn, every model call, hidden reasoning included. Drives the token ring/warning/exhausted state. There is no Turn cap and no per-Turn token cap. |
 | `goalSessionTokens` | optional | absent = score against the Session limit | **Goal token usage**: the Token Efficiency scoring target. Never blocks, warns or truncates. Must be ≤ `maxSessionTokens`; an unreachable goal is refused at Save and Ready. |
+| `completionAllowanceTokens` | optional | `4000` (recommended) | **Completion allowance**: the most tokens one Agent model call may ask for, hidden reasoning included. The harness clamps each request to the Session tokens remaining. A pre-change document stays absent on a no-op save. |
+| `retryCompletionAllowanceTokens` | optional | `8000` (recommended) | **Retry completion allowance**: the most tokens the one bounded retry may ask for after a reasoning-only empty reply, clamped to the Session tokens remaining. Must be greater than `completionAllowanceTokens` for the retry to take effect. |
 | `maxFileBytes` | ✓ | `10485760` (10 MiB) | Largest accepted upload (Material or Turn input). |
 | `maxSteps` | ✓ | `8` | Maximum Tool steps in one Agent reply. |
 | `maxOutputChars` | ✓ | `16000` | Maximum characters in one Agent reply; an oversized reply is discarded and the Turn blocked. Conversation bank items typically use 4000–6000. |
@@ -228,7 +230,7 @@ A rule's score, full-marks sentence and measurement sentence are derived from th
 | `maxFilesPerSubmission` | ✓ | `3` | Maximum files a Submission may carry. |
 | `maxFilesPerTurn` | ✓ | `3` | Maximum files one examinee Turn may carry (Files In / Images In). |
 
-Save normalises token numbers as whole positive numbers. A stored document may omit the seven non-token limits and fall back to the defaults; an export always writes all eight, and the schema requires them.
+Save normalises token numbers as whole positive numbers. A stored document may omit the non-token limits and the two completion allowances and fall back to the defaults; an export always writes the eight required values, and the schema requires them. The completion allowances resolve to `4000` / `8000` when omitted, so a pre-change configuration keeps its bytes, fingerprint and configuration version on a no-op save.
 
 ### 5.4 `snapshot.configuration.agent`
 

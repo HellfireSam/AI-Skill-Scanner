@@ -1,6 +1,6 @@
 # ADR-0043: One Session token limit — no Turn cap, no per-Turn token cap, visible token usage
 
-**Status:** accepted (7 December 2026). Supersedes [ADR-0038](0038-reasoning-budget-and-empty-reply-retry.md)'s two-budget design and retires the authored Turn cap and per-Turn output-token cap. Amends ADR-0013 (developer-owned Harness Profile), ADR-0020 (Conversation interaction rules) and ADR-0034 (usage/cost visibility).
+**Status:** accepted (7 December 2026). Supersedes [ADR-0038](0038-reasoning-budget-and-empty-reply-retry.md)'s two-budget design and retires the authored Turn cap and per-Turn output-token cap. Amends ADR-0013 (developer-owned Harness Profile), ADR-0020 (Conversation interaction rules) and ADR-0034 (usage/cost visibility). Amended by ticket #363 (18 December 2026): the completion and retry allowances are authored harness limits, not internal constants; see the Amendment below. Ticket #364 (18 December 2026) makes reasoning effort an explicit authored enum on `harness.model`.
 **Naming note (Session report rename, #147–#152):** the surface this record calls the **Evidence Plate** is now the **Session report**; the decision is unchanged.
 
 ## Context
@@ -26,3 +26,14 @@ The pilot wants one promise it can explain to an examinee: **you have one token 
 - Conversation budget tuning is simpler: a larger Session limit buys more Turns, not a larger per-Turn cap.
 - `guardrail_verdict` evidence from pre-change Sessions may still carry `token_per_turn` and `turn_cap`; the vocabulary keeps labels for that frozen evidence. New Sessions never emit `token_per_turn`, and only single-Turn Question Types emit `turn_cap`.
 - The Turn counter disappears from the examinee surface; recorded-Turn counts remain an internal/evidence fact. Clients and tests that read `SessionState.maxTurns` must read `tokenUsage.limit`/`tokenUsage.used` instead.
+
+## Amendment (18 December 2026; tickets #363, #364): authored completion allowances and reasoning effort
+
+Decision 4 made the provider completion allowance an internal constant because the pilot had no Admin surface for it. Two operational needs changed that: reasoning-heavy Sessions failed when the fixed 32,000-token question-design window was replaced by the recommended 4,000, and Admins had no way to raise the per-call cap without editing the `.json` file. Decision 4 is therefore amended as follows.
+
+1. **Two authored completion allowances on the Harness limits.** `completionAllowanceTokens` (the first call's maximum completion tokens, hidden reasoning included) and `retryCompletionAllowanceTokens` (the maximum for the one bounded retry after a reasoning-only empty reply) are optional positive whole numbers. Their recommended defaults are **4,000** and **8,000**; a stored configuration that does not author them resolves those defaults without gaining a fingerprint or a configuration version. A new Question authors the defaults.
+2. **The harness still derives each request from the Session remaining.** The first call asks for `min(completionAllowanceTokens, Session tokens remaining)` and the retry for `min(retryCompletionAllowanceTokens, Session tokens remaining)`; a retry takes effect only when the retry allowance is greater than the first allowance and there is headroom above the first call. The failure message names the configured allowance and the Session token limit (and the clamped value when they differ).
+3. **Both values round-trip through save, export and import.** The Limits section of the Agent configuration authors them with tooltips in the guardrail-confidence style, Reset to defaults restores them, and unsupported values (zero, negative, fractional, or non-numeric) are refused with a clear message. The temporary 32,000 / 64,000 question-design constants and the matching acceptance-fixture request shape are removed.
+4. **Reasoning effort is an authored enum (#364).** `harness.model.reasoningEffort` accepts `none`, `low`, `medium` or `high`; a new Question starts at `low` and an unsupported value is refused. The Agent configuration surface exposes a labelled select whose tooltip explains that higher effort consumes the per-call completion allowance and states the recommended default. No database migration is required for either change.
+
+The internal-constant wording in Decisions 1, 4 and 5 and the Consequences above stands as the 7 December record; `src/lib/session-limits.ts` remains the one resolution seam, now reading the authored allowances and clamping them to the Session budget.

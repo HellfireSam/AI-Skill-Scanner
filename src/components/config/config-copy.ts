@@ -1,4 +1,8 @@
-import { DEFAULT_GUARDRAIL_POLICY, DEFAULT_HARNESS_TEMPERATURE } from "@/lib/types";
+import {
+  DEFAULT_GUARDRAIL_POLICY,
+  DEFAULT_HARNESS_TEMPERATURE,
+  HARNESS_LIMIT_DEFAULTS,
+} from "@/lib/types";
 
 /**
  * The configuration workbench's interface copy (#181).
@@ -159,6 +163,14 @@ export const CONFIG_COPY = {
   agent: {
     /** The same one-line range hint the Guardrails threshold carries (#212). */
     temperatureHint: `0 = deterministic, 2 = creative · Default ${DEFAULT_HARNESS_TEMPERATURE}`,
+    /** Reasoning effort tooltip (ticket #364): the allowance trade-off and the documented default. */
+    reasoningEffortLabel: "Reasoning effort",
+    reasoningEffortHint: "Higher effort consumes more of the per-call completion allowance · Recommended default low",
+    /** Limits tooltips (ticket #363), in the guardrail confidence-hint style. */
+    completionAllowanceLabel: "Completion allowance",
+    completionAllowanceHint: `Per Agent call, hidden reasoning included · Recommended ${HARNESS_LIMIT_DEFAULTS.completionAllowanceTokens.toLocaleString("en-US")}`,
+    retryCompletionAllowanceLabel: "Retry completion allowance",
+    retryCompletionAllowanceHint: `One retry after a reasoning-only empty reply · Recommended ${HARNESS_LIMIT_DEFAULTS.retryCompletionAllowanceTokens.toLocaleString("en-US")}`,
   },
   attemptPolicy: {
     title: "Attempt policy",

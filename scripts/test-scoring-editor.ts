@@ -529,6 +529,119 @@ suite("scoring-editor", () => {
   // ---------------------------------------------------------------------------
   });
 
+  testCase("completion allowances author, round-trip and preserve pre-change absence (#363)", () => {
+    equal(HARNESS_LIMIT_DEFAULTS.completionAllowanceTokens, 4_000, "the recommended completion allowance is 4,000");
+    equal(
+      HARNESS_LIMIT_DEFAULTS.retryCompletionAllowanceTokens,
+      8_000,
+      "the recommended retry allowance is 8,000",
+    );
+    const preChangeStored = {
+      maxSessionTokens: 64_000,
+      maxFileBytes: HARNESS_LIMIT_DEFAULTS.maxFileBytes,
+      maxSteps: HARNESS_LIMIT_DEFAULTS.maxSteps,
+      maxOutputChars: HARNESS_LIMIT_DEFAULTS.maxOutputChars,
+      maxTurnInputChars: HARNESS_LIMIT_DEFAULTS.maxTurnInputChars,
+      maxSubmissionChars: HARNESS_LIMIT_DEFAULTS.maxSubmissionChars,
+      maxFilesPerSubmission: HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission,
+      maxFilesPerTurn: HARNESS_LIMIT_DEFAULTS.maxFilesPerTurn,
+    };
+    const preChangeForm = limitsFormState(preChangeStored);
+    equal(
+      preChangeForm.completionAllowanceTokens,
+      4_000,
+      "a pre-change configuration shows the recommended completion allowance",
+    );
+    equal(
+      preChangeForm.retryCompletionAllowanceTokens,
+      8_000,
+      "a pre-change configuration shows the recommended retry allowance",
+    );
+    const preChangePayload = limitsSavePayload(preChangeForm, preChangeStored);
+    equal(
+      preChangePayload,
+      preChangeStored,
+      "a no-op save of a configuration that does not author the fields is byte-identical, so no version is appended",
+    );
+    const preChangeReset = limitsResetFormState(preChangeStored);
+    const preChangeResetPayload = limitsSavePayload(preChangeReset, preChangeStored);
+    assert(
+      !("completionAllowanceTokens" in preChangeResetPayload) &&
+        !("retryCompletionAllowanceTokens" in preChangeResetPayload),
+      "Reset to defaults on a pre-change configuration does not invent the allowance fields",
+    );
+    equal(
+      preChangeResetPayload.maxSessionTokens,
+      HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
+      "Reset to defaults still restores the visible Session token limit",
+    );
+
+    const authoredStored = {
+      maxSessionTokens: 64_000,
+      completionAllowanceTokens: 6_000,
+      retryCompletionAllowanceTokens: 12_000,
+      maxFileBytes: preChangeStored.maxFileBytes,
+      maxSteps: preChangeStored.maxSteps,
+      maxOutputChars: preChangeStored.maxOutputChars,
+      maxTurnInputChars: preChangeStored.maxTurnInputChars,
+      maxSubmissionChars: preChangeStored.maxSubmissionChars,
+      maxFilesPerSubmission: preChangeStored.maxFilesPerSubmission,
+      maxFilesPerTurn: preChangeStored.maxFilesPerTurn,
+    };
+    const authoredForm = limitsFormState(authoredStored);
+    equal(authoredForm.completionAllowanceTokens, 6_000, "an authored completion allowance restores");
+    equal(authoredForm.retryCompletionAllowanceTokens, 12_000, "an authored retry allowance restores");
+    equal(
+      limitsSavePayload(authoredForm, authoredStored),
+      authoredStored,
+      "an unchanged authored pair round-trips byte-identically",
+    );
+    equal(
+      limitsSavePayload({ ...authoredForm, completionAllowanceTokens: 7_000 }, authoredStored)
+        .completionAllowanceTokens,
+      7_000,
+      "an edited completion allowance is included in the save payload",
+    );
+
+    const resetAuthored = limitsResetFormState(authoredStored);
+    equal(resetAuthored.completionAllowanceTokens, 4_000, "Reset restores the completion allowance");
+    equal(resetAuthored.retryCompletionAllowanceTokens, 8_000, "Reset restores the retry allowance");
+    const resetAuthoredPayload = limitsSavePayload(resetAuthored, authoredStored);
+    equal(
+      resetAuthoredPayload.completionAllowanceTokens,
+      4_000,
+      "a reset of a recorded allowance writes the recommended value so the edit versions",
+    );
+
+    const freshPayload = limitsSavePayload(limitsFormState(undefined), undefined);
+    equal(
+      freshPayload.completionAllowanceTokens,
+      4_000,
+      "a new Question's save payload authors the recommended completion allowance",
+    );
+    equal(
+      freshPayload.retryCompletionAllowanceTokens,
+      8_000,
+      "a new Question's save payload authors the recommended retry allowance",
+    );
+
+    assert(
+      CONFIG_COPY.agent.completionAllowanceHint.includes("Per Agent call, hidden reasoning included") &&
+        CONFIG_COPY.agent.completionAllowanceHint.includes("4,000"),
+      "the completion-allowance tooltip explains the per-call cap and shows the recommended default",
+    );
+    assert(
+      CONFIG_COPY.agent.retryCompletionAllowanceHint.includes("One retry after a reasoning-only empty reply") &&
+        CONFIG_COPY.agent.retryCompletionAllowanceHint.includes("8,000"),
+      "the retry-allowance tooltip explains the retry and shows the recommended default",
+    );
+    assert(
+      CONFIG_COPY.agent.reasoningEffortHint.includes("completion allowance") &&
+        CONFIG_COPY.agent.reasoningEffortHint.includes("low"),
+      "the reasoning-effort tooltip explains the allowance trade-off and recommends the default (#364)",
+    );
+  });
+
   testCase("identifier chip previews (#159, #215, #216)", () => {
     const chipValues = {
       problemStatement: "Explain how you would triage the incident.",

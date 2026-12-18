@@ -51,6 +51,7 @@ import {
   DEFAULT_FILE_CREATION,
   DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_HARNESS_TEMPERATURE,
+  DEFAULT_REASONING_EFFORT,
   isAnswerKeyQuestionType,
   isWeightedQuestionType,
   normaliseCapabilities,
@@ -316,7 +317,7 @@ export function questionDraftFromQuestion(
     modelId: configuration?.harness.model.id ?? options.approvedModels[0] ?? "",
     temperature: String(configuration?.harness.model.temperature ?? 0),
     topP: configuration?.harness.model.topP === undefined ? "" : String(configuration.harness.model.topP),
-    reasoningEffort: configuration?.harness.model.reasoningEffort ?? "",
+    reasoningEffort: configuration?.harness.model.reasoningEffort ?? DEFAULT_REASONING_EFFORT,
     agentName: configuration?.agent.name ?? "Agent Under Test",
     agentDescription: configuration?.agent.description ?? "",
     systemPrompt: configuration?.harness.systemPrompt ?? "",
@@ -368,7 +369,7 @@ export function questionDraftFromNewQuestion(defaults: NewQuestionDraftDefaults)
     modelId: "",
     temperature: String(DEFAULT_HARNESS_TEMPERATURE),
     topP: "",
-    reasoningEffort: "",
+    reasoningEffort: DEFAULT_REASONING_EFFORT,
     agentName: "Agent Under Test",
     agentDescription: "",
     systemPrompt: "",
@@ -509,7 +510,7 @@ export function importedConfigurationValues(
               configuration.harness.model.topP === undefined
                 ? ""
                 : String(configuration.harness.model.topP),
-            reasoningEffort: configuration.harness.model.reasoningEffort ?? "",
+            reasoningEffort: configuration.harness.model.reasoningEffort ?? DEFAULT_REASONING_EFFORT,
             systemPrompt: configuration.harness.systemPrompt ?? "",
             agentName: configuration.agent.name,
             agentDescription: configuration.agent.description,
@@ -1070,7 +1071,19 @@ function rawConfigurationPayload(draft: QuestionDraft, context: QuestionDraftSav
         : parsedTemperature,
   };
   if (draft.type === "conversation" && draft.topP.trim() !== "") model.topP = Number(draft.topP);
-  if (draft.reasoningEffort.trim() !== "") model.reasoningEffort = draft.reasoningEffort.trim();
+  // Reasoning effort (ticket #364): a stored value is preserved; a new Question
+  // authors the documented low default; a pre-change document that never recorded
+  // one keeps absence on a no-op save so no configuration version is appended.
+  const reasoningEffort = draft.reasoningEffort.trim();
+  const storedReasoningEffort = context.storedConfiguration?.harness.model.reasoningEffort;
+  if (
+    reasoningEffort !== "" &&
+    (context.storedConfiguration == null ||
+      storedReasoningEffort !== undefined ||
+      reasoningEffort !== DEFAULT_REASONING_EFFORT)
+  ) {
+    model.reasoningEffort = reasoningEffort;
+  }
   const savedLimits = limitsSavePayload(
     draft.limits,
     context.storedConfiguration?.harness.limits,

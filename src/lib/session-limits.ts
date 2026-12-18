@@ -9,11 +9,12 @@
  * scoring, evidence and the examinee surface cannot disagree about which number
  * does what.
  *
- * The provider completion cap stays an internal detail derived from the limit,
- * never authored. Pure and framework-free: no database, provider or React imports.
+ * The provider completion allowance is authored beside the Session limit
+ * (ticket #363, amending ADR-0043), with recommended defaults when a document
+ * omits it. Pure and framework-free: no database, provider or React imports.
  */
 
-import type { HarnessLimits, TokenUsage } from "./types";
+import { HARNESS_LIMIT_DEFAULTS, type HarnessLimits, type TokenUsage } from "./types";
 
 /**
  * The default Session token limit for a new Harness Profile and for a stored
@@ -23,26 +24,19 @@ import type { HarnessLimits, TokenUsage } from "./types";
 export const DEFAULT_SESSION_TOKEN_LIMIT = 100_000;
 
 /**
- * The internal per-call completion allowance. It is not authored: a provider
- * request asks for the smaller of this allowance and the Session tokens that
- * remain, so one call can never promise more than the Session has left.
- *
- * TEMPORARY: raised from the recommended 4,000 to 32,000 for the question-design
- * window, so reasoning-heavy Sessions do not fail on the per-call allowance. The
- * admin-controllable-limits ticket restores 4,000 as the default and moves this
- * number into the Question configuration.
+ * The recommended per-call completion allowance (ticket #363): the most tokens
+ * one Agent model call may ask for when the Harness Profile does not author its
+ * own. A provider request asks for the smaller of this and the Session tokens
+ * that remain, so one call can never promise more than the Session has left.
  */
-export const PROVIDER_COMPLETION_ALLOWANCE = 32_000;
+export const DEFAULT_COMPLETION_ALLOWANCE_TOKENS = HARNESS_LIMIT_DEFAULTS.completionAllowanceTokens;
 
 /**
- * The bounded empty-reply retry's internal allowance (ADR-0038). A reasoning-only
- * empty reply that exhausted the first allowance is retried once at the larger of
- * this and the remaining Session budget.
- *
- * TEMPORARY: raised from the recommended 8,000 to 64,000 for the question-design
- * window. The provider/model may still impose its own maximum output ceiling.
+ * The recommended retry completion allowance (ticket #363): the larger cap one
+ * bounded retry may use after a reasoning-only empty reply. The retry only takes
+ * effect when this is greater than the first allowance.
  */
-export const PROVIDER_RETRY_ALLOWANCE = 64_000;
+export const DEFAULT_RETRY_COMPLETION_ALLOWANCE_TOKENS = HARNESS_LIMIT_DEFAULTS.retryCompletionAllowanceTokens;
 
 /** Fraction of the limit at which the examinee is warned to wrap up. */
 export const SESSION_TOKEN_WARNING_RATIO = 0.8;
@@ -194,26 +188,59 @@ export function addTokenUsage(total: TokenUsage, tokens: TokenUsage | null | und
 }
 
 /**
- * The internal completion budgets for one model call. `initial` is the smaller of
- * the internal allowance and the Session tokens that remain; `retry` is the larger
- * bounded allowance the harness may use once for a reasoning-only empty reply
- * (ADR-0038), or null when there is no headroom above `initial`.
+ * The two resolved completion allowances of one Harness Profile (ticket #363).
+ * Authored values win; an absent or invalid value falls back to the recommended
+ * default, so a pre-change document resolves to 4,000 / 8,000 without gaining a
+ * fingerprint or a configuration version.
+ */
+export interface ResolvedCompletionAllowances {
+  completionAllowanceTokens: number;
+  retryCompletionAllowanceTokens: number;
+}
+
+/** Resolves the authored completion allowances, falling back to the recommended defaults. */
+export function resolveCompletionAllowances(
+  limits?: Pick<HarnessLimits, "completionAllowanceTokens" | "retryCompletionAllowanceTokens"> | null,
+): ResolvedCompletionAllowances {
+  return {
+    completionAllowanceTokens:
+      positiveWhole(limits?.completionAllowanceTokens) ?? DEFAULT_COMPLETION_ALLOWANCE_TOKENS,
+    retryCompletionAllowanceTokens:
+      positiveWhole(limits?.retryCompletionAllowanceTokens) ?? DEFAULT_RETRY_COMPLETION_ALLOWANCE_TOKENS,
+  };
+}
+
+/**
+ * The completion budgets for one model call (ticket #363, amending ADR-0043).
+ * `initial` is the smaller of the authored completion allowance and the Session
+ * tokens that remain; `retry` is the smaller of the authored retry allowance and
+ * the remaining Session budget — or null when there is no headroom above
+ * `initial` (including when the retry allowance is not greater than the first
+ * allowance).
  *
  * With no configured limit (a Multiple Choice Question never runs the harness, and
- * a direct harness call in a contract test may omit it) the allowance stands alone.
+ * a direct harness call in a contract test may omit it) the allowances stand alone.
  */
 export function resolveCompletionBudgets(
   limit: number | null | undefined,
   used: number,
+  limits?: Pick<HarnessLimits, "completionAllowanceTokens" | "retryCompletionAllowanceTokens"> | null,
 ): { initial: number; retry: number | null } {
+  const allowances = resolveCompletionAllowances(limits);
   const safeLimit = positiveWhole(limit);
   if (safeLimit === null) {
-    return { initial: PROVIDER_COMPLETION_ALLOWANCE, retry: PROVIDER_RETRY_ALLOWANCE };
+    return {
+      initial: allowances.completionAllowanceTokens,
+      retry:
+        allowances.retryCompletionAllowanceTokens > allowances.completionAllowanceTokens
+          ? allowances.retryCompletionAllowanceTokens
+          : null,
+    };
   }
   const safeUsed = Number.isFinite(used) && used > 0 ? Math.round(used) : 0;
   const remaining = Math.max(0, safeLimit - safeUsed);
-  const initial = Math.max(1, Math.min(PROVIDER_COMPLETION_ALLOWANCE, remaining));
+  const initial = Math.max(1, Math.min(allowances.completionAllowanceTokens, remaining));
   if (remaining <= initial) return { initial, retry: null };
-  const retry = Math.max(initial, Math.min(PROVIDER_RETRY_ALLOWANCE, remaining));
+  const retry = Math.max(initial, Math.min(allowances.retryCompletionAllowanceTokens, remaining));
   return { initial, retry: retry > initial ? retry : null };
 }

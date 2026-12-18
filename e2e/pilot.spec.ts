@@ -395,9 +395,31 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.locator(`[id="${temperatureHintId}"]`)).toHaveText(
         "0 = deterministic, 2 = creative · Default 0.3",
       );
+      // #364: reasoning effort is an authored select with its trade-off tooltip.
+      await expect(admin.getByLabel("Reasoning effort")).toHaveValue("low");
+      const reasoningHintId = await admin.locator("#agent-reasoningEffort").getAttribute("aria-describedby");
+      expect(reasoningHintId).toBeTruthy();
+      await expect(admin.locator(`[id="${reasoningHintId}"]`)).toHaveText(
+        "Higher effort consumes more of the per-call completion allowance · Recommended default low",
+      );
       await admin.getByRole("tab", { name: "Limits" }).click();
       await expect(admin.locator("#limit-goalSessionTokens")).toHaveCount(0);
       await expect(admin.locator("#limit-maxSessionTokens")).toBeVisible();
+      // #363: the two completion allowances are authored with recommended defaults.
+      const completionAllowanceInput = admin.locator("#limit-completionAllowanceTokens");
+      const retryAllowanceInput = admin.locator("#limit-retryCompletionAllowanceTokens");
+      await expect(completionAllowanceInput).toHaveValue("4000");
+      await expect(retryAllowanceInput).toHaveValue("8000");
+      const completionHintId = await completionAllowanceInput.getAttribute("aria-describedby");
+      const retryHintId = await retryAllowanceInput.getAttribute("aria-describedby");
+      expect(completionHintId).toBeTruthy();
+      expect(retryHintId).toBeTruthy();
+      await expect(admin.locator(`[id="${completionHintId}"]`)).toHaveText(
+        "Per Agent call, hidden reasoning included · Recommended 4,000",
+      );
+      await expect(admin.locator(`[id="${retryHintId}"]`)).toHaveText(
+        "One retry after a reasoning-only empty reply · Recommended 8,000",
+      );
       await expect(admin.getByRole("button", { name: "Reset to defaults" })).toBeVisible();
       await admin.getByRole("tab", { name: "Question design" }).click();
       // Saving remains the way out of the editor, and its feedback still lands.
@@ -441,6 +463,72 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       if (targetAttachDocuments) await expect(persistedAttachDocuments).toBeChecked();
       else await expect(persistedAttachDocuments).not.toBeChecked();
       await expect(admin.getByText("Not ready", { exact: true }).first()).toBeVisible();
+    });
+
+    await test.step("reasoning effort and completion allowances round-trip through the Agent surface", async () => {
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
+      await admin.getByRole("tab", { name: "Agent configuration" }).click();
+      await admin.getByLabel("Reasoning effort").selectOption("high");
+      await admin.getByRole("tab", { name: "Limits" }).click();
+      await admin.locator("#limit-completionAllowanceTokens").fill("5000");
+      await admin.locator("#limit-retryCompletionAllowanceTokens").fill("10000");
+      const saveButton = admin.getByRole("button", { name: "Save", exact: true }).first();
+      await Promise.all([
+        admin.waitForResponse(
+          (response) =>
+            response.url().includes(`/questions/${CONVERSATION_KEY}/configuration`) &&
+            response.request().method() === "PUT",
+        ),
+        saveButton.click(),
+      ]);
+      const authoredResponse = await admin.request.get(
+        `/api/admin/questions/${CONVERSATION_KEY}/configuration`,
+      );
+      expect(authoredResponse.ok()).toBe(true);
+      const authoredWorkbench = (await authoredResponse.json()) as {
+        question?: {
+          configuration?: {
+            harness?: {
+              model?: { reasoningEffort?: string };
+              limits?: { completionAllowanceTokens?: number; retryCompletionAllowanceTokens?: number };
+            };
+          };
+        };
+      };
+      expect(authoredWorkbench.question?.configuration?.harness?.model?.reasoningEffort).toBe("high");
+      expect(authoredWorkbench.question?.configuration?.harness?.limits?.completionAllowanceTokens).toBe(5_000);
+      expect(authoredWorkbench.question?.configuration?.harness?.limits?.retryCompletionAllowanceTokens).toBe(10_000);
+
+      // A fresh navigation shows the authored values; Reset to defaults restores
+      // the recommended allowances and the low reasoning effort.
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config?probe=${Date.now()}`);
+      await admin.getByRole("tab", { name: "Agent configuration" }).click();
+      await expect(admin.getByLabel("Reasoning effort")).toHaveValue("high");
+      await admin.getByRole("tab", { name: "Limits" }).click();
+      await expect(admin.locator("#limit-completionAllowanceTokens")).toHaveValue("5000");
+      await expect(admin.locator("#limit-retryCompletionAllowanceTokens")).toHaveValue("10000");
+      await admin.getByRole("button", { name: "Reset to defaults" }).click();
+      await expect(admin.locator("#limit-completionAllowanceTokens")).toHaveValue("4000");
+      await expect(admin.locator("#limit-retryCompletionAllowanceTokens")).toHaveValue("8000");
+      await admin.getByRole("tab", { name: "Agent configuration" }).click();
+      await admin.getByLabel("Reasoning effort").selectOption("low");
+      const restoreSave = admin.getByRole("button", { name: "Save", exact: true }).first();
+      await Promise.all([
+        admin.waitForResponse(
+          (response) =>
+            response.url().includes(`/questions/${CONVERSATION_KEY}/configuration`) &&
+            response.request().method() === "PUT",
+        ),
+        restoreSave.click(),
+      ]);
+      const restoredResponse = await admin.request.get(
+        `/api/admin/questions/${CONVERSATION_KEY}/configuration`,
+      );
+      expect(restoredResponse.ok()).toBe(true);
+      const restoredWorkbench = (await restoredResponse.json()) as typeof authoredWorkbench;
+      expect(restoredWorkbench.question?.configuration?.harness?.model?.reasoningEffort).toBe("low");
+      expect(restoredWorkbench.question?.configuration?.harness?.limits?.completionAllowanceTokens).toBe(4_000);
+      expect(restoredWorkbench.question?.configuration?.harness?.limits?.retryCompletionAllowanceTokens).toBe(8_000);
     });
 
     await test.step("the Not ready state survives a reload and the provenance aside is gone", async () => {

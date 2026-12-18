@@ -13,7 +13,7 @@
 import { renderConversationSystemPrompt } from "./conversation-template";
 import { createProviderForModel } from "./provider";
 import type { ConversationMessage, Provider, ProviderContentPart, ProviderTool, ToolExecutor } from "./provider";
-import { resolveCompletionBudgets } from "./session-limits";
+import { resolveCompletionAllowances, resolveCompletionBudgets } from "./session-limits";
 import type { HarnessProfile, TokenUsage } from "./types";
 
 export class AgentRunError extends Error {
@@ -82,9 +82,10 @@ export interface RunAgentArgs {
   /** Cancels the pending run for the examinee's Stop control (#108). */
   signal?: AbortSignal;
   /**
-   * The Session's one token limit and what it has spent so far (ADR-0043). The
-   * provider completion cap is derived internally from what remains; a caller
-   * that omits both (a contract test) gets the internal allowance alone.
+   * The Session's one token limit and what it has spent so far (ADR-0043). Each
+   * call asks for the smaller of the authored completion allowance and what
+   * remains; a caller that omits both (a contract test) gets the resolved
+   * allowances alone.
    */
   sessionTokenLimit?: number;
   sessionTokensUsed?: number;
@@ -119,43 +120,64 @@ interface HarnessRunAttempt {
  * The failure text for a run that produced no visible text. When the provider
  * reports `length`, the completion allowance was consumed before any content was
  * written — a reasoning model can spend all of it on hidden thinking — so the
- * message names the internal cap and the one lever the operator has left (the
- * Session token limit and the reasoning effort).
+ * message names the configured allowance (and the Session token limit it was
+ * clamped against) and the levers the operator has left.
  */
 function missingReplyMessage(args: {
   attempt: HarnessRunAttempt | null;
   attempts: number;
   firstBudget: number;
   retryBudget: number | null;
+  configuredAllowance: number;
+  configuredRetryAllowance: number;
   sessionLimit: number | null;
   budgetExhausted: boolean;
   reasoningDeclared: boolean;
 }): string {
-  const { attempt, attempts, firstBudget, retryBudget, sessionLimit, budgetExhausted, reasoningDeclared } = args;
+  const {
+    attempt,
+    attempts,
+    firstBudget,
+    retryBudget,
+    configuredAllowance,
+    configuredRetryAllowance,
+    sessionLimit,
+    budgetExhausted,
+    reasoningDeclared,
+  } = args;
   if (!budgetExhausted) return "The Agent Under Test returned an empty response.";
+  const clampedClause =
+    configuredAllowance !== firstBudget
+      ? ` (configured allowance ${configuredAllowance.toLocaleString()}, clamped to the ${firstBudget.toLocaleString()} tokens remaining)`
+      : "";
+  const limitPhrase =
+    sessionLimit !== null ? ` The Session token limit is ${sessionLimit.toLocaleString()}.` : "";
   if (attempt !== null && attempt.toolCalls.length > 0) {
     return (
       "The Agent Under Test's reply was cut off after a Tool call with no final answer. " +
-      `The completion allowance is ${firstBudget.toLocaleString()} tokens; ` +
-      "lower the reasoning effort or reduce the Tool output."
+      `The completion allowance is ${firstBudget.toLocaleString()} tokens${clampedClause};` +
+      limitPhrase +
+      " Lower the reasoning effort or reduce the Tool output."
     );
   }
   const retried = attempts > 1;
   const firstClause = reasoningDeclared
-    ? `hidden reasoning consumed the ${firstBudget.toLocaleString()}-token completion allowance before writing any content`
-    : `the ${firstBudget.toLocaleString()}-token completion allowance was exhausted before any visible text was written`;
+    ? `hidden reasoning consumed the ${firstBudget.toLocaleString()}-token completion allowance${clampedClause} before writing any content`
+    : `the ${firstBudget.toLocaleString()}-token completion allowance${clampedClause} was exhausted before any visible text was written`;
   const retryClause =
     retried && retryBudget !== null
-      ? ` (a retry with the ${retryBudget.toLocaleString()}-token retry allowance also produced no visible text)`
+      ? ` (a retry with the ${retryBudget.toLocaleString()}-token retry allowance${
+          retryBudget !== configuredRetryAllowance
+            ? ` (configured retry allowance ${configuredRetryAllowance.toLocaleString()})`
+            : ""
+        } also produced no visible text)`
       : "";
-  const limitClause =
-    sessionLimit !== null ? ` The Session token limit is ${sessionLimit.toLocaleString()}.` : "";
   return (
     "The Agent Under Test returned no visible reply: " +
     firstClause +
     retryClause +
     "." +
-    limitClause +
+    limitPhrase +
     " Lower the reasoning effort, or raise the Session token limit if the trace shows room."
   );
 }
@@ -220,14 +242,15 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
     { role: "user" as const, content: args.testCaseInput },
   ];
 
-  // The provider completion cap is internal and derived from the one Session
-  // token limit (ADR-0043): the smaller of the internal allowance and what the
-  // Session has left, so a call can never promise more than the Session can pay
-  // for. Reasoning models count hidden thinking against `maxTokens`, so a
+  // The completion allowances are authored harness limits (ticket #363, amending
+  // ADR-0043): each call asks for the smaller of the completion allowance and what
+  // the Session has left, so a call can never promise more than the Session can
+  // pay for. Reasoning models count hidden thinking against `maxTokens`, so a
   // reasoning-only empty reply at the first allowance is retried once at the
-  // bounded retry allowance (ADR-0038) before failing the run.
+  // retry allowance (ADR-0038) when that allowance is greater, before failing.
   const sessionLimit = typeof args.sessionTokenLimit === "number" ? args.sessionTokenLimit : null;
-  const budgetsPlan = resolveCompletionBudgets(sessionLimit, args.sessionTokensUsed ?? 0);
+  const allowances = resolveCompletionAllowances(harness.limits);
+  const budgetsPlan = resolveCompletionBudgets(sessionLimit, args.sessionTokensUsed ?? 0, harness.limits);
   const budgets = [budgetsPlan.initial];
   if (budgetsPlan.retry !== null) budgets.push(budgetsPlan.retry);
 
@@ -317,6 +340,8 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
         attempts,
         firstBudget: budgets[0],
         retryBudget: budgets[1] ?? null,
+        configuredAllowance: allowances.completionAllowanceTokens,
+        configuredRetryAllowance: allowances.retryCompletionAllowanceTokens,
         sessionLimit,
         budgetExhausted,
         reasoningDeclared: (harness.model.reasoningEffort ?? "").trim() !== "",

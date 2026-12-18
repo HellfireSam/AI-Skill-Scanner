@@ -28,7 +28,13 @@ import {
   FIXED_CONVERSATION_RUBRICS,
 } from "./conversation-fixed-rubrics";
 import { sha256, sha256Bytes } from "./hash";
-import { DEFAULT_GUARDRAIL_POLICY, DEFAULT_EGRESS_POLICY, HARNESS_LIMIT_DEFAULTS } from "./types";
+import {
+  DEFAULT_GUARDRAIL_POLICY,
+  DEFAULT_EGRESS_POLICY,
+  HARNESS_LIMIT_DEFAULTS,
+  REASONING_EFFORTS,
+  isReasoningEffort,
+} from "./types";
 import { goalTokenLimitViolation, resolveSessionTokenLimit } from "./session-limits";
 import type {
   ConversationGoldenScript,
@@ -309,15 +315,21 @@ function parseHarness(dir: string, legacyTokenBudget?: number): { harness: Harne
   const modelRaw = parsed.model;
   if (!modelRaw || typeof modelRaw !== "object") throw new Error('harness: "model" must be an object.');
   const modelRecord = modelRaw as Record<string, unknown>;
-  // `model.maxTokens` is a retired authored field (ADR-0043): the provider
-  // completion cap is internal, so a legacy value parses and is ignored.
+  // `model.maxTokens` is a retired authored field (ADR-0043): the completion
+  // allowance is authored under limits (ticket #363), so a legacy value parses
+  // and is ignored.
   const model: HarnessModel = {
     id: stringField(modelRecord.id, "harness.model.id"),
     temperature: optionalNumber(modelRecord.temperature, "model.temperature") ?? 0,
   };
   const topP = optionalNumber(modelRecord.topP, "model.topP");
   if (topP !== undefined) model.topP = topP;
-  if (typeof modelRecord.reasoningEffort === "string") model.reasoningEffort = modelRecord.reasoningEffort;
+  if (modelRecord.reasoningEffort !== undefined && modelRecord.reasoningEffort !== null) {
+    if (typeof modelRecord.reasoningEffort !== "string" || !isReasoningEffort(modelRecord.reasoningEffort)) {
+      throw new Error(`harness.model.reasoningEffort must be one of ${REASONING_EFFORTS.join(", ")}.`);
+    }
+    model.reasoningEffort = modelRecord.reasoningEffort;
+  }
 
   const limitsRaw = parsed.limits;
   if (!limitsRaw || typeof limitsRaw !== "object") throw new Error('harness: "limits" must be an object.');
@@ -350,12 +362,24 @@ function parseHarness(dir: string, legacyTokenBudget?: number): { harness: Harne
     if (violation !== null) throw new Error(violation.message);
     goalSessionTokens = value;
   }
+  const wholeOptional = (name: "completionAllowanceTokens" | "retryCompletionAllowanceTokens"): number | undefined => {
+    const value = limitsRecord[name];
+    if (value === undefined || value === null) return undefined;
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || !Number.isInteger(value)) {
+      throw new Error(`harness.limits.${name} must be a positive whole number.`);
+    }
+    return value;
+  };
+  const completionAllowanceTokens = wholeOptional("completionAllowanceTokens");
+  const retryCompletionAllowanceTokens = wholeOptional("retryCompletionAllowanceTokens");
   const limits: HarnessLimits = {
     // Pre-change materials declared `maxTurns`/`maxTokensPerTurn` and (for
     // Open-Ended) a separate manifest token budget; all are normalised into the
     // Session token limit, never into an accidental one-Turn or NaN cap.
     maxSessionTokens,
     ...(goalSessionTokens !== undefined ? { goalSessionTokens } : {}),
+    ...(completionAllowanceTokens !== undefined ? { completionAllowanceTokens } : {}),
+    ...(retryCompletionAllowanceTokens !== undefined ? { retryCompletionAllowanceTokens } : {}),
     maxFileBytes: limit("maxFileBytes", HARNESS_LIMIT_DEFAULTS.maxFileBytes),
     maxSteps: limit("maxSteps", HARNESS_LIMIT_DEFAULTS.maxSteps),
     maxOutputChars: limit("maxOutputChars", HARNESS_LIMIT_DEFAULTS.maxOutputChars),

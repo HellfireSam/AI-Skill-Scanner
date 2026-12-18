@@ -37,12 +37,15 @@ import { goalTokenLimitViolation, resolveSessionTokenLimit } from "./session-lim
 import {
   HARNESS_LIMIT_DEFAULTS,
   DEFAULT_HARNESS_TEMPERATURE,
+  DEFAULT_REASONING_EFFORT,
   DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_SCREENING_POLICY,
   DEFAULT_EGRESS_POLICY,
   DEFAULT_FILE_CREATION,
   FILE_CREATION_FORMATS,
+  REASONING_EFFORTS,
   guardrailPolicyFromScreening,
+  isReasoningEffort,
   SCREENING_ACTIONS,
   type ConfigurationReferenceConversation,
   type ConfigurationTestCase,
@@ -79,11 +82,11 @@ export interface QuestionConfigurationDefaultsContext {
   defaultModel: string;
 }
 
-// The provider completion cap is internal (ADR-0043); only sampling is authored
-// on the model. A low starting reasoning effort keeps a new Question's first
-// Validation from spending the completion allowance on hidden thinking, and a new
-// Question starts at the documented default Temperature (#212).
-const DEFAULT_HARNESS_MODEL = { temperature: DEFAULT_HARNESS_TEMPERATURE, reasoningEffort: "low" };
+// Only sampling is authored on the model; the completion allowances are authored
+// under limits (ticket #363). A low starting reasoning effort keeps a new
+// Question's first Validation from spending the completion allowance on hidden
+// thinking, and a new Question starts at the documented default Temperature (#212).
+const DEFAULT_HARNESS_MODEL = { temperature: DEFAULT_HARNESS_TEMPERATURE, reasoningEffort: DEFAULT_REASONING_EFFORT };
 
 function defaultHarness(type: QuestionType, modelId: string): HarnessProfile {
   const model: HarnessModel = {
@@ -93,6 +96,11 @@ function defaultHarness(type: QuestionType, modelId: string): HarnessProfile {
   };
   const limits: HarnessLimits = {
     maxSessionTokens: HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
+    // A new Question authors the recommended completion allowances (ticket #363);
+    // a stored configuration that predates them keeps resolving the same defaults
+    // without being re-versioned.
+    completionAllowanceTokens: HARNESS_LIMIT_DEFAULTS.completionAllowanceTokens,
+    retryCompletionAllowanceTokens: HARNESS_LIMIT_DEFAULTS.retryCompletionAllowanceTokens,
     // A new Question records no Goal token usage of its own (ADR-0044): the
     // resolution seam scores against the Session token limit until the admin
     // deliberately authors a target, so "Reset to defaults" keeps the goal at the
@@ -233,7 +241,11 @@ function normaliseHarness(
   const topP = optionalNumberInRange(modelRaw.topP, "Top-p", 0, 1);
   if (topP !== undefined) model.topP = topP;
   if (modelRaw.reasoningEffort !== undefined && modelRaw.reasoningEffort !== null) {
-    model.reasoningEffort = stringValue(modelRaw.reasoningEffort, "Reasoning effort").trim();
+    const effort = stringValue(modelRaw.reasoningEffort, "Reasoning effort").trim();
+    if (!isReasoningEffort(effort)) {
+      throw new Error(`Reasoning effort must be one of ${REASONING_EFFORTS.join(", ")}.`);
+    }
+    model.reasoningEffort = effort;
   }
 
   const limitsRaw = isPlainObject(raw.limits) ? raw.limits : {};
@@ -255,11 +267,35 @@ function normaliseHarness(
     const violation = goalTokenLimitViolation(goalSessionTokens, maxSessionTokens);
     if (violation !== null) throw new Error(violation.message);
   }
+  // The completion allowances (ticket #363) are authored beside the Session limit.
+  // Absence is preserved for the same reason: a pre-change document resolves the
+  // recommended defaults without gaining a fingerprint or a configuration version.
+  let completionAllowanceTokens: number | undefined;
+  let retryCompletionAllowanceTokens: number | undefined;
+  if (limitsRaw.completionAllowanceTokens !== undefined && limitsRaw.completionAllowanceTokens !== null) {
+    completionAllowanceTokens = positiveNumber(
+      limitsRaw.completionAllowanceTokens,
+      "Limits · completionAllowanceTokens",
+      { integer: true },
+    );
+  }
+  if (
+    limitsRaw.retryCompletionAllowanceTokens !== undefined &&
+    limitsRaw.retryCompletionAllowanceTokens !== null
+  ) {
+    retryCompletionAllowanceTokens = positiveNumber(
+      limitsRaw.retryCompletionAllowanceTokens,
+      "Limits · retryCompletionAllowanceTokens",
+      { integer: true },
+    );
+  }
   const limits: HarnessLimits = {
     maxSessionTokens,
     // A goal that exceeds the Session token limit is an unreachable target: the
     // save and the Ready check refuse it with the same machine-readable reason.
     ...(goalSessionTokens !== undefined ? { goalSessionTokens } : {}),
+    ...(completionAllowanceTokens !== undefined ? { completionAllowanceTokens } : {}),
+    ...(retryCompletionAllowanceTokens !== undefined ? { retryCompletionAllowanceTokens } : {}),
     maxFileBytes: limit("maxFileBytes", HARNESS_LIMIT_DEFAULTS.maxFileBytes),
     maxSteps: limit("maxSteps", HARNESS_LIMIT_DEFAULTS.maxSteps),
     maxOutputChars: limit("maxOutputChars", HARNESS_LIMIT_DEFAULTS.maxOutputChars),

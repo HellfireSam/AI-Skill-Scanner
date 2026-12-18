@@ -328,6 +328,18 @@ function configurationShapeError(configuration: unknown, questionType: QuestionT
     if (!isFiniteNumber(limits[name])) return invalid;
   }
   if (limits.goalSessionTokens !== undefined && !isFiniteNumber(limits.goalSessionTokens)) return invalid;
+  if (
+    limits.completionAllowanceTokens !== undefined &&
+    !isFiniteNumber(limits.completionAllowanceTokens)
+  ) {
+    return invalid;
+  }
+  if (
+    limits.retryCompletionAllowanceTokens !== undefined &&
+    !isFiniteNumber(limits.retryCompletionAllowanceTokens)
+  ) {
+    return invalid;
+  }
 
   const agent = configuration.agent;
   if (!isRecord(agent) || !isNonEmptyString(agent.name) || typeof agent.description !== "string") return invalid;

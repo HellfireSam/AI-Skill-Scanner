@@ -6,14 +6,21 @@
  * Structural in #181 (the tab split) and refreshed in #183: the one prompt preview
  * is named **Preview the final system prompt** and keeps only the insertable chips
  * and the rendered prompt (no explanatory line, no identifier blocks); the Limits
- * section authors the Session token limit and the character/file caps but not the
- * Goal token usage, which lives on the Scoring tab's Token Efficiency group (#182).
+ * section authors the Session token limit, the two completion allowances (#363) and
+ * the character/file caps but not the Goal token usage, which lives on the Scoring
+ * tab's Token Efficiency group (#182). Agent configuration authors reasoning effort
+ * (#364).
  */
 
 import { useId } from "react";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { FieldInfo } from "@/components/config/FieldInfo";
-import { FILE_CREATION_FORMATS, FILE_CREATION_FORMAT_LABELS, type FileCreationFormat } from "@/lib/types";
+import {
+  FILE_CREATION_FORMATS,
+  FILE_CREATION_FORMAT_LABELS,
+  REASONING_EFFORTS,
+  type FileCreationFormat,
+} from "@/lib/types";
 import { CONFIG_COPY } from "@/components/config/config-copy";
 import { isWeightedQuestionType } from "@/lib/types";
 import { TemplateVariablePicker } from "@/components/config/TemplateVariablePicker";
@@ -36,8 +43,18 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
   const updateLimits = (updater: (current: HarnessLimits) => HarnessLimits) =>
     draft.updateDraft((current) => ({ ...current, limits: updater(current.limits) }));
   // Ticket T-20261214-001 round 5: the Temperature default lives in the shipped
-  // info tooltip, not in a visible helper line.
+  // info tooltip, not in a visible helper line. The reasoning effort tooltip
+  // (#364) and the completion-allowance tooltips (#363) follow the same pattern.
   const temperatureHintId = `${useId()}-agent-temperature-hint`;
+  const reasoningEffortHintId = `${useId()}-agent-reasoning-effort-hint`;
+  const completionAllowanceHintId = `${useId()}-limit-completion-allowance-hint`;
+  const retryCompletionAllowanceHintId = `${useId()}-limit-retry-completion-allowance-hint`;
+  // The completion-allowance inputs keep a typed value raw so the shared
+  // normaliser can refuse a zero, negative or fractional allowance with its clear
+  // message instead of silently rounding it into a valid number.
+  const allowanceInput = (value: string): number => (value.trim() === "" ? Number.NaN : Number(value));
+  const allowanceValue = (value: number | undefined): number | "" =>
+    value === undefined || !Number.isFinite(value) ? "" : value;
 
   return (
     <div className="space-y-6">
@@ -88,6 +105,33 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
               value={draft.temperature}
               onChange={(event) => draft.updateDraft((current) => ({ ...current, temperature: event.target.value }))}
             />
+          </div>
+          <div>
+            <span className="label-row">
+              <label className="label" htmlFor="agent-reasoningEffort">
+                {CONFIG_COPY.agent.reasoningEffortLabel}
+              </label>
+              <FieldInfo
+                hintId={reasoningEffortHintId}
+                label="the reasoning effort"
+                hint={CONFIG_COPY.agent.reasoningEffortHint}
+              />
+            </span>
+            <select
+              id="agent-reasoningEffort"
+              className="select"
+              aria-describedby={reasoningEffortHintId}
+              value={draft.reasoningEffort}
+              onChange={(event) =>
+                draft.updateDraft((current) => ({ ...current, reasoningEffort: event.target.value }))
+              }
+            >
+              {REASONING_EFFORTS.map((effort) => (
+                <option key={effort} value={effort}>
+                  {effort}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="label" htmlFor="agent-name">
@@ -276,6 +320,48 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
               Caps the whole Session, hidden reasoning included
             </p>
           </div>
+          {(
+            [
+              [
+                "completionAllowanceTokens",
+                CONFIG_COPY.agent.completionAllowanceLabel,
+                CONFIG_COPY.agent.completionAllowanceHint,
+                completionAllowanceHintId,
+                "the completion allowance",
+              ],
+              [
+                "retryCompletionAllowanceTokens",
+                CONFIG_COPY.agent.retryCompletionAllowanceLabel,
+                CONFIG_COPY.agent.retryCompletionAllowanceHint,
+                retryCompletionAllowanceHintId,
+                "the retry completion allowance",
+              ],
+            ] as const
+          ).map(([key, label, hint, hintId, infoLabel]) => (
+            <div key={key}>
+              <span className="label-row">
+                <label className="label" htmlFor={`limit-${key}`}>
+                  {label}
+                </label>
+                <FieldInfo hintId={hintId} label={infoLabel} hint={hint} />
+              </span>
+              <input
+                id={`limit-${key}`}
+                type="number"
+                min={1}
+                step={1}
+                className="input"
+                aria-describedby={hintId}
+                value={allowanceValue(draft.limits[key])}
+                onChange={(event) =>
+                  updateLimits((current) => ({
+                    ...current,
+                    [key]: allowanceInput(event.target.value),
+                  }))
+                }
+              />
+            </div>
+          ))}
           {(
             [
               ["maxOutputChars", "Output characters", 1],

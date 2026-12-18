@@ -170,9 +170,9 @@ Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fix
   appends no Event.
 - **Session token limit:** the Session token limit (with an 80% warning and an exhausted block that
   tells the examinee to finish and submit) and the per-Turn output-character cap block with
-  `423 GUARDRAIL_BLOCKED` and recorded `guardrail_verdict` Events; the provider completion allowance
-  is internal and derived, there is no Turn cap and no per-Turn output-token cap (ADR-0043); an
-  oversized reply never enters the transcript.
+  `423 GUARDRAIL_BLOCKED` and recorded `guardrail_verdict` Events; the authored completion allowances
+  clamp each call to the Session tokens remaining, there is no Turn cap and no per-Turn output-token
+  cap (ADR-0043, as amended by ticket #363); an oversized reply never enters the transcript.
 - **Stop:** a Turn stopped mid-reply settles as `TURN_INTERRUPTED`, records one `turn_interrupted`
   Event with the input verbatim, reason and elapsed time, creates no Turn and no Session record, keeps the
   Session active, is not duplicated by a retried request id, accepts the next Turn, and does not
@@ -211,9 +211,10 @@ enforcement, scoring, evidence and the examinee view all read: the effective Ses
 resolves from an authored `maxSessionTokens`, falls back to a legacy scoring `tokenBudget` and then
 to the safe default, and skips invalid candidates rather than producing a NaN cap; recorded Turn
 tokens sum component-wise; used / limit derives the ok / warning (80%) / exhausted status; and the
-internal provider completion allowance (4,000) and the bounded retry allowance (8,000, only when
-there is headroom) are derived from the Session limit and the remaining budget — internal, never
-authored. There is no Turn cap and no per-Turn token block.
+authored completion allowance and retry completion allowance (recommended 4,000 / 8,000, resolved
+from the harness limits, clamped to the Session tokens remaining, with no retry when the retry
+allowance is not greater) size each call. A configuration that omits the allowances resolves the
+defaults without gaining a version. There is no Turn cap and no per-Turn token block.
 
 ## Conversation chat surface reducer
 
@@ -940,7 +941,7 @@ docker compose -f infra/compose.yml up -d postgres
 ```bash
 npm run db:migrate        # apply the versioned migrations (repeatable deploy step)
 npm run test:config       # typed boot configuration; no database needed
-npm run test:harness      # completion allowance, remaining-budget bound and retry; no database needed
+npm run test:harness      # authored completion allowances, remaining-budget clamp and retry; no database needed
 npm run test:question-bank # Conversation material-list/rubric seed contract; no database needed
 npm run test:db           # migrations, schema types/checks/cascades, health endpoint; needs Postgres
 npm run test:persistence  # offline demo seed, Organization scoping, admin reads; needs Postgres

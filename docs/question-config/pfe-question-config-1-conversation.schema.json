@@ -434,8 +434,8 @@
         },
         "reasoningEffort": {
           "type": "string",
-          "minLength": 1,
-          "description": "Optional provider reasoning effort, e.g. `low`, `medium`, `high` or `none` (deployment/provider specific). Requires a Model that declares `reasoning`. New Questions start at `low`; the hidden reasoning tokens count against the Session token limit."
+          "enum": ["none", "low", "medium", "high"],
+          "description": "Optional authored reasoning effort: `none`, `low`, `medium` or `high`. Requires a Model that declares `reasoning`. New Questions start at `low`; higher effort consumes more of the per-call completion allowance because hidden reasoning counts against it."
         }
       }
     },
@@ -452,7 +452,7 @@
         "maxFilesPerSubmission",
         "maxFilesPerTurn"
       ],
-      "description": "The Session's hard budgets, enforced by the engine's guardrail chain and the provider adapter. All values are positive whole numbers. The seven values other than the token pair are optional in a stored document and fall back to the defaults given in each description; an exported snapshot writes all of them.",
+      "description": "The Session's hard budgets, enforced by the engine's guardrail chain and the provider adapter. All values are positive whole numbers. Optional values in a stored document fall back to the defaults given in each description; an exported snapshot writes the required values, and a new Question authors the recommended completion allowances. The two completion allowances are absent on pre-change documents and resolve to 4,000 / 8,000 without adding a configuration version.",
       "properties": {
         "maxSessionTokens": {
           "type": "integer",
@@ -463,6 +463,16 @@
           "type": "integer",
           "minimum": 1,
           "description": "Optional Goal token usage: the target Token Efficiency is scored against. It never blocks, warns or truncates anything and must not exceed `maxSessionTokens` (Save and Ready refuse that pair with the same reason). Omit it to score Token Efficiency against the Session token limit, which is the legacy and default behaviour."
+        },
+        "completionAllowanceTokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Optional per-call completion allowance: the most tokens one Agent model call may ask for, hidden reasoning included. The harness clamps each request to the Session tokens remaining. Omit it to resolve the recommended default 4000; a pre-change document keeps absence on a no-op save and gains no configuration version."
+        },
+        "retryCompletionAllowanceTokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Optional retry completion allowance: the most tokens the one bounded retry may ask for after a reasoning-only empty reply, also clamped to the Session tokens remaining. Must be greater than `completionAllowanceTokens` for the retry to take effect. Omit it to resolve the recommended default 8000."
         },
         "maxFileBytes": {
           "type": "integer",

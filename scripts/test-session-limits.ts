@@ -14,14 +14,15 @@
  * Run with: npm run test:session-limits
  */
 
-import { normaliseQuestionConfiguration } from "../src/lib/question-configuration";
+import { defaultQuestionConfiguration, normaliseQuestionConfiguration } from "../src/lib/question-configuration";
 import {
+  DEFAULT_COMPLETION_ALLOWANCE_TOKENS,
+  DEFAULT_RETRY_COMPLETION_ALLOWANCE_TOKENS,
   DEFAULT_SESSION_TOKEN_LIMIT,
   GOAL_EXCEEDS_SESSION_LIMIT,
-  PROVIDER_COMPLETION_ALLOWANCE,
-  PROVIDER_RETRY_ALLOWANCE,
   addTokenUsage,
   goalTokenLimitViolation,
+  resolveCompletionAllowances,
   resolveCompletionBudgets,
   resolveGoalSessionTokens,
   resolveTokenGoals,
@@ -90,22 +91,60 @@ function main(): void {
     equal(sessionTokenUsage(-5, 10_000).used, 0, "negative usage is clamped to zero");
   }
 
-  console.log("\nThe provider completion cap is internal and derived from the limit");
+  console.log("\nThe provider completion cap resolves from the authored allowances and the limit");
   {
+    equal(DEFAULT_COMPLETION_ALLOWANCE_TOKENS, 4_000, "the recommended completion allowance is 4,000");
+    equal(DEFAULT_RETRY_COMPLETION_ALLOWANCE_TOKENS, 8_000, "the recommended retry allowance is 8,000");
     equal(
-      resolveCompletionBudgets(64_000, 0),
-      { initial: PROVIDER_COMPLETION_ALLOWANCE, retry: PROVIDER_RETRY_ALLOWANCE },
-      "a large limit funds the internal allowance and its bounded retry",
+      resolveCompletionAllowances({}),
+      { completionAllowanceTokens: 4_000, retryCompletionAllowanceTokens: 8_000 },
+      "an unauthored harness resolves to the recommended defaults",
     );
     equal(
-      resolveCompletionBudgets(PROVIDER_COMPLETION_ALLOWANCE + 6_000, 0),
-      { initial: PROVIDER_COMPLETION_ALLOWANCE, retry: PROVIDER_COMPLETION_ALLOWANCE + 6_000 },
+      resolveCompletionAllowances({ completionAllowanceTokens: 6_000, retryCompletionAllowanceTokens: 12_000 }),
+      { completionAllowanceTokens: 6_000, retryCompletionAllowanceTokens: 12_000 },
+      "authored allowances are used as-is",
+    );
+    equal(
+      resolveCompletionBudgets(64_000, 0),
+      { initial: 4_000, retry: 8_000 },
+      "a large limit funds the recommended allowance and its bounded retry",
+    );
+    equal(
+      resolveCompletionBudgets(64_000, 0, {
+        completionAllowanceTokens: 6_000,
+        retryCompletionAllowanceTokens: 12_000,
+      }),
+      { initial: 6_000, retry: 12_000 },
+      "authored allowances size the first call and its retry",
+    );
+    equal(
+      resolveCompletionBudgets(10_000, 0, {
+        completionAllowanceTokens: 6_000,
+        retryCompletionAllowanceTokens: 12_000,
+      }),
+      { initial: 6_000, retry: 10_000 },
+      "the retry is clamped to the Session tokens that remain",
+    );
+    equal(
+      resolveCompletionBudgets(4_000 + 6_000, 0),
+      { initial: 4_000, retry: 8_000 },
+      "the retry is bounded by the recommended retry allowance",
+    );
+    equal(
+      resolveCompletionBudgets(4_000 + 6_000, 0, { completionAllowanceTokens: 4_000, retryCompletionAllowanceTokens: 12_000 }),
+      { initial: 4_000, retry: 10_000 },
       "the retry is bounded by the Session tokens that remain",
     );
     equal(
-      resolveCompletionBudgets(6_000, 0),
+      resolveCompletionBudgets(4_000 + 6_000, 0, { completionAllowanceTokens: 6_000, retryCompletionAllowanceTokens: 6_000 }),
       { initial: 6_000, retry: null },
-      "a Session smaller than the first allowance leaves no retry headroom",
+      "a retry allowance no greater than the first allowance cannot take effect",
+    );
+    equal(
+      resolveCompletionBudgets(6_000, 0),
+      { initial: 4_000, retry: 6_000 },
+      "a smaller Session still funds the retry headroom it has",
     );
     equal(
       resolveCompletionBudgets(3_000, 0),
@@ -124,8 +163,8 @@ function main(): void {
     );
     equal(
       resolveCompletionBudgets(null, 0),
-      { initial: PROVIDER_COMPLETION_ALLOWANCE, retry: PROVIDER_RETRY_ALLOWANCE },
-      "an omitted limit falls back to the internal allowance",
+      { initial: 4_000, retry: 8_000 },
+      "an omitted limit falls back to the recommended allowances",
     );
   }
 
@@ -363,6 +402,152 @@ function main(): void {
       });
       assert(!refused.ok, `a ${label} goal is refused rather than rounded into the instrument`);
     }
+  }
+
+  console.log("\nCompletion allowances are authored harness limits with recommended defaults");
+  {
+    const document = (limits: Record<string, unknown>) => ({
+      harness: {
+        version: 1,
+        systemPrompt: "Use {{materials}}.",
+        templateVariables: ["materials"],
+        model: { id: "deepseek-flash", temperature: 0.2 },
+        skills: [],
+        limits: {
+          maxSessionTokens: 64_000,
+          maxFileBytes: 1_000,
+          maxSteps: 4,
+          maxOutputChars: 4_000,
+          maxTurnInputChars: 2_000,
+          maxSubmissionChars: 4_000,
+          maxFilesPerSubmission: 1,
+          maxFilesPerTurn: 1,
+          ...limits,
+        },
+      },
+      agent: { name: "Agent", description: "" },
+      egress: { enabled: false, scope: "", threshold: 0.7, modelId: null },
+      materials: [],
+      testCases: [],
+      referenceConversation: { turns: [{ input: "Hello" }] },
+    });
+
+    const defaults = defaultQuestionConfiguration({ type: "conversation", defaultModel: "deepseek-flash" });
+    assert(defaults !== null, "a new Question has a default configuration");
+    equal(
+      defaults?.harness.limits.completionAllowanceTokens,
+      4_000,
+      "a new Question authors the recommended completion allowance",
+    );
+    equal(
+      defaults?.harness.limits.retryCompletionAllowanceTokens,
+      8_000,
+      "a new Question authors the recommended retry allowance",
+    );
+
+    const authored = normaliseQuestionConfiguration(
+      document({ completionAllowanceTokens: 6_000, retryCompletionAllowanceTokens: 12_000 }),
+      { type: "conversation", approvedModels: ["deepseek-flash"] },
+    );
+    assert(authored.ok, "a document that authors both allowances parses");
+    if (authored.ok && authored.value) {
+      equal(authored.value.harness.limits.completionAllowanceTokens, 6_000, "the authored completion allowance is preserved");
+      equal(
+        authored.value.harness.limits.retryCompletionAllowanceTokens,
+        12_000,
+        "the authored retry allowance is preserved",
+      );
+    }
+
+    const fallback = normaliseQuestionConfiguration(document({}), {
+      type: "conversation",
+      approvedModels: ["deepseek-flash"],
+    });
+    assert(fallback.ok, "a document without the allowance fields still parses");
+    if (fallback.ok && fallback.value) {
+      assert(
+        !("completionAllowanceTokens" in fallback.value.harness.limits) &&
+          !("retryCompletionAllowanceTokens" in fallback.value.harness.limits),
+        "absence is preserved, so a no-op save does not invent allowances or a version",
+      );
+      equal(
+        resolveCompletionAllowances(fallback.value.harness.limits),
+        { completionAllowanceTokens: 4_000, retryCompletionAllowanceTokens: 8_000 },
+        "a configuration without the fields resolves to the recommended defaults",
+      );
+    }
+
+    for (const [field, value, label] of [
+      ["completionAllowanceTokens", 0, "zero completion allowance"],
+      ["completionAllowanceTokens", -1, "negative completion allowance"],
+      ["completionAllowanceTokens", 1_000.5, "fractional completion allowance"],
+      ["retryCompletionAllowanceTokens", 0, "zero retry allowance"],
+      ["retryCompletionAllowanceTokens", -1, "negative retry allowance"],
+      ["retryCompletionAllowanceTokens", 1_000.5, "fractional retry allowance"],
+    ] as const) {
+      const refused = normaliseQuestionConfiguration(document({ [field]: value }), {
+        type: "conversation",
+        approvedModels: ["deepseek-flash"],
+      });
+      assert(!refused.ok, `a ${label} is refused`);
+      if (!refused.ok) {
+        assert(
+          refused.error.includes(field) && refused.error.includes("must be"),
+          `the refusal names the field and the rule (got: ${refused.error})`,
+        );
+      }
+    }
+  }
+
+  console.log("\nReasoning effort is limited to none, low, medium and high");
+  {
+    const document = (reasoningEffort: unknown) => ({
+      harness: {
+        version: 1,
+        systemPrompt: "Use {{materials}}.",
+        templateVariables: ["materials"],
+        model: { id: "deepseek-flash", temperature: 0.2, reasoningEffort },
+        skills: [],
+        limits: {
+          maxSessionTokens: 64_000,
+          maxFileBytes: 1_000,
+          maxSteps: 4,
+          maxOutputChars: 4_000,
+          maxTurnInputChars: 2_000,
+          maxSubmissionChars: 4_000,
+          maxFilesPerSubmission: 1,
+          maxFilesPerTurn: 1,
+        },
+      },
+      agent: { name: "Agent", description: "" },
+      egress: { enabled: false, scope: "", threshold: 0.7, modelId: null },
+      materials: [],
+      testCases: [],
+      referenceConversation: { turns: [{ input: "Hello" }] },
+    });
+    for (const effort of ["none", "low", "medium", "high"] as const) {
+      const accepted = normaliseQuestionConfiguration(document(effort), {
+        type: "conversation",
+        approvedModels: ["deepseek-flash"],
+      });
+      assert(accepted.ok, `reasoning effort "${effort}" is accepted`);
+      if (accepted.ok && accepted.value) {
+        equal(accepted.value.harness.model.reasoningEffort, effort, `stored reasoning effort "${effort}" is preserved`);
+      }
+    }
+    const refused = normaliseQuestionConfiguration(document("extreme"), {
+      type: "conversation",
+      approvedModels: ["deepseek-flash"],
+    });
+    assert(!refused.ok, "an unsupported reasoning effort is refused");
+    if (!refused.ok) {
+      assert(
+        refused.error.includes("none, low, medium, high"),
+        `the refusal lists the supported efforts (got: ${refused.error})`,
+      );
+    }
+    const fresh = defaultQuestionConfiguration({ type: "conversation", defaultModel: "deepseek-flash" });
+    equal(fresh?.harness.model.reasoningEffort, "low", "a new Question keeps the documented low default");
   }
 
 }

@@ -167,6 +167,13 @@ suite("authoring-draft", async () => {
     "a blank stored relevance statement falls back to the derived Task Scope",
   );
   equal(questionDraft.referenceTurns[0]?.input, "First reference turn", "load maps the reference turns");
+  equal(questionDraft.reasoningEffort, "low", "load shows the documented reasoning-effort default (#364)");
+  equal(questionDraft.limits.completionAllowanceTokens, 4_000, "load shows the recommended completion allowance (#363)");
+  equal(
+    questionDraft.limits.retryCompletionAllowanceTokens,
+    8_000,
+    "load shows the recommended retry allowance (#363)",
+  );
   equal(questionDraft.materialItems.length, 1, "load maps the Material Items");
   equal(questionDraft.materialItems[0]?.title, "Renewal notes", "load keeps the Material title");
   equal(
@@ -326,6 +333,156 @@ suite("authoring-draft", async () => {
   equal(resetDraft.limits.maxSessionTokens, questionDraft.limits.maxSessionTokens, "reset preserves the Session token limit");
   equal(resetDraft.limits.goalSessionTokens, 40_000, "reset preserves the authored goal");
   equal(resetDraft.goalTouched, true, "reset preserves the goal-touched flag");
+  equal(
+    resetDraft.limits.completionAllowanceTokens,
+    4_000,
+    "reset restores the recommended completion allowance (#363)",
+  );
+  equal(
+    resetDraft.limits.retryCompletionAllowanceTokens,
+    8_000,
+    "reset restores the recommended retry allowance (#363)",
+  );
+
+  console.log("Question draft: authored allowances and reasoning effort (#363/#364)");
+  {
+    const authoredDraft: QuestionDraft = {
+      ...questionDraftFromQuestion(
+        {
+          ...questionSource,
+          configuration: {
+            ...conversationConfig,
+            harness: {
+              ...conversationConfig.harness,
+              model: { ...conversationConfig.harness.model, reasoningEffort: "high" },
+              limits: {
+                ...conversationConfig.harness.limits,
+                completionAllowanceTokens: 6_000,
+                retryCompletionAllowanceTokens: 12_000,
+              },
+            },
+          },
+        },
+        { approvedModels },
+      ),
+    };
+    equal(authoredDraft.reasoningEffort, "high", "a stored reasoning effort displays");
+    equal(authoredDraft.limits.completionAllowanceTokens, 6_000, "a stored completion allowance displays");
+    equal(authoredDraft.limits.retryCompletionAllowanceTokens, 12_000, "a stored retry allowance displays");
+
+    const authoredResult = questionDraftSavePayload(authoredDraft, saveContext);
+    assert(authoredResult.ok, "authored allowances and reasoning effort build a save payload");
+    if (authoredResult.ok && authoredResult.payload.configuration !== null) {
+      equal(
+        authoredResult.payload.configuration.harness.model.reasoningEffort,
+        "high",
+        "the chosen reasoning effort round-trips through the save payload (#364)",
+      );
+      equal(
+        authoredResult.payload.configuration.harness.limits.completionAllowanceTokens,
+        6_000,
+        "the completion allowance round-trips through the save payload (#363)",
+      );
+      equal(
+        authoredResult.payload.configuration.harness.limits.retryCompletionAllowanceTokens,
+        12_000,
+        "the retry allowance round-trips through the save payload (#363)",
+      );
+    }
+
+    const editedDraft: QuestionDraft = {
+      ...authoredDraft,
+      reasoningEffort: "medium",
+      limits: {
+        ...authoredDraft.limits,
+        completionAllowanceTokens: 5_000,
+        retryCompletionAllowanceTokens: 9_000,
+      },
+    };
+    const editedResult = questionDraftSavePayload(editedDraft, saveContext);
+    assert(editedResult.ok, "edited allowances and reasoning effort save");
+    if (editedResult.ok && editedResult.payload.configuration !== null) {
+      equal(
+        editedResult.payload.configuration.harness.model.reasoningEffort,
+        "medium",
+        "the edited reasoning effort is saved (#364)",
+      );
+      equal(
+        editedResult.payload.configuration.harness.limits.completionAllowanceTokens,
+        5_000,
+        "the edited completion allowance is saved (#363)",
+      );
+    }
+
+    for (const [label, draft] of [
+      [
+        "a zero completion allowance",
+        { ...authoredDraft, limits: { ...authoredDraft.limits, completionAllowanceTokens: 0 } },
+      ],
+      [
+        "a fractional retry allowance",
+        { ...authoredDraft, limits: { ...authoredDraft.limits, retryCompletionAllowanceTokens: 1_000.5 } },
+      ],
+    ] as const) {
+      const refused = questionDraftSavePayload(draft, saveContext);
+      assert(!refused.ok, `${label} is refused with a clear message`);
+      if (!refused.ok) {
+        assert(
+          refused.error.includes("completionAllowanceTokens") || refused.error.includes("retryCompletionAllowanceTokens"),
+          `the refusal names the invalid allowance field (got: ${refused.error})`,
+        );
+      }
+    }
+
+    const badEffort = questionDraftSavePayload({ ...authoredDraft, reasoningEffort: "extreme" }, saveContext);
+    assert(!badEffort.ok, "an unsupported reasoning effort is refused");
+    if (!badEffort.ok) {
+      assert(
+        badEffort.error.includes("none, low, medium, high"),
+        `the reasoning-effort refusal lists the supported values (got: ${badEffort.error})`,
+      );
+    }
+
+    // A pre-change configuration that never authored the fields keeps them absent
+    // on a no-op save, so no configuration version is appended.
+    const preChangeConfig: QuestionConfigurationDocument = {
+      ...conversationConfig,
+      harness: {
+        ...conversationConfig.harness,
+        model: { id: fallbackModel, temperature: 0.3 },
+        limits: {
+          maxSessionTokens: 64_000,
+          maxFileBytes: conversationConfig.harness.limits.maxFileBytes,
+          maxSteps: conversationConfig.harness.limits.maxSteps,
+          maxOutputChars: conversationConfig.harness.limits.maxOutputChars,
+          maxTurnInputChars: conversationConfig.harness.limits.maxTurnInputChars,
+          maxSubmissionChars: conversationConfig.harness.limits.maxSubmissionChars,
+          maxFilesPerSubmission: conversationConfig.harness.limits.maxFilesPerSubmission,
+          maxFilesPerTurn: conversationConfig.harness.limits.maxFilesPerTurn,
+        },
+      },
+    };
+    const preChangeDraft = questionDraftFromQuestion(
+      { ...questionSource, configuration: preChangeConfig },
+      { approvedModels },
+    );
+    const noopResult = questionDraftSavePayload(preChangeDraft, {
+      ...saveContext,
+      storedConfiguration: preChangeConfig,
+    });
+    assert(noopResult.ok, "a pre-change configuration saves without inventing the fields");
+    if (noopResult.ok && noopResult.payload.configuration !== null) {
+      assert(
+        !("completionAllowanceTokens" in noopResult.payload.configuration.harness.limits) &&
+          !("retryCompletionAllowanceTokens" in noopResult.payload.configuration.harness.limits),
+        "a no-op save of a pre-change configuration does not author the allowances (#363)",
+      );
+      assert(
+        !("reasoningEffort" in noopResult.payload.configuration.harness.model),
+        "a no-op save of a pre-change configuration does not invent a reasoning effort (#364)",
+      );
+    }
+  }
 
   console.log("Question draft: imported configuration and New question");
   const importedConfig: QuestionConfigurationDocument = {
@@ -333,8 +490,14 @@ suite("authoring-draft", async () => {
     harness: {
       ...baseConfig.harness,
       systemPrompt: "Imported system prompt.",
-      model: { id: "deepseek-reasoner", temperature: 0.4 },
-      limits: { ...baseConfig.harness.limits, maxSessionTokens: 50_000, goalSessionTokens: 30_000 },
+      model: { id: "deepseek-reasoner", temperature: 0.4, reasoningEffort: "high" },
+      limits: {
+        ...baseConfig.harness.limits,
+        maxSessionTokens: 50_000,
+        goalSessionTokens: 30_000,
+        completionAllowanceTokens: 6_000,
+        retryCompletionAllowanceTokens: 12_000,
+      },
     },
     fileCreation: { enabled: true, formats: ["csv", "xlsx"] },
     materials: [extraMaterial],
@@ -405,6 +568,27 @@ suite("authoring-draft", async () => {
   equal(importedWorkbenchDraft.materialItems[0]?.title, "Pricing notes", "workbench import seeds the imported Material");
   equal(importedWorkbenchDraft.goalTouched, true, "workbench import seeds the goal-touched flag");
   equal(importedWorkbenchDraft.limits.goalSessionTokens, 30_000, "workbench import seeds the goal");
+  equal(importedWorkbenchDraft.reasoningEffort, "high", "workbench import seeds the reasoning effort (#364)");
+  equal(
+    importedWorkbenchDraft.limits.completionAllowanceTokens,
+    6_000,
+    "workbench import seeds the completion allowance (#363)",
+  );
+  equal(
+    importedWorkbenchDraft.limits.retryCompletionAllowanceTokens,
+    12_000,
+    "workbench import seeds the retry allowance (#363)",
+  );
+  equal(
+    importedValues.agent?.reasoningEffort,
+    "high",
+    "the imported configuration maps the reasoning effort (#364)",
+  );
+  equal(
+    importedValues.agent?.limits.completionAllowanceTokens,
+    6_000,
+    "the imported configuration maps the completion allowance (#363)",
+  );
 
   console.log("Conversation Prompting customisation (#390)");
   {
