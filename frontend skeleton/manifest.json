@@ -1,0 +1,261 @@
+{
+  "title": "Source tree",
+  "description": "Captured from the shipped application. Static, dummy data, no backend.",
+  "updatedAt": "2026-12-17T22:15:57.022Z",
+  "sourceCommit": "670d9c9",
+  "capturedFrom": "http://127.0.0.1:3100",
+  "defaultNode": "admin-dashboard",
+  "groups": [
+    {
+      "label": "Admin · Overview",
+      "nodes": [
+        "admin-dashboard"
+      ]
+    },
+    {
+      "label": "Admin · Question config",
+      "nodes": [
+        "admin-config-mcq",
+        "admin-config-single",
+        "admin-config-conversation"
+      ]
+    },
+    {
+      "label": "Admin · Session demos",
+      "nodes": [
+        "admin-demo-mcq",
+        "admin-demo-single",
+        "admin-demo-conversation"
+      ]
+    },
+    {
+      "label": "Admin · Reports",
+      "nodes": [
+        "admin-question-sessions-mcq",
+        "admin-question-sessions-single",
+        "admin-question-sessions-conversation",
+        "admin-session-report-mcq",
+        "admin-session-report-single",
+        "admin-session-report-conversation"
+      ]
+    },
+    {
+      "label": "Admin · Assessments",
+      "nodes": [
+        "admin-assessments",
+        "admin-assessment-builder"
+      ]
+    },
+    {
+      "label": "Admin · People",
+      "nodes": [
+        "admin-accounts"
+      ]
+    },
+    {
+      "label": "Admin · Operator console",
+      "nodes": [
+        "admin-usage-cost",
+        "admin-configuration-register",
+        "admin-platform-record"
+      ]
+    },
+    {
+      "label": "Admin · Access",
+      "nodes": [
+        "auth-login"
+      ]
+    },
+    {
+      "label": "Employee · Home",
+      "nodes": [
+        "employee-home"
+      ]
+    },
+    {
+      "label": "Employee · Assessments",
+      "nodes": [
+        "employee-assessments"
+      ]
+    },
+    {
+      "label": "Employee · Results",
+      "nodes": [
+        "employee-assessment-result"
+      ]
+    },
+    {
+      "label": "Employee · Sessions",
+      "nodes": [
+        "employee-session-mcq",
+        "employee-session-ordering",
+        "employee-session-single",
+        "employee-session-conversation"
+      ]
+    }
+  ],
+  "nodes": {
+    "admin-dashboard": {
+      "label": "Dashboard",
+      "group": "Admin · Overview",
+      "src": "pages/admin-dashboard.html",
+      "path": "/admin/dashboard"
+    },
+    "admin-config-mcq": {
+      "label": "Question config · Multiple choice",
+      "group": "Admin · Question config",
+      "src": "pages/admin-config-mcq.html",
+      "path": "/admin/questions/it-json-incident-extraction/config"
+    },
+    "admin-config-single": {
+      "label": "Question config · Single prompt",
+      "group": "Admin · Question config",
+      "src": "pages/admin-config-single.html",
+      "path": "/admin/questions/finance-vendor-invoice-audit/config"
+    },
+    "admin-config-conversation": {
+      "label": "Question config · Conversation",
+      "group": "Admin · Question config",
+      "src": "pages/admin-config-conversation.html",
+      "path": "/admin/questions/operations-fix-prioritisation-evidence/config"
+    },
+    "admin-demo-mcq": {
+      "label": "Examinee preview · Multiple choice",
+      "group": "Admin · Session demos",
+      "src": "pages/admin-demo-mcq.html",
+      "path": "/admin/questions/it-json-incident-extraction/examinee"
+    },
+    "admin-demo-single": {
+      "label": "Examinee preview · Single prompt",
+      "group": "Admin · Session demos",
+      "src": "pages/admin-demo-single.html",
+      "path": "/admin/questions/finance-vendor-invoice-audit/examinee"
+    },
+    "admin-demo-conversation": {
+      "label": "Examinee preview · Conversation",
+      "group": "Admin · Session demos",
+      "src": "pages/admin-demo-conversation.html",
+      "path": "/admin/questions/operations-fix-prioritisation-evidence/examinee"
+    },
+    "admin-question-sessions-mcq": {
+      "label": "Question sessions · Multiple choice",
+      "group": "Admin · Reports",
+      "src": "pages/admin-question-sessions-mcq.html",
+      "path": "/admin/questions/it-json-incident-extraction/sessions"
+    },
+    "admin-question-sessions-single": {
+      "label": "Question sessions · Single prompt",
+      "group": "Admin · Reports",
+      "src": "pages/admin-question-sessions-single.html",
+      "path": "/admin/questions/finance-vendor-invoice-audit/sessions"
+    },
+    "admin-question-sessions-conversation": {
+      "label": "Question sessions · Conversation",
+      "group": "Admin · Reports",
+      "src": "pages/admin-question-sessions-conversation.html",
+      "path": "/admin/questions/operations-fix-prioritisation-evidence/sessions"
+    },
+    "admin-session-report-mcq": {
+      "label": "Session report · Multiple choice",
+      "group": "Admin · Reports",
+      "src": "pages/admin-session-report-mcq.html",
+      "path": "/sessions/23488"
+    },
+    "admin-session-report-single": {
+      "label": "Session report · Single prompt",
+      "group": "Admin · Reports",
+      "src": "pages/admin-session-report-single.html",
+      "path": "/sessions/23447"
+    },
+    "admin-session-report-conversation": {
+      "label": "Session report · Conversation",
+      "group": "Admin · Reports",
+      "src": "pages/admin-session-report-conversation.html",
+      "path": "/sessions/23442"
+    },
+    "admin-assessments": {
+      "label": "Assessments",
+      "group": "Admin · Assessments",
+      "src": "pages/admin-assessments.html",
+      "path": "/admin/assessments"
+    },
+    "admin-assessment-builder": {
+      "label": "Assessment builder",
+      "group": "Admin · Assessments",
+      "src": "pages/admin-assessment-builder.html",
+      "path": "/admin/assessments/1332"
+    },
+    "admin-accounts": {
+      "label": "Manage accounts",
+      "group": "Admin · People",
+      "src": "pages/admin-accounts.html",
+      "path": "/admin/people"
+    },
+    "admin-usage-cost": {
+      "label": "Usage & cost",
+      "group": "Admin · Operator console",
+      "src": "pages/admin-usage-cost.html",
+      "path": "/admin/cost"
+    },
+    "admin-configuration-register": {
+      "label": "Configuration register",
+      "group": "Admin · Operator console",
+      "src": "pages/admin-configuration-register.html",
+      "path": "/admin/configuration"
+    },
+    "admin-platform-record": {
+      "label": "Platform record",
+      "group": "Admin · Operator console",
+      "src": "pages/admin-platform-record.html",
+      "path": "/admin/platform"
+    },
+    "auth-login": {
+      "label": "Sign in",
+      "group": "Admin · Access",
+      "src": "pages/auth-login.html",
+      "path": "/login"
+    },
+    "employee-home": {
+      "label": "Employee home",
+      "group": "Employee · Home",
+      "src": "pages/employee-home.html",
+      "path": "/employee"
+    },
+    "employee-assessments": {
+      "label": "Assessments list",
+      "group": "Employee · Assessments",
+      "src": "pages/employee-assessments.html",
+      "path": "/employee/assessments"
+    },
+    "employee-assessment-result": {
+      "label": "Assessment report",
+      "group": "Employee · Results",
+      "src": "pages/employee-assessment-result.html",
+      "path": "/employee/assessments/1329/result?attempt=1"
+    },
+    "employee-session-mcq": {
+      "label": "Session · Multiple choice",
+      "group": "Employee · Sessions",
+      "src": "pages/employee-session-mcq.html",
+      "path": "/employee/questions/it-json-incident-extraction?assessmentId=1335&attempt=1"
+    },
+    "employee-session-ordering": {
+      "label": "Session · Ordering",
+      "group": "Employee · Sessions",
+      "src": "pages/employee-session-ordering.html",
+      "path": "/employee/questions/it-incident-response-order?assessmentId=1330&attempt=1"
+    },
+    "employee-session-single": {
+      "label": "Session · Single prompt",
+      "group": "Employee · Sessions",
+      "src": "pages/employee-session-single.html",
+      "path": "/employee/questions/finance-vendor-invoice-audit?assessmentId=1328&attempt=1"
+    },
+    "employee-session-conversation": {
+      "label": "Session · Conversation",
+      "group": "Employee · Sessions",
+      "src": "pages/employee-session-conversation.html",
+      "path": "/employee/questions/meeting-notes-to-action-list?assessmentId=1331&attempt=1"
+    }
+  }
+}

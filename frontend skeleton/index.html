@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Skill Scanner — frontend skeleton</title>
+<style>
+  :root {
+    --ink: #111111;
+    --text: #2d2d2d;
+    --muted: #6b6f76;
+    --faint: #8b9098;
+    --line: #e3e6e8;
+    --line-strong: #cbd1d6;
+    --paper: #ffffff;
+    --grey: #f5f7f8;
+    --orange: #fd5108;
+    --orange-wash: #fff5ed;
+    --serif: "Charis SIL", Charter, Georgia, "Times New Roman", serif;
+    --sans: Arimo, Arial, Helvetica, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--grey); color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .hub { max-width: 1120px; margin: 0 auto; padding: 44px 32px 80px; }
+  .kicker { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--orange); }
+  h1 { margin: 8px 0 14px; font-family: var(--serif); font-weight: 400; font-size: clamp(40px, 6vw, 58px); line-height: 1.04; color: var(--ink); letter-spacing: -.01em; }
+  .lede { max-width: 72ch; margin: 0; font-size: 17px; line-height: 1.7; }
+  .lede strong { color: var(--ink); }
+  .fact-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 30px 0 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); background: var(--paper); }
+  .fact { padding: 16px 20px 15px; border-left: 1px solid var(--line); }
+  .fact:first-child { border-left: 0; padding-left: 0; }
+  .fact-value { display: block; font-family: var(--serif); font-size: 28px; line-height: 1.1; color: var(--ink); }
+  .fact-label { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
+  .quick { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 0; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 20px; border: 2px solid var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; color: var(--ink); background: var(--paper); }
+  .btn:hover { background: var(--ink); color: var(--paper); }
+  .btn-primary { background: var(--orange); border-color: var(--orange); }
+  .btn-primary:hover { background: var(--ink); border-color: var(--ink); }
+  .truth { margin: 30px 0 0; padding: 20px 22px; border: 1px solid var(--line-strong); border-left: 4px solid var(--orange); background: var(--paper); }
+  .truth h2 { margin: 0 0 8px; font-family: var(--sans); font-size: 14px; font-weight: 700; letter-spacing: .02em; color: var(--ink); }
+  .truth ul { margin: 0; padding-left: 20px; }
+  .truth li { margin: 5px 0; }
+  .truth li strong { color: var(--ink); }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; margin: 52px 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line-strong); }
+  .section-head h2 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 30px; line-height: 1.1; color: var(--ink); }
+  .section-head span { font-size: 13px; color: var(--muted); }
+  .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; align-items: start; }
+  .group { background: var(--paper); border: 1px solid var(--line); }
+  .group h3 { margin: 0; padding: 13px 16px 11px; border-bottom: 1px solid var(--line); font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .screens { list-style: none; margin: 0; padding: 4px 0; }
+  .screen { display: flex; flex-direction: column; gap: 2px; padding: 11px 16px; text-decoration: none; border-left: 3px solid transparent; }
+  .screen:hover { background: var(--orange-wash); border-left-color: var(--orange); }
+  .screen-label { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .screen:hover .screen-label { color: var(--orange); }
+  .screen-route { font-family: var(--mono); font-size: 11.5px; line-height: 1.45; color: var(--faint); overflow-wrap: anywhere; }
+  .gaps { margin: 28px 0 0; padding: 20px 22px; border: 1px solid var(--line); background: var(--paper); }
+  .gaps h2 { margin: 0 0 8px; font-family: var(--sans); font-size: 14px; font-weight: 700; color: var(--ink); }
+  .gaps p { margin: 0 0 10px; font-size: 14px; color: var(--text); }
+  .gaps ul { margin: 0; padding-left: 20px; font-size: 14px; }
+  .gaps li { margin: 4px 0; }
+  .gaps code { font-family: var(--mono); font-size: 12.5px; padding: 1px 5px; background: var(--grey); border: 1px solid var(--line); }
+  footer { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line-strong); font-size: 13px; color: var(--muted); }
+  footer a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 760px) {
+    .hub { padding: 32px 18px 60px; }
+    .fact-strip { grid-template-columns: minmax(0, 1fr); }
+    .fact { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; }
+    .fact:first-child { border-top: 0; }
+    .groups { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main class="hub">
+  <p class="kicker">AI Skill Scanner · static interface mirror</p>
+  <h1>Frontend skeleton</h1>
+  <p class="lede">A click-through copy of the shipped AI Skill Scanner interface, extracted from the Wireframe Reworker source tree. Open any screen in <strong>Chrome</strong> — no server, build, Node, package or network connection is needed.</p>
+
+  <div class="quick">
+    <a class="btn btn-primary" href="pages/admin-dashboard.html">Open admin dashboard →</a>
+    <a class="btn" href="pages/employee-home.html">Open employee home →</a>
+    <a class="btn" href="pages/auth-login.html">Open sign in →</a>
+  </div>
+
+  <div class="fact-strip">
+    <div class="fact"><span class="fact-value">27</span><span class="fact-label">captured screens, copied verbatim</span></div>
+    <div class="fact"><span class="fact-value">670d9c9</span><span class="fact-label">source commit of the UI capture</span></div>
+    <div class="fact"><span class="fact-value">0</span><span class="fact-label">servers, packages or network calls</span></div>
+  </div>
+
+  <section class="truth" aria-labelledby="truth-title">
+    <h2 id="truth-title">What is truthful here</h2>
+    <ul>
+      <li><strong>Screens are not redrawn.</strong> Every file in <code>pages/</code> is a verbatim copy of <code>docs/review/src/pages/</code> — the Wireframe Reworker source tree, which captures the shipped UI rather than a proposal.</li>
+      <li><strong>Links go to real captured screens.</strong> The adapter maps the app routes the capture recorded onto the matching local pages. Header tabs, breadcrumbs, list rows, reports and back links all navigate.</li>
+      <li><strong>Tabs switch to captured states.</strong> Where a screen has tabs, each tab swaps to that state exactly as captured (for example the Assessments list&rsquo;s Outstanding / Completed tabs).</li>
+      <li><strong>Missing screens are called out, not faked.</strong> If a link points at a screen that was not captured, or at a backend endpoint, a short notice explains the gap and keeps you on the current screen.</li>
+      <li><strong>Backend actions stay inert.</strong> Save, submit, export, sign in, account menus and dialogs need the real app; they do nothing here, as in the source capture. Forms never submit.</li>
+      <li><strong>Demo data is the captured review fixture.</strong> It is the <code>legacy-pilot</code> capture data, not a live database; a fresh app run with the current seed pack will show different demo content.</li>
+    </ul>
+  </section>
+
+  <div class="section-head"><h2>Admin screens</h2><span>20 screens</span></div>
+  <div class="groups">
+<section class="group">
+  <h3>Admin · Overview</h3>
+  <ul class="screens">
+    <li><a class="screen" href="pages/admin-dashboard.html"><span class="screen-label">Dashboard</span><span class="screen-route">/admin/dashboard</span></a></li>
+  </ul>
+</section>
+<section class="group">
+  <h3>Admin · Question config</h3>
+  <ul class="screens">
+    <li><a class="screen" href="pages/admin-config-mcq.html"><span class="screen-label">Question config · Multiple choice</span><span class="screen-route">/admin/questions/it-json-incident-extraction/config</span></a></li>
+    <li><a class="screen" href="pages/admin-config-single.html"><span class="screen-label">Question config · Single prompt</span><span class="screen-route">/admin/questions/finance-vendor-invoice-audit/config</span></a></li>
+    <li><a class="screen" href="pages/admin-config-conversation.html"><span class="screen-label">Question config · Conversation</span><span class="screen-route">/admin/questions/operations-fix-prioritisation-evidence/config</span></a></li>
+  </ul>
+</section>
+<section class="group">
+  <h3>Admin · Session demos</h3>
+  <ul class="screens">
+    <li><a class="screen" href="pages/admin-demo-mcq.html"><span class="screen-label">Examinee preview · Multiple choice</span><span class="screen-route">/admin/questions/it-json-incident-extraction/examinee</span></a></li>
+    <li><a class="screen" href="pages/admin-demo-single.html"><span class="screen-label">Examinee preview · Single prompt</span><span class="screen-route">/admin/questions/finance-vendor-invoice-audit/examinee</span></a></li>
+    <li><a class="screen" href="pages/admin-demo-conversation.html"><span class="screen-label">Examinee preview · Conversation</span><span class="screen-route">/admin/questions/operations-fix-prioritisation-evidence/examinee</span></a></li>
+  </ul>
+</section>
+<section class="group">
+  <h3>Admin · Reports</h3>
+  <ul class="screens">
+    <li><a class="screen" href="pages/admin-question-sessions-mcq.html"><span class="screen-label">Question sessions · Multiple choice</span><span class="screen-route">/admin/questions/it-json-incident-extraction/sessions</span></a></li>
+    <li><a class="screen" href="pages/admin-question-sessions-single.html"><span class="screen-label">Question sessions · Single prompt</span><span class="screen-route">/admin/questions/finance-vendor-invoice-audit/sessions</span></a></li>
+    <li><a class="screen" href="pages/admin-question-sessions-conversation.html"><span class="screen-label">Question sessions · Conversation</span><span class="screen-route">/admin/questions/operations-fix-prioritisation-evidence/sessions</span></a></li>
+    <li><a class="screen" href="pages/admin-session-report-mcq.html"><span class="screen-label">Session report · Multiple choice</span><span class="screen-route">/sessions/23488</span></a></li>
+    <li><a class="screen" href="pages/admin-session-report-single.html"><span class="screen-label">Session report · Single prompt</span><span class="screen-route">/sessions/23447</span></a></li>
+    <li><a class="screen" href="pages/admin-session-report-conversation.html"><span class="screen-label">Session report · Conversation</span><span class="screen-route">/sessions/23442</span></a></li>
+  </ul>
+</section>
+<section class="group">
+  <h3>Admin · Assessments</h3>
+  <ul class="screens">
+    <li><a class="screen" href="pages/admin-assessments.html"><span class="screen-label">Assessments</span><span class="screen-route">/admin/assessments</span></a></li>
+    <li><a class="screen" href="pages/admin-assessment-builder.html"><span class="screen-label">Assessment builder</span><span class="screen-route">/admin/assessments/1332</span></a></li>
+  </ul>
+</section>
+<section class="group">
+  <h3>Admin · People</h3>
+  <ul class="screens">
+    <li><a class="screen" href="pages/admin-accounts.html"><span class="screen-label">Manage accounts</span><span class="screen-route">/admin/people</span></a></li>
+  </ul>
+</section>
+<section class="group">
+  <h3>Admin · Operator console</h3>
+  <ul class="screens">
+    <li><a class="screen" href="pages/admin-usage-cost.html"><span class="screen-label">Usage &amp; cost</span><span class="screen-route">/admin/cost</span></a></li>
+    <li><a class="screen" href="pages/admin-configuration-register.html"><span class="screen-label">Configuration register</span><span class="screen-route">/admin/configuration</span></a></li>
+    <li><a class="screen" href="pages/admin-platform-record.html"><span class="screen-label">Platform record</span><span class="screen-route">/admin/platform</span></a></li>
+  </ul>
+</section>
+<section class="group">
+  <h3>Admin · Access</h3>
+  <ul class="screens">
+    <li><a class="screen" href="pages/auth-login.html"><span class="screen-label">Sign in</span><span class="screen-route">/login</span></a></li>
+  </ul>
+</section>
+  </div>
+
+  <div class="section-head"><h2>Employee screens</h2><span>7 screens</span></div>
+  <div class="groups">
+<section class="group">
+  <h3>Employee · Home</h3>
+  <ul class="screens">
+    <li><a class="screen" href="pages/employee-home.html"><span class="screen-label">Employee home</span><span class="screen-route">/employee</span></a></li>
+  </ul>
+</section>
+<section class="group">
+  <h3>Employee · Assessments</h3>
+  <ul class="screens">
+    <li><a class="screen" href="pages/employee-assessments.html"><span class="screen-label">Assessments list</span><span class="screen-route">/employee/assessments</span></a></li>
+  </ul>
+</section>
+<section class="group">
+  <h3>Employee · Results</h3>
+  <ul class="screens">
+    <li><a class="screen" href="pages/employee-assessment-result.html"><span class="screen-label">Assessment report</span><span class="screen-route">/employee/assessments/1329/result?attempt=1</span></a></li>
+  </ul>
+</section>
+<section class="group">
+  <h3>Employee · Sessions</h3>
+  <ul class="screens">
+    <li><a class="screen" href="pages/employee-session-mcq.html"><span class="screen-label">Session · Multiple choice</span><span class="screen-route">/employee/questions/it-json-incident-extraction?assessmentId=1335&amp;attempt=1</span></a></li>
+    <li><a class="screen" href="pages/employee-session-ordering.html"><span class="screen-label">Session · Ordering</span><span class="screen-route">/employee/questions/it-incident-response-order?assessmentId=1330&amp;attempt=1</span></a></li>
+    <li><a class="screen" href="pages/employee-session-single.html"><span class="screen-label">Session · Single prompt</span><span class="screen-route">/employee/questions/finance-vendor-invoice-audit?assessmentId=1328&amp;attempt=1</span></a></li>
+    <li><a class="screen" href="pages/employee-session-conversation.html"><span class="screen-label">Session · Conversation</span><span class="screen-route">/employee/questions/meeting-notes-to-action-list?assessmentId=1331&amp;attempt=1</span></a></li>
+  </ul>
+</section>
+  </div>
+
+  <section class="gaps" aria-labelledby="gaps-title">
+    <h2 id="gaps-title">Known gaps in this extraction</h2>
+    <p>These are linked from real screens but were not part of the source capture. The skeleton shows a notice when one is clicked rather than inventing a page.</p>
+    <ul>
+      <li>Course Library (<code>/employee/course-library</code> and its section anchors).</li>
+      <li>Assessment details other than the captured builder (<code>/admin/assessments/1332</code>), and every assessment preview (<code>/admin/assessments/&lt;id&gt;/preview</code>).</li>
+      <li>Question configs for <code>it-incident-response-order</code> and <code>meeting-notes-to-action-list</code>.</li>
+      <li>Session reports other than the three captured examples (<code>/sessions/23488</code>, <code>/sessions/23447</code>, <code>/sessions/23442</code>).</li>
+      <li>Filtered Configuration register views (<code>/admin/configuration?function=…</code>, <code>?readiness=…</code>).</li>
+      <li>The Prompt foundations start link (<code>/employee/assessments/1327</code>) and the Vendor spend audit report link (<code>/employee/assessments/1328/result</code>); the captured report is for Incident response essentials.</li>
+      <li>Export endpoints under <code>/api/</code> and all backend write actions.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <a href="README.md">README — provenance, behaviour and refresh notes</a>
+    <a href="manifest.json">manifest.json — captured screen inventory</a>
+    <span>Snapshot captured 2026-12-17T22:15:57.022Z from source commit 670d9c9.</span>
+  </footer>
+</main>
+</body>
+</html>
