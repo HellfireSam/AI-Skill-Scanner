@@ -89,6 +89,19 @@ empty state's **View Assessments** link follow the home state as shipped: the **
 while any upcoming row exists or nothing has been delivered, the **Completed** tab when only
 completed results remain.
 
+Ticket #431 makes the desktop Upcoming list the one internal scroll region: the two-column
+dashboard stays one viewport high at every desktop canvas (including the short 1390×720), the outer
+list is keyboard-focusable with a visible scrollbar when rows overflow, and the inner content keeps
+short/empty lists vertically centred while a long list starts at the top so every row from first to
+last is reachable. Short and empty states show no scrollbar; the stacked narrow layout keeps normal
+page scrolling. Each **Your assessment journey** row is one link (the whole row; the chevron is its
+affordance, with no nested interactive elements) to
+`/employee/assessments?tab=outstanding&type=<URL-encoded Assessment type>`, with an accessible name
+naming the Assessment type and destination. The destination opens Outstanding with the Assessment
+type facet selected, the live result count matching and only outstanding Assessments of that type
+listed; a type with none shows the filtered empty state. The filter remains changeable/clearable,
+the URL is shareable, and browser Back returns to the dashboard.
+
 ## Payload
 
 `EmployeeHomeModel.dashboard` carries only rendered data (fluency, learning counts/Assessment

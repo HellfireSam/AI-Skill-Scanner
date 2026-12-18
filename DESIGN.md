@@ -938,7 +938,10 @@ mentions "demo".
   - **Learning progress** shows two stats — **Upcoming Assessments** (the outstanding not-started /
     in-progress rows) and **Assessments completed** — and the real **Your assessment journey** by
     Assessment type. The static Courses completed counter, its meta line and the course journey are
-    removed.
+    removed. Each journey row is one link (chevron as its affordance, no nested controls) to the
+    Assessments list on the Outstanding tab filtered to that Assessment type
+    (`/employee/assessments?tab=outstanding&type=<encoded type>`); the accessible name names the
+    type and destination.
   - **Upcoming Assessments** shows only upcoming rows: state marker, Assessment name and an equal-width
     96px orange **Start** / **Resume** button, with vertical padding around the row divider. There are
     no due-date or Assessment meta lines, no completed or scoring rows, no Question/Attempt counts,
@@ -946,7 +949,11 @@ mentions "demo".
     on the Assessments list. **All Assessments →** follows the home state as shipped — Outstanding
     while work remains or nothing is delivered, Completed once only completed results remain. The
     empty state says **No Assessments outstanding**, with an in-card **View Assessments →** link to
-    the same target.
+    the same target. On the desktop two-column dashboard the list is the one internal scroll region
+    when its rows exceed the card height: the outer region is keyboard-focusable with a visible
+    scrollbar, the inner list keeps short/empty states vertically centred, and a long list starts at
+    the top so every row from first to last is reachable. Short and empty lists show no scrollbar;
+    the stacked narrow layout keeps normal page scrolling.
   - **Your Performance** shows **Your score** (the overall average of completed types) in a narrow
     left block, and a **Score** chart against the peer average and the **80** target with the
     You / Peer average legend and side-by-side bars; there is no "Your performance vs peers" heading,
@@ -959,8 +966,10 @@ mentions "demo".
     the catalogue and report names stay full, linking to the Course Library anchor). With no result
     the list is empty and, with no coaching feedback, the card keeps its honest **No feedback yet**
     empty state; a populated card shows an honest hint in an empty coaching column.
-  The home fits one screen at 1440×900, 1920×1080, 1280×800, 1366×768, 1440×790 and 1390×720 and
-  scrolls only below that canvas. **Home type and colour system:** the whole dashboard keeps four
+  The desktop two-column home stays one screen at every height — including 1440×900, 1920×1080,
+  1280×800, 1366×768, 1440×790 and 1390×720 — with the Upcoming list scrolling internally rather
+  than the page growing; only the stacked layout below the desktop breakpoint scrolls as a normal
+  page. **Home type and colour system:** the whole dashboard keeps four
   font sizes and three text colours declared once in `Dashboard.module.css` — display 30px (page
   title and headline figures), heading 19px scaled to ~17.5px for card and coaching titles, body
   15px and small 13px, with short-viewport `--ts`/`--vs` scaling; text colours are **ink** `#14171a`,

@@ -98,25 +98,39 @@ async function redeemAndSignIn(
 }
 
 /**
- * Creates a dedicated Assessment delivered to one named employee: one seeded
- * Multiple-choice Question, a past display-only due date and the given Attempt
+ * Creates a dedicated Assessment delivered to one named employee: one owned
+ * Multiple-choice Question, a display-only due date and the given Attempt
  * maximum. Returns its id.
  */
 async function createDedicatedAssessment(
   admin: Page,
-  input: { name: string; dueDate: string; examineeEmail: string; maxAttempts: number },
+  input: {
+    name: string;
+    dueDate: string;
+    examineeEmail: string;
+    maxAttempts: number;
+    type?: "Foundational AI Skills" | "Using AI Skills" | "Building AI Skills";
+    questionTitle?: string;
+  },
 ): Promise<number> {
   const assessmentId = await createDraftAssessment(admin, input.name);
 
   const sections = admin.getByRole("tablist", { name: "Assessment sections" });
 
-  // Details: the display-only due date in the past (overdue wording on the home).
+  // Details: the display-only due date and, when requested, the Assessment type.
+  if (input.type !== undefined) {
+    await admin.getByLabel("Assessment type").selectOption({ label: input.type });
+  }
   await admin.getByLabel("Due date").fill(input.dueDate);
   await admin.getByRole("button", { name: "Save draft" }).first().click();
   await expect(admin.getByText("Saved just now")).toBeVisible();
 
   // Questions: a fresh owned Multiple choice Question (#394) with option B correct.
-  MCQ_KEY = await createOwnedMcqQuestion(admin, { assessmentId, title: MCQ_TITLE, correct: "B" });
+  MCQ_KEY = await createOwnedMcqQuestion(admin, {
+    assessmentId,
+    title: input.questionTitle ?? MCQ_TITLE,
+    correct: "B",
+  });
   await admin.reload();
   await admin.getByRole("tablist", { name: "Assessment sections" }).getByRole("tab", { name: "Questions", exact: true }).click();
   await expect(
@@ -156,8 +170,9 @@ async function homeMetrics(page: Page) {
     const mainRect = main ? main.getBoundingClientRect() : null;
     const title = document.querySelector("h1");
     const card = document.querySelector('[aria-labelledby="employee-outstanding-title"]');
-    const due = card?.querySelector("[data-home-due]");
+    const due = card?.querySelector<HTMLElement>("[data-home-due]");
     const rows = [...document.querySelectorAll("[data-home-row]")];
+    const cards = [...document.querySelectorAll("section[aria-labelledby]")];
     return {
       titleFont: title ? parseFloat(getComputedStyle(title).fontSize) : 0,
       headerHeight: headerInner ? headerInner.getBoundingClientRect().height : 0,
@@ -167,6 +182,17 @@ async function homeMetrics(page: Page) {
       pageScrolls: document.documentElement.scrollHeight > window.innerHeight + 0.5,
       rootClips: root ? root.scrollHeight > root.clientHeight + 1 : false,
       dueScrolls: due ? due.scrollHeight > due.clientHeight + 1 : false,
+      dueOverflowY: due ? getComputedStyle(due).overflowY : "",
+      dueFocusable: due ? due.tabIndex >= 0 : false,
+      cardsInViewport: cards.every((entry) => {
+        const rect = entry.getBoundingClientRect();
+        return (
+          rect.top >= -0.5 &&
+          rect.bottom <= window.innerHeight + 0.5 &&
+          rect.left >= -0.5 &&
+          rect.right <= window.innerWidth + 0.5
+        );
+      }),
       rowsClipped: rows.some((row) => row.scrollHeight > row.clientHeight + 1),
       actionsClipped: rows.some((row) => {
         const action = row.querySelector("a");
@@ -666,10 +692,306 @@ test("employee home: revised dashboard, upcoming rows, live states, nav, sizing 
       const emptyText = await emptyEmployee.locator("body").innerText();
       expect(emptyText).not.toMatch(/\bdemo\b/i);
       expect(emptyText).not.toMatch(/\bRetake\b/);
+
+      // #431: an empty Upcoming card stays centred with no unnecessary scrollbar
+      // at the desktop canvases.
+      for (const [width, height] of [
+        [1440, 900],
+        [1390, 720],
+      ] as const) {
+        await emptyEmployee.setViewportSize({ width, height });
+        await expect.poll(async () => (await homeMetrics(emptyEmployee)).dueScrolls, {
+          message: `${width}×${height} empty Upcoming list should not scroll`,
+        }).toBe(false);
+        const emptyMetrics = await homeMetrics(emptyEmployee);
+        expect(emptyMetrics.pageScrolls, `${width}×${height} empty page scroll`).toBe(false);
+        expect(emptyMetrics.rootClips, `${width}×${height} empty root clip`).toBe(false);
+        expect(emptyMetrics.cardsInViewport, `${width}×${height} empty cards in viewport`).toBe(true);
+      }
+      await emptyEmployee.setViewportSize({ width: 1440, height: 950 });
     });
   } finally {
     await employeeContext.close();
     await emptyContext.close();
+    await adminContext.close();
+  }
+});
+
+/** Where the Upcoming list is scrolled and whether its first/last rows are in view. */
+async function dueReach(page: Page) {
+  return page.evaluate(() => {
+    const due = document.querySelector<HTMLElement>("[data-home-due]");
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-home-row]")];
+    if (!due || rows.length === 0) return null;
+    const dueRect = due.getBoundingClientRect();
+    const inside = (element: Element): boolean => {
+      const rect = element.getBoundingClientRect();
+      return rect.top >= dueRect.top - 0.5 && rect.bottom <= dueRect.bottom + 0.5;
+    };
+    const first = rows[0]!;
+    const last = rows[rows.length - 1]!;
+    const firstAction = first.querySelector("a");
+    const lastAction = last.querySelector("a");
+    return {
+      count: rows.length,
+      scrollTop: due.scrollTop,
+      firstInside: inside(first),
+      lastInside: inside(last),
+      firstActionInside: firstAction === null ? false : inside(firstAction),
+      lastActionInside: lastAction === null ? false : inside(lastAction),
+    };
+  });
+}
+
+/**
+ * Ticket #431: the desktop dashboard stays one screen with a long Upcoming
+ * Assessments list (the list is the only internal scroll region), and every
+ * assessment-journey row links through to that Assessment type's Outstanding
+ * Assessments.
+ */
+test("employee dashboard: single-screen long Upcoming list and linked assessment-journey rows (#431)", async ({
+  browser,
+}) => {
+  test.setTimeout(600_000);
+  const baseURL = test.info().project.use.baseURL;
+  const adminContext = await browser.newContext({ baseURL });
+  const admin = await adminContext.newPage();
+  const employeeContext = await browser.newContext({ baseURL });
+  const employee = await employeeContext.newPage();
+  const stamp = `${Date.now()}.${Math.random().toString(16).slice(2, 8)}`;
+  const employeeEmail = `home.fit.${stamp}@hk.pwc.com`;
+  const employeeName = "Dashboard Fit Examiner";
+  const futureDueDate = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+  // [Assessment type, outstanding count, delivered count]
+  const journeyCounts = [
+    ["Foundational AI Skills", 7, 7],
+    ["Using AI Skills", 1, 1],
+    ["Building AI Skills", 0, 1],
+  ] as const;
+
+  try {
+    await test.step("an admin creates a fresh employee with nine Assessments (eight outstanding and one completed Building AI Skills)", async () => {
+      await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
+      const inviteUrl = await createEmployee(admin, {
+        name: employeeName,
+        email: employeeEmail,
+        functionName: "IT",
+        department: "IT Service Desk",
+      });
+      let buildingAssessmentId = 0;
+      for (let index = 0; index < 9; index += 1) {
+        const assessmentId = await createDedicatedAssessment(admin, {
+          name: `Dashboard fit ${stamp} ${index + 1}`,
+          dueDate: futureDueDate,
+          examineeEmail: employeeEmail,
+          maxAttempts: 1,
+          type:
+            index < 7
+              ? "Foundational AI Skills"
+              : index === 7
+                ? "Using AI Skills"
+                : "Building AI Skills",
+          questionTitle: `Dashboard fit question ${index + 1}`,
+        });
+        if (index === 8) buildingAssessmentId = assessmentId;
+      }
+      await redeemAndSignIn(employee, inviteUrl, employeeEmail);
+
+      // Complete the one Building AI Skills Assessment so that type has a
+      // delivered-but-completed row and no outstanding assessments; the journey
+      // row must still open the filtered empty state, never the completed row.
+      const buildingRow = employee.locator(`[data-home-row="${buildingAssessmentId}"]`);
+      await expect(buildingRow).toBeVisible();
+      await buildingRow.getByRole("link", { name: /^Start / }).click();
+      await expect(employee).toHaveURL(/\/employee\/questions\//, { timeout: 60_000 });
+      await employee.getByRole("button", { name: /^B\b/ }).click();
+      await employee.getByRole("button", { name: "Submit assessment", exact: true }).click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/assessments/${buildingAssessmentId}/result\\?attempt=1$`),
+        { timeout: 60_000 },
+      );
+      await employee.getByRole("link", { name: "Back to home", exact: true }).click();
+      await expect(employee).toHaveURL(/\/employee$/);
+    });
+
+    await test.step("a long Upcoming list keeps the dashboard one screen and scrolls internally across desktop canvases", async () => {
+      await employee.setViewportSize({ width: 1440, height: 900 });
+      await employee.goto("/employee");
+      await expect(
+        employee.getByRole("heading", { name: `Welcome back, ${employeeName.split(" ")[0]}` }),
+      ).toBeVisible();
+      const due = employee.locator("[data-home-due]");
+      await expect(due).toHaveAttribute("tabindex", "0");
+      await expect(due).toHaveAttribute("aria-label", "Upcoming Assessments list");
+
+      for (const [width, height] of [
+        [1440, 900],
+        [1920, 1080],
+        [1280, 800],
+        [1366, 768],
+        [1440, 790],
+        [1390, 720],
+      ] as const) {
+        await employee.setViewportSize({ width, height });
+        await expect
+          .poll(async () => (await homeMetrics(employee)).dueScrolls, {
+            message: `${width}×${height} should make the Upcoming list scroll internally`,
+          })
+          .toBe(true);
+        const metrics = await homeMetrics(employee);
+        expect(metrics.pageScrolls, `${width}×${height} page scroll`).toBe(false);
+        expect(metrics.rootClips, `${width}×${height} root clip`).toBe(false);
+        expect(metrics.cardsInViewport, `${width}×${height} cards stay in the viewport`).toBe(true);
+        expect(metrics.dueOverflowY, `${width}×${height} internal scroll region`).toBe("auto");
+        expect(metrics.dueFocusable, `${width}×${height} focusable scroll region`).toBe(true);
+        expect(metrics.rowsClipped, `${width}×${height} row clip`).toBe(false);
+        expect(metrics.actionsClipped, `${width}×${height} action clip`).toBe(false);
+
+        // The list starts at the top (no vertical-centring trap) and reaches the
+        // last row at the bottom.
+        await due.evaluate((element) => {
+          element.scrollTop = 0;
+        });
+        const top = await dueReach(employee);
+        expect(top?.count, `${width}×${height} rows`).toBe(8);
+        expect(top?.firstInside, `${width}×${height} first row reachable at the top`).toBe(true);
+        expect(top?.firstActionInside, `${width}×${height} first action reachable`).toBe(true);
+
+        await due.evaluate((element) => {
+          element.scrollTop = element.scrollHeight;
+        });
+        const bottom = await dueReach(employee);
+        expect(bottom?.scrollTop ?? 0, `${width}×${height} list scrolled`).toBeGreaterThan(0);
+        expect(bottom?.lastInside, `${width}×${height} last row reachable at the bottom`).toBe(true);
+        expect(bottom?.lastActionInside, `${width}×${height} last action reachable`).toBe(true);
+      }
+
+      // Keyboard focus and native scrolling work in the focused scroll region.
+      await employee.setViewportSize({ width: 1440, height: 900 });
+      await due.evaluate((element) => {
+        element.scrollTop = 0;
+      });
+      await due.focus();
+      await expect(due).toBeFocused();
+      await due.press("End");
+      await expect
+        .poll(async () => (await dueReach(employee))?.lastInside ?? false, {
+          message: "End key scrolls the last row into view",
+        })
+        .toBe(true);
+      expect((await dueReach(employee))?.scrollTop ?? 0).toBeGreaterThan(0);
+
+      // Below the desktop breakpoint the stacked layout keeps normal page scroll
+      // and no inner scroll region.
+      await employee.setViewportSize({ width: 900, height: 900 });
+      await expect.poll(async () => (await homeMetrics(employee)).dueScrolls).toBe(false);
+      const narrow = await homeMetrics(employee);
+      expect(narrow.dueOverflowY, "stacked narrow list has no internal scroll").toBe("visible");
+      expect(narrow.pageScrolls, "stacked narrow layout scrolls as a normal page").toBe(true);
+      expect(narrow.rootClips, "stacked narrow layout does not clip").toBe(false);
+
+      await employee.setViewportSize({ width: 1440, height: 950 });
+      await employee.goto("/employee");
+    });
+
+    await test.step("each assessment-journey row links to its filtered Outstanding Assessments", async () => {
+      await expect(employee).toHaveURL(/\/employee$/);
+      for (const [type, expected, delivered] of journeyCounts) {
+        const progress = employee.getByRole("region", { name: "Learning progress" });
+        const link = progress.getByRole("link", {
+          name: `${type}: ${delivered - expected} of ${delivered} completed — view outstanding Assessments`,
+          exact: true,
+        });
+        await expect(link).toBeVisible();
+        await expect(link).toHaveAttribute(
+          "href",
+          `/employee/assessments?tab=outstanding&type=${encodeURIComponent(type)}`,
+        );
+        await expect(
+          link.locator("a, button, input, select, textarea"),
+          `${type} row has no nested interactive elements`,
+        ).toHaveCount(0);
+        await link.focus();
+        await expect(link).toBeFocused();
+        // One row is activated by keyboard; the rest by click.
+        if (type === "Using AI Skills") await link.press("Enter");
+        else await link.click();
+
+        await expect.poll(() => new URL(employee.url()).pathname).toBe("/employee/assessments");
+        await expect.poll(() => new URL(employee.url()).searchParams.get("tab")).toBe("outstanding");
+        await expect.poll(() => new URL(employee.url()).searchParams.get("type")).toBe(type);
+        await expect(employee.getByRole("tab", { name: "Outstanding", exact: true })).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
+        const controls = employee.getByRole("search", { name: "Assessments list controls" });
+        await expect(controls.getByLabel("Assessment type")).toHaveValue(type);
+        const panel = employee.locator('[data-tab-panel="outstanding"]');
+        if (expected === 0) {
+          await expect(controls.getByRole("status")).toHaveText("Showing 0 of 8 assessments");
+          await expect(panel.getByRole("heading", { name: "No Assessments match" })).toBeVisible();
+          await expect(panel.locator('[data-empty-reason="filtered"]')).toBeVisible();
+          await expect(panel.locator("[data-assessment-row]")).toHaveCount(0);
+        } else {
+          await expect(controls.getByRole("status")).toHaveText(`Showing ${expected} of 8 assessments`);
+          const rows = panel.locator("[data-assessment-row]");
+          await expect(rows).toHaveCount(expected);
+          const rowTypes = await rows.evaluateAll((elements) =>
+            elements.map((element) => element.getAttribute("data-assessment-type")),
+          );
+          expect(rowTypes.every((rowType) => rowType === type)).toBe(true);
+        }
+
+        // Browser Back returns to the dashboard.
+        await employee.goBack();
+        await expect(employee).toHaveURL(/\/employee$/);
+        await expect(
+          employee.getByRole("heading", { name: `Welcome back, ${employeeName.split(" ")[0]}` }),
+        ).toBeVisible();
+      }
+
+      // On arrival the type filter remains changeable and clearable, and the URL
+      // is shareable: a fresh page restores the same filtered Outstanding view.
+      await employee
+        .getByRole("region", { name: "Learning progress" })
+        .getByRole("link", {
+          name: "Foundational AI Skills: 0 of 7 completed — view outstanding Assessments",
+          exact: true,
+        })
+        .click();
+      await expect.poll(() => new URL(employee.url()).searchParams.get("type")).toBe("Foundational AI Skills");
+      const controls = employee.getByRole("search", { name: "Assessments list controls" });
+      const typeFacet = controls.getByLabel("Assessment type");
+      const panel = employee.locator('[data-tab-panel="outstanding"]');
+      await typeFacet.selectOption({ label: "All types" });
+      await expect(employee).not.toHaveURL(/type=/);
+      await expect(controls.getByRole("status")).toHaveText("8 assessments");
+      await expect(panel.locator("[data-assessment-row]")).toHaveCount(8);
+      await typeFacet.selectOption({ label: "Using AI Skills" });
+      await expect.poll(() => new URL(employee.url()).searchParams.get("type")).toBe("Using AI Skills");
+      await expect(controls.getByRole("status")).toHaveText("Showing 1 of 8 assessments");
+      const sharedUrl = employee.url();
+      const sharedPage = await employeeContext.newPage();
+      try {
+        await sharedPage.goto(sharedUrl);
+        await expect(sharedPage.getByRole("tab", { name: "Outstanding", exact: true })).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
+        await expect(
+          sharedPage.getByRole("search", { name: "Assessments list controls" }).getByLabel("Assessment type"),
+        ).toHaveValue("Using AI Skills");
+        await expect(
+          sharedPage.getByRole("search", { name: "Assessments list controls" }).getByRole("status"),
+        ).toHaveText("Showing 1 of 8 assessments");
+      } finally {
+        await sharedPage.close();
+      }
+      await typeFacet.selectOption({ label: "All types" });
+      await expect(controls.getByRole("status")).toHaveText("8 assessments");
+    });
+  } finally {
+    await employeeContext.close();
     await adminContext.close();
   }
 });

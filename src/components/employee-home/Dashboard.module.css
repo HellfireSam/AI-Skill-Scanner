@@ -40,6 +40,8 @@
   --rf-green: #06966b;
   --rf-orange: var(--orange);
   --rf-serif: var(--serif);
+  --rf-scroll-thumb: #c2cbd2;
+  --rf-scroll-thumb-hover: #9aa6af;
 
   position: relative;
   display: flex;
@@ -474,6 +476,15 @@
   font-size: var(--fs-body);
   line-height: 1.15;
   color: var(--fc-ink);
+  text-decoration: none;
+  border-radius: 4px;
+}
+.module:hover .moduleTitle {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.module:hover .moduleChev {
+  color: var(--fc-accent);
 }
 .moduleTitle {
   white-space: nowrap;
@@ -722,14 +733,40 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* The one internal scroll region on the desktop dashboard (ticket #431). The
+   outer region owns scrolling and keyboard focus; the inner list carries the
+   vertical centring for short/empty lists. Because the inner list's height is
+   content-driven once it exceeds the region, a long list starts at the top
+   rather than centring early rows above the scroll origin. */
 .due {
   flex: 1 1 auto;
   min-height: 0;
+  margin-top: calc(var(--vs) * 2px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rf-scroll-thumb) transparent;
+  border-radius: 4px;
+}
+.due::-webkit-scrollbar {
+  width: 8px;
+}
+.due::-webkit-scrollbar-track {
+  background: transparent;
+}
+.due::-webkit-scrollbar-thumb {
+  background: var(--rf-scroll-thumb);
+  border-radius: 99px;
+  border: 2px solid #fff;
+}
+.due::-webkit-scrollbar-thumb:hover {
+  background: var(--rf-scroll-thumb-hover);
+}
+.dueList {
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  margin-top: calc(var(--vs) * 2px);
-  overflow-y: auto;
 }
 .dueRow {
   flex: 0 0 auto;
@@ -834,24 +871,29 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: calc(var(--vs) * 8px);
+  gap: calc(var(--vs) * 4px);
 }
 .dueEmpty b {
   font-family: var(--rf-serif);
   font-size: var(--fs-heading);
   font-weight: 700;
+  line-height: 1.15;
   color: var(--fc-ink);
 }
 .dueEmpty > span:not(.dueStatus) {
   display: block;
-  max-width: 46ch;
+  /* The old 46ch measure wrapped the empty copy taller than the short desktop
+     card, which forced a scrollbar on an empty list (#431); the card width is
+     the measure and the tightened rhythm keeps the copy inside the card. */
+  max-width: 100%;
   font-size: var(--fs-body);
-  line-height: 1.45;
+  line-height: 1.35;
   color: var(--fc-mut);
 }
 .dueEmpty a {
   font-size: var(--fs-body);
   font-weight: 700;
+  line-height: 1.25;
   color: var(--fc-accent);
   text-decoration: none;
 }
@@ -1022,29 +1064,12 @@
 }
 
 /* Wide screens stay full-bleed at the 1440 design sizes (no 1450px frame and no
-   proportional scaling); the shared admin header stays fixed/full-width. */
+   proportional scaling); the shared admin header stays fixed/full-width.
 
-/* Below the 1440×900 single-screen canvas the revised dashboard scrolls like
-   the other product surfaces instead of clipping a card. 1440×900 and taller
-   stay one screen. */
-@media (max-height: 860px) {
-  .app {
-    height: auto;
-    min-height: 100dvh;
-    overflow: visible;
-  }
-  .grid {
-    flex: none;
-    grid-template-rows: auto auto auto;
-  }
-  .due {
-    flex: none;
-    overflow: visible;
-  }
-  .dueRow {
-    flex: none;
-  }
-}
+   The two-column desktop dashboard stays one viewport high at every desktop
+   height (including the short 1390×720 canvas): the Upcoming Assessments list
+   is its only internal scroll region, and the short-viewport page-scroll
+   fallback that used to let the page grow is retired for this layout (#431). */
 
 /* Narrower desktop widths: keep 1280×800 on one screen without tightening the
    new spacing around the bar, arrow and descriptions. */
@@ -1094,8 +1119,17 @@
     border-left: 0;
     padding: 0;
   }
-  /* Stacked cards are content-height: rows take their natural height rather than
-     sharing a fixed card height. */
+  /* Stacked cards are content-height and scroll as a normal page: the Upcoming
+     list keeps no internal scroll region below the desktop breakpoint. */
+  .due {
+    flex: none;
+    overflow: visible;
+    border-radius: 0;
+  }
+  .dueList {
+    min-height: 0;
+    justify-content: flex-start;
+  }
   .dueRow {
     flex: none;
   }

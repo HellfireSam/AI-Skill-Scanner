@@ -1,5 +1,7 @@
+import Link from "next/link";
 import type { EmployeeDashboardModel } from "../../lib/employee-dashboard";
 import { Icon, type IconName } from "./icons";
+import { assessmentJourneyHref } from "./presentation";
 import styles from "./Dashboard.module.css";
 
 /**
@@ -9,7 +11,8 @@ import styles from "./Dashboard.module.css";
  * finished Assessment. The course counters and their meta lines are removed
  * from this card until a course completion model exists. The three Assessment
  * types come from the taxonomy in order and show completed of delivered for
- * this employee.
+ * this employee. Each journey row is one link to the Assessments list on the
+ * Outstanding tab filtered to that Assessment type (#431).
  */
 export function LearningProgressCard({
   learning,
@@ -69,7 +72,12 @@ export function LearningProgressCard({
           <h3 className={styles.journeyH}>Your assessment journey</h3>
           <div className={styles.journey}>
             {assessmentJourney.map((module) => (
-              <div key={module.title} className={styles.module}>
+              <Link
+                key={module.title}
+                href={assessmentJourneyHref(module.title)}
+                className={styles.module}
+                aria-label={`${module.title}: ${module.done} of ${module.total} completed — view outstanding Assessments`}
+              >
                 <span className={styles.moduleTitle} title={module.title}>
                   {module.title}
                 </span>
@@ -84,7 +92,7 @@ export function LearningProgressCard({
                   {module.done} of {module.total}
                 </b>
                 <Icon name="chevronRight" className={styles.moduleChev} />
-              </div>
+              </Link>
             ))}
           </div>
         </div>

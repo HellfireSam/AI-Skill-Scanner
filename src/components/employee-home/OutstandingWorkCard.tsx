@@ -14,6 +14,12 @@ import styles from "./Dashboard.module.css";
  * outstanding" and "nothing delivered". Its All Assessments and View
  * Assessments links follow the home state (Outstanding, or Completed when only
  * results remain), unchanged from the shipped card.
+ *
+ * Ticket #431: the list is the one internal scroll region on the desktop
+ * dashboard. The inner `.dueList` carries the vertical centring for short and
+ * empty lists, so when rows exceed the card the list starts at the top and every
+ * row is reachable (no flex overflow above the scroll origin); the outer
+ * `.due` region is keyboard-focusable and scrolls natively.
  */
 export function OutstandingWorkCard({
   outstanding,
@@ -37,20 +43,28 @@ export function OutstandingWorkCard({
         </span>
       </div>
 
-      <div className={styles.due} data-home-due>
-        {outstanding.length === 0 ? (
-          <div className={styles.dueEmpty}>
-            <span className={`${styles.dueStatus} ${styles.dueStatusDone}`}>All clear</span>
-            <b>No Assessments outstanding</b>
-            <span>
-              Nothing is waiting for you. Anything delivered to your Function or to you by name
-              appears here — open Assessments for your results and Attempts.
-            </span>
-            <Link href={allHref}>View Assessments →</Link>
-          </div>
-        ) : (
-          outstanding.map((row) => <HomeRow key={row.assessmentId} row={row} nextWork={nextWork} />)
-        )}
+      <div
+        className={styles.due}
+        data-home-due
+        role="group"
+        aria-label="Upcoming Assessments list"
+        tabIndex={outstanding.length > 0 ? 0 : undefined}
+      >
+        <div className={styles.dueList} data-home-due-list>
+          {outstanding.length === 0 ? (
+            <div className={styles.dueEmpty}>
+              <span className={`${styles.dueStatus} ${styles.dueStatusDone}`}>All clear</span>
+              <b>No Assessments outstanding</b>
+              <span>
+                Nothing is waiting for you. Anything delivered to your Function or to you by name
+                appears here — open Assessments for your results and Attempts.
+              </span>
+              <Link href={allHref}>View Assessments →</Link>
+            </div>
+          ) : (
+            outstanding.map((row) => <HomeRow key={row.assessmentId} row={row} nextWork={nextWork} />)
+          )}
+        </div>
       </div>
     </section>
   );

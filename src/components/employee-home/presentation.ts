@@ -12,6 +12,7 @@
  */
 
 import type { LearnerLabelBand } from "../../lib/learner-labels";
+import type { AssessmentType } from "../../lib/classification-taxonomy";
 import type {
   EmployeeAssessmentRow,
   EmployeeAssessmentState,
@@ -213,6 +214,17 @@ export function homeStatus(
  */
 export function allAssessmentsHref(kind: HomeStateKind): string {
   return `${EMPLOYEE_ASSESSMENTS_HREF}?tab=${kind === "completed" ? "completed" : "outstanding"}`;
+}
+
+/**
+ * The "Your assessment journey" row target (ticket #431): the Assessments list
+ * on the Outstanding tab, narrowed to that row's Assessment type. The type value
+ * is URL-encoded with `encodeURIComponent` so spaces (`Foundational AI Skills`)
+ * round-trip through the shared List controls query contract. The Outstanding
+ * tab already covers Not started and In progress, so no Status facet is set.
+ */
+export function assessmentJourneyHref(type: AssessmentType): string {
+  return `${EMPLOYEE_ASSESSMENTS_HREF}?tab=outstanding&type=${encodeURIComponent(type)}`;
 }
 
 /**

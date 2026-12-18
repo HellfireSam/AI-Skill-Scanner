@@ -1750,8 +1750,8 @@ own Questions, Assessments and employees and the rest restore what they change. 
   flow's invite-link result (Copy link writes the link and shows Copied, Done, Create another
   account returns to a fresh focused form), the persistent Invite links band above the Directory
   and each new row's **Invite pending** / Reissue link state;
-- `e2e/employee-home.spec.ts` (#345; #365/#368; #412; T-20261217-001) — the revised Employee home:
-  real identity and shared navigation; the five cards (**Your AI Fluency Score**, **Learning
+- `e2e/employee-home.spec.ts` (#345; #365/#368; #412; T-20261217-001; #431) — the revised Employee
+  home: real identity and shared navigation; the five cards (**Your AI Fluency Score**, **Learning
   progress**, **Key takeaways**, **Upcoming Assessments**, **Your Performance**) with honest empty
   states; the four-band ladder and the 1×4 learner-label descriptions; Upcoming-only rows with only
   status, title and Start / Resume (no due/meta/completed rows, no View report, no Retake); the
@@ -1759,8 +1759,13 @@ own Questions, Assessments and employees and the rest restore what they change. 
   with the Score title and You/Peer legend, and Key takeaways' Next Steps courses with the shortened
   first title; the completed Attempt's removal from Upcoming, the state-following All Assessments
   link (Completed when only a finished result remains) and the status strip; the 1440×900 fit,
-  full-bleed 1920×1080 layout and 1280×800 / 1366×768 / 1440×790 / 1390×720 fits; and the fresh
-  employee's empty states and Outstanding-tab links;
+  full-bleed 1920×1080 layout and 1280×800 / 1366×768 / 1440×790 / 1390×720 fits; the fresh
+  employee's empty states and Outstanding-tab links; and for #431 the long Upcoming list staying
+  single-screen with an internal keyboard-scrollable list (first-to-last reachable, actions
+  unclipped) at every desktop canvas, the stacked narrow page scroll, and each assessment-journey
+  row linking through to the Outstanding tab filtered to its Assessment type (accessible name,
+  no nested controls, live count, filtered empty state, changeable/clearable filter, shared URL and
+  Back to the dashboard);
 - `e2e/employee-assessments-list.spec.ts` (#342; #366; #417) — the two-tab Assessments list rows
   (Status, Assessment type, Attempts `N of N`, completion date and plain Score), separated Start /
   Resume and View report / New attempt action columns with greyed-out disabled buttons, the shared

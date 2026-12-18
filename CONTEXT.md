@@ -30,11 +30,17 @@ repeated label prefix dropped so each starts with the verb, and no longer displa
 the Department / Function / Organization percentile columns (the model still derives them).
 **Learning progress** shows **Upcoming Assessments** (the outstanding not-started / in-progress rows)
 and **Assessments completed**, plus the three Assessment types by delivered/completed; the course
-counters and course journey are removed. **Upcoming Assessments** lists only upcoming rows (state
-marker, name, Start or Resume) — completed and scoring rows, due-date lines and completed meta are
-gone, and reports live on the Assessments list; its All Assessments / View Assessments links follow
-the home state (Outstanding while work remains or nothing is delivered, Completed once only
-completed results remain). **Your Performance** compares the employee's average
+counters and course journey are removed. Each **Your assessment journey** row is a link to the
+Assessments list on the Outstanding tab filtered to that Assessment type
+(`/employee/assessments?tab=outstanding&type=<encoded type>`; ticket #431). **Upcoming Assessments**
+lists only upcoming rows (state marker, name, Start or Resume) — completed and scoring rows,
+due-date lines and completed meta are gone, and reports live on the Assessments list; its All
+Assessments / View Assessments links follow the home state (Outstanding while work remains or
+nothing is delivered, Completed once only completed results remain). On the desktop two-column
+dashboard the Upcoming list is the one internal scroll region when its rows exceed the card height
+(every row reachable, keyboard-focusable, visible scrollbar; short/empty lists centred without a
+scrollbar), while the stacked narrow layout scrolls as a normal page (ticket #431). **Your
+Performance** compares the employee's average
 Final Score with the peer average by Assessment type against the **80** target, showing **Your score**
 and the **Score** chart with You / Peer average bars and legend and no per-category meta lines.
 **Key takeaways** renders **general prompting advice** from the shared catalogue for the most recent

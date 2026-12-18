@@ -18,7 +18,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { COURSE_LIBRARY_PATH } from "../src/lib/classification-taxonomy";
+import { ASSESSMENT_TYPES, COURSE_LIBRARY_PATH } from "../src/lib/classification-taxonomy";
 import {
   LEARNER_LABEL_BANDS,
   LEARNER_LABEL_NAMES,
@@ -40,6 +40,7 @@ import type {
 import {
   EMPLOYEE_ASSESSMENTS_HREF,
   allAssessmentsHref,
+  assessmentJourneyHref,
   homeNextStepTitle,
   homeStateKind,
   homeStatus,
@@ -158,6 +159,27 @@ function testRoutesAndNavigation(): void {
   equal(allAssessmentsHref("outstanding"), "/employee/assessments?tab=outstanding", "outstanding tab");
   equal(allAssessmentsHref("completed"), "/employee/assessments?tab=completed", "completed tab");
   equal(allAssessmentsHref("empty"), "/employee/assessments?tab=outstanding", "empty links to outstanding");
+
+  // Ticket #431: each journey row links to the Outstanding tab filtered to its
+  // Assessment type, with the type URL-encoded.
+  equal(ASSESSMENT_TYPES, ["Foundational AI Skills", "Using AI Skills", "Building AI Skills"], "the three Assessment types in taxonomy order");
+  for (const type of ASSESSMENT_TYPES) {
+    const href = assessmentJourneyHref(type);
+    equal(
+      href,
+      `/employee/assessments?tab=outstanding&type=${encodeURIComponent(type)}`,
+      `${type} journey href carries the Outstanding tab and the encoded type`,
+    );
+    const params = new URLSearchParams(href.split("?")[1]);
+    equal(params.get("tab"), "outstanding", `${type} href sets the Outstanding tab`);
+    equal(params.get("type"), type, `${type} href decodes back to the Assessment type`);
+    equal(params.get("status"), null, `${type} href sets no Status facet (Outstanding already covers not started and in progress)`);
+  }
+  equal(
+    assessmentJourneyHref("Foundational AI Skills"),
+    "/employee/assessments?tab=outstanding&type=Foundational%20AI%20Skills",
+    "spaces in the Assessment type are URL-encoded",
+  );
 }
 
 function testRowStates(): void {
@@ -385,6 +407,23 @@ function testStatusAndNextWork(): void {
 
 }
 
+/** One balanced CSS rule/media block starting at the selector marker, or "". */
+function cssRule(source: string, marker: string): string {
+  const start = source.indexOf(marker);
+  if (start < 0) return "";
+  const open = source.indexOf("{", start);
+  if (open < 0) return "";
+  let depth = 0;
+  for (let index = open; index < source.length; index += 1) {
+    if (source[index] === "{") depth += 1;
+    else if (source[index] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(start, index + 1);
+    }
+  }
+  return "";
+}
+
 function testStaticFigures(): void {
   console.log("the home keeps no static course counters and the standing bands use shared definitions");
   equal(STANDING_BANDS.length, 4, "the standing ladder has four bands");
@@ -400,6 +439,26 @@ function testStaticFigures(): void {
   assert(learningCard.includes("Assessments completed"), "Learning progress keeps Assessments completed");
   assert(learningCard.includes("Your assessment journey"), "Learning progress keeps Your assessment journey");
   assert(!learningCard.includes(">Your course journey<"), "Learning progress no longer renders Your course journey");
+  assert(
+    learningCard.includes("assessmentJourneyHref") && learningCard.includes("<Link"),
+    "each assessment-journey row is a link to its filtered Outstanding Assessments (#431)",
+  );
+  assert(
+    learningCard.includes(
+      "aria-label={`${module.title}: ${module.done} of ${module.total} completed — view outstanding Assessments`}",
+    ),
+    "the journey row's accessible name names the Assessment type, its progress and the destination (#431)",
+  );
+  const outstandingCard = fs.readFileSync(
+    path.join(process.cwd(), "src/components/employee-home/OutstandingWorkCard.tsx"),
+    "utf8",
+  );
+  assert(
+    outstandingCard.includes("data-home-due-list") &&
+      outstandingCard.includes('aria-label="Upcoming Assessments list"') &&
+      outstandingCard.includes("tabIndex={outstanding.length > 0 ? 0 : undefined}"),
+    "the non-empty Upcoming list is a labelled, keyboard-focusable internal scroll region (#431)",
+  );
 
   console.log("the standing ladder marker and highlight follow the learner label");
   const ladderLevels = [
@@ -441,6 +500,35 @@ function testStaticFigures(): void {
   assert(
     !dashboardCss.includes("62.5% - 5px"),
     "the ladder marker is no longer hardcoded to the Practicing segment",
+  );
+  assert(
+    !dashboardCss.includes("@media (max-height: 860px)"),
+    "the short-viewport fallback that let the two-column page grow is retired (#431)",
+  );
+  const dueRule = cssRule(dashboardCss, ".due {");
+  assert(
+    dueRule.includes("overflow-y: auto") && dueRule.includes("scrollbar-width: thin"),
+    "the Upcoming list is the internal scroll region with a visible scrollbar (#431)",
+  );
+  assert(
+    !dashboardCss.includes(".due:focus-visible"),
+    "the scroll region inherits the dashboard's one focus ring instead of duplicating it (#431)",
+  );
+  const dueListRule = cssRule(dashboardCss, ".dueList {");
+  assert(
+    dueListRule.includes("min-height: 100%") && dueListRule.includes("justify-content: center"),
+    "the inner list owns vertical centring so a long list can start at the top (#431)",
+  );
+  const narrowBlock = cssRule(dashboardCss, "@media (max-width: 1100px)");
+  const narrowDueRule = cssRule(narrowBlock, ".due {");
+  const narrowListRule = cssRule(narrowBlock, ".dueList {");
+  assert(
+    narrowDueRule.includes("overflow: visible") && narrowDueRule.includes("flex: none"),
+    "the stacked narrow layout keeps normal page scrolling and no inner list scroll (#431)",
+  );
+  assert(
+    narrowListRule.includes("min-height: 0") && narrowListRule.includes("justify-content: flex-start"),
+    "the stacked narrow layout does not centre the Upcoming list as a scroll region (#431)",
   );
 }
 
